@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-265 件，其中独立文件 265 件，已核实的内层原件 0 件。
+264 件，其中独立文件 264 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -34,7 +34,6 @@
 | [ApwnIPShell.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ApwnIPShell.dll/) | Plus / Properties | 独立文件 | ace0556a2b9d |
 | [ApwnShell.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/ApwnShell.dll/) | Plus / Properties | 独立文件 | 12e4bf717333 |
 | [APXLAddinLoaderx64.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/APXLAddinLoaderx64.dll/) | Properties | 独立文件 | 9ba85988ad19 |
-| [AspenTech.ActivationDashboard.EnergyAnalysis.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Modules/AspenTech.ActivationDashboard.EnergyAnalysis.dll/) | Plus | 独立文件 | 02c618988294 |
 | [AspenTech.APED.Core.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.APED.Core.dll/) | Plus / Properties | 独立文件 | 21edcf0086f7 |
 | [AspenTech.APED.Core.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/AspenTech.APED.Core.dll/) | Plus / Properties | 独立文件 | 7995945d8ff9 |
 | [AspenTech.AspenPlus.UnmanagedWrapper.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.UnmanagedWrapper.dll/) | Plus / Properties | 独立文件 | 12726eceaf4f |
