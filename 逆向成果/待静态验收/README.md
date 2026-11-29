@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-739 件，其中独立文件 712 件，已核实的内层原件 27 件。
+738 件，其中独立文件 711 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -74,7 +74,6 @@
 | [APConSvr.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/APConSvr.exe/) | Plus | 独立文件 | cef82deb1a32 |
 | [apddbi0.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/apddbi0.exe/) | Plus | 独立文件 | 7ac3963bb48e |
 | [ApedCommon.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/ApedCommon.dll/) | Plus / Properties | 独立文件 | db2efaac65c7 |
-| [ApedDataManager.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/ApedDataManager.dll/) | Plus / Properties | 独立文件 | b61b0e683a40 |
 | [ApedIntegration.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/ApedIntegration.dll/) | Plus / Properties | 独立文件 | a3d572d115c0 |
 | [ApedIntegration64.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/ApedIntegration64.dll/) | Plus / Properties | 独立文件 | d5764730f6c7 |
 | [ApedIntegrationPostgreSQL.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/ApedIntegrationPostgreSQL.dll/) | Plus / Properties | 独立文件 | 621bfbef1a3f |

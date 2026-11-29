@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-250 件，其中独立文件 239 件，已核实的内层原件 11 件。
+251 件，其中独立文件 240 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -183,6 +183,7 @@
 | [Interop.MOLESTRUCTLib.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Interop.MOLESTRUCTLib.dll/) | Plus / Properties | 独立文件 | 84fc107094ef |
 | [Interop.MSHierarchicalFlexGridLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Interop.MSHierarchicalFlexGridLib.dll/) | Plus / Properties | 独立文件 | c9130abc82d5 |
 | [Interop.SECSERVEROBJECTLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/Interop.SECSERVEROBJECTLib.dll/) | Plus | 独立文件 | a1b19af66ce6 |
+| [Interop.SECSERVEROBJECTLib.dll](Properties/%5BCommonFiles32Folder%5D/AspenTech%20Shared/Interop.SECSERVEROBJECTLib.dll/) | Properties | 独立文件 | a07f11e5639c |
 | [Interop.SLMErrorDialogLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/Interop.SLMErrorDialogLib.dll/) | Plus | 独立文件 | 13e1b4bac960 |
 | [Interop.SLMErrorDialogLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/Interop.SLMErrorDialogLib.dll/) | Plus | 独立文件 | c06395a49818 |
 | [libatdll.lib](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/procedures/libatdll.lib/) | Plus | 独立文件 | aa423ce85b3c |
