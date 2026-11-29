@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-11-30，本轮 2 件通过静态验收。主干累计通过 264 件，本机安装范围累计 250 件。[本轮归档](../reverse/01-completed/20261130-codex-priority-p04-p06/README.md)。
+
 2026-11-30，AspenProperties.exe 和 AspenTech.AspenONEShare.dll 通过静态验收。主干累计通过 262 件，本机安装范围累计 248 件。[本轮归档](../reverse/01-completed/20261130-codex-priority-p02-p05/README.md)。
 
 2026-11-30，优先清单首件 GHGEmission 静态验收通过。主干累计通过 260 件，本机安装范围累计 246 件。[本轮归档](../reverse/01-completed/20261130-codex-priority-ghg/README.md)。

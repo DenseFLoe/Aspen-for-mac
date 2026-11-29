@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-741 件，其中独立文件 714 件，已核实的内层原件 27 件。
+739 件，其中独立文件 712 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -122,11 +122,9 @@
 | [AspenProp.exe](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/AspenProp.exe/) | Properties | 独立文件 | fb5323d8e20f |
 | [AspenPropertiesLink.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/AspenPropertiesLink.dll/) | Plus | 独立文件 | 4207fcf7869f |
 | [Aspenproperty95.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/Aspenproperty95.dll/) | Properties | 独立文件 | 26bb9c7efc5f |
-| [AspenTech.ActivationDashboard.EconomicAnalysis.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Modules/AspenTech.ActivationDashboard.EconomicAnalysis.dll/) | Plus | 独立文件 | 430a19b69583 |
 | [AspenTech.ActivationDashboard.EdrActivation.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Modules/AspenTech.ActivationDashboard.EdrActivation.dll/) | Plus | 独立文件 | 164b3f4cb6e2 |
 | [AspenTech.ActivationDashboard.Infrastructure.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.ActivationDashboard.Infrastructure.dll/) | Plus / Properties | 独立文件 | 47f1a96ecbf6 |
 | [AspenTech.APED.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/AspenTech.APED.Core.dll/) | Plus | 独立文件 | c82546647491 |
-| [AspenTech.APXL.Addin.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/AspenTech.APXL.Addin.dll/) | Properties | 独立文件 | 91793f2cc62b |
 | [AspenTech.AspenCxs.CxsViewModel.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.AspenCxs.CxsViewModel.dll/) | Plus | 独立文件 | 890c8df18b36 |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | 1855bb7644bd |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | 556c2495f8e5 |
