@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-251 件，其中独立文件 240 件，已核实的内层原件 11 件。
+252 件，其中独立文件 241 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -37,6 +37,7 @@
 | [AspenPlus.exe](Plus/Program%20Files/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/AspenPlus.exe/) | Plus | 独立文件 | 006d17165e43 |
 | [AspenProperties.exe](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/GUI/xeq/AspenProperties.exe/) | Properties | 独立文件 | befe2ad8be58 |
 | [AspenTech.ActivationDashboard.EconomicAnalysis.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Modules/AspenTech.ActivationDashboard.EconomicAnalysis.dll/) | Plus | 独立文件 | 430a19b69583 |
+| [AspenTech.ActivationDashboard.EdrActivation.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Modules/AspenTech.ActivationDashboard.EdrActivation.dll/) | Plus | 独立文件 | 164b3f4cb6e2 |
 | [AspenTech.ActivationDashboard.GHGEmission.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Modules/AspenTech.ActivationDashboard.GHGEmission.dll/) | Plus | 独立文件 | dc23fbc9f66d |
 | [AspenTech.APXL.Addin.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/AspenTech.APXL.Addin.dll/) | Properties | 独立文件 | 91793f2cc62b |
 | [AspenTech.AspenCxs.CxsViewModel.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.CxsViewModel.dll/) | Plus / Properties | 独立文件 | 5c5f2208066a |

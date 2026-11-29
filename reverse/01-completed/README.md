@@ -183,3 +183,5 @@
 - [Aspen 优先项 APXL 与 EconomicAnalysis 静态验收](20261130-codex-priority-p04-p06/README.md)。
 
 - [2026-11-30 共用 COM 契约静态验收](20261130-codex-priority-p08-rechecks/README.md)。
+
+- [Aspen Plus EdrActivation 静态验收](20261130-codex-priority-p22/README.md)。
