@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-733 件，其中独立文件 706 件，已核实的内层原件 27 件。
+730 件，其中独立文件 703 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -100,10 +100,8 @@
 | [ApwnContext.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ApwnContext.dll/) | Plus / Properties | 独立文件 | f07f318232c9 |
 | [ARTRxnCfg.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/ARTRxnCfg.dll/) | Plus | 独立文件 | 68577e35b5b8 |
 | [ascclasslib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ascclasslib.dll/) | Plus / Properties | 独立文件 | 49d96c10d3a6 |
-| [ascddistil.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ascddistil.dll/) | Plus / Properties | 独立文件 | 4dd232a72d7f |
 | [ASCGrid.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ASCGrid.dll/) | Plus / Properties | 独立文件 | fc0282a49ae0 |
 | [ASCGridLib410.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ASCGridLib410.dll/) | Plus / Properties | 独立文件 | 3be261d463ef |
-| [ascsimserver.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ascsimserver.dll/) | Plus / Properties | 独立文件 | e3d2729a4165 |
 | [AspChrom.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/AspChrom.dll/) | Plus | 独立文件 | 0bf6803550ca |
 | [Aspen Excel Add-in Manager.exe](Properties/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20Excel%20Add-in%20Manager.exe/) | Properties | 独立文件 | 5c253a5eafc6 |
 | [aspen.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/aspen.exe/) | Plus | 独立文件 | 419c198b2aae |
@@ -258,7 +256,6 @@
 | [DataSvr.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/DataSvr.dll/) | Plus / Properties | 独立文件 | 41c4a7af5bed |
 | [DBInterfaceMM.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DBInterfaceMM.dll/) | Plus / Properties | 独立文件 | ac6f63ba2381 |
 | [dbRestore.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/dbRestore.exe/) | Plus / Properties | 独立文件 | d4cef0dea1cb |
-| [dbTesterAdv.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/dbTesterAdv.exe/) | Plus / Properties | 独立文件 | 262827344a40 |
 | [DecompServer.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/DecompServer.dll/) | Plus / Properties | 独立文件 | ece63b60fe55 |
 | [DevExpress.Charts.Designer.v23.2.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.Charts.Designer.v23.2.dll/) | Plus / Properties | 独立文件 | 7d18d02d6236 |
 | [DevExpress.Charts.v23.2.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.Charts.v23.2.Core.dll/) | Plus / Properties | 独立文件 | 0e8e8e95dbf1 |
