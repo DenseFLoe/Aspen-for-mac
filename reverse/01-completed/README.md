@@ -175,3 +175,5 @@
 - [2026-11-28 逐件静态验收](20261128-codex-five/README.md)。
 
 - [2026-11-28 第二批逐件静态验收](20261128-codex-five-b/README.md)。
+
+- [2026-11-30 首件优先清单静态验收](20261130-codex-priority-ghg/README.md)。
