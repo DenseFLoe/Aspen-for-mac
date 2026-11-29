@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-729 件，其中独立文件 702 件，已核实的内层原件 27 件。
+728 件，其中独立文件 701 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -454,7 +454,6 @@
 | [Npgsql.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/Npgsql.dll/) | Plus / Properties | 独立文件 | 58bc9a76b42b |
 | [nylon6.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polyamide/nylon6.apwz%21/nylon6.dll/) | Plus | 内层原件 | 6b190a018771 |
 | [ogc7050r.dll](Plus/%5BSystemFolder%5D/ogc7050r.dll/) | Plus | 独立文件 | d204e4cbc7eb |
-| [oomf.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomf.exe/) | Plus / Properties | 独立文件 | a7a1102e9f72 |
 | [oomfcng.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomfcng.dll/) | Plus / Properties | 独立文件 | 2d532327691e |
 | [oomfcore.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomfcore.dll/) | Plus / Properties | 独立文件 | b3835ad255c6 |
 | [oomfhost.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomfhost.dll/) | Plus / Properties | 独立文件 | fadcf17fa681 |

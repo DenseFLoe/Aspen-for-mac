@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-270 件，其中独立文件 270 件，已核实的内层原件 0 件。
+271 件，其中独立文件 271 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -128,6 +128,7 @@
 | [olch3x7.ocx](Plus/%5BSystemFolder%5D/olch3x7.ocx/) | Plus | 独立文件 | 15cff013dce7 |
 | [oleaut32.dll](Plus-Properties/Windows/SysWOW64/oleaut32.dll/) | Plus / Properties | 独立文件 | 16f8c0acea3a |
 | [olepro32.dll](Plus-Properties/Windows/SysWOW64/olepro32.dll/) | Plus / Properties | 独立文件 | 2fe030212f55 |
+| [oomf.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomf.exe/) | Plus / Properties | 独立文件 | a7a1102e9f72 |
 | [oomfutils.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomfutils.dll/) | Plus / Properties | 独立文件 | 43f3b7e7aba1 |
 | [otp60as.dll](Plus/%5BSystemFolder%5D/otp60as.dll/) | Plus | 独立文件 | 17a3d1da1aa8 |
 | [perl528.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/perl528.dll/) | Plus / Properties | 独立文件 | 361920483fa2 |
