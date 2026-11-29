@@ -191,3 +191,5 @@
 - [Aspen Plus EnergyAnalysis 静态复验](20261130-codex-priority-p23/README.md)。
 
 - [Aspen Properties APropMain 原生静态验收](20261130-codex-priority-p26/README.md)。
+
+- [Aspen Plus 共用 PropertyUtilities 静态验收](20261130-codex-priority-p36/README.md)。
