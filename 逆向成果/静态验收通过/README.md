@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-246 件，其中独立文件 235 件，已核实的内层原件 11 件。
+248 件，其中独立文件 237 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -35,9 +35,11 @@
 | [AspenHydraulicsResources.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenHydraulicsResources.dll/) | Plus | 独立文件 | 43807097228d |
 | [AspenHydraulicsResources.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/AspenHydraulicsResources.dll/) | Plus | 独立文件 | 5315e8f0254b |
 | [AspenPlus.exe](Plus/Program%20Files/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/AspenPlus.exe/) | Plus | 独立文件 | 006d17165e43 |
+| [AspenProperties.exe](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/GUI/xeq/AspenProperties.exe/) | Properties | 独立文件 | befe2ad8be58 |
 | [AspenTech.ActivationDashboard.GHGEmission.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Modules/AspenTech.ActivationDashboard.GHGEmission.dll/) | Plus | 独立文件 | dc23fbc9f66d |
 | [AspenTech.AspenCxs.CxsViewModel.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.CxsViewModel.dll/) | Plus / Properties | 独立文件 | 5c5f2208066a |
 | [AspenTech.AspenCxs.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.dll/) | Plus / Properties | 独立文件 | 84fdfccb7a92 |
+| [AspenTech.AspenONEShare.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenONEShare.dll/) | Plus / Properties | 独立文件 | 53c6f77ae980 |
 | [AspenTech.AspenPlus.AddInContracts.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.AddInContracts.dll/) | Plus / Properties | 独立文件 | 360ee897fdbe |
 | [AspenTech.AspenPlus.Engine.Structures.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.AspenPlus.Engine.Structures.dll/) | Plus / Properties | 独立文件 | f11a69eb9b44 |
 | [AspenTech.AspenPlus.EOVariableList.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.EOVariableList.dll/) | Plus / Properties | 独立文件 | 1028d3dd171c |
