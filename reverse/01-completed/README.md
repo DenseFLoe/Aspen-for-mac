@@ -185,3 +185,5 @@
 - [2026-11-30 共用 COM 契约静态验收](20261130-codex-priority-p08-rechecks/README.md)。
 
 - [Aspen Plus EdrActivation 静态验收](20261130-codex-priority-p22/README.md)。
+
+- [Aspen Plus Dashboard Infrastructure 静态验收](20261130-codex-priority-p21/README.md)。
