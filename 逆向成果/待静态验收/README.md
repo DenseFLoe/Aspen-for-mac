@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-730 件，其中独立文件 703 件，已核实的内层原件 27 件。
+729 件，其中独立文件 702 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -290,7 +290,6 @@
 | [dfmsmn.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/dfmsmn.exe/) | Plus / Properties | 独立文件 | 4fc489136ca9 |
 | [DFORRT.DLL](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/ComSpyro6/DFORRT.DLL/) | Plus | 独立文件 | 55feac83f8b2 |
 | [DipprData.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/DipprData.dll/) | Plus / Properties | 独立文件 | ec2e8bf6d3f3 |
-| [DistillationAnalysis.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/DistillationAnalysis.exe/) | Plus / Properties | 独立文件 | 22f6617fe1f2 |
 | [dmoblas.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/dmoblas.dll/) | Plus / Properties | 独立文件 | 8659784ca207 |
 | [dmsrmn.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/dmsrmn.exe/) | Plus | 独立文件 | c3fc9567e02c |
 | [drusr0.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/How%20To/Data%20Regression/drsex14.apwz%21/drusr0.dll/) | Plus | 内层原件 | 7fd40ee67c32 |

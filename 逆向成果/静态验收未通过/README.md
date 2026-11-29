@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-269 件，其中独立文件 269 件，已核实的内层原件 0 件。
+270 件，其中独立文件 270 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -69,6 +69,7 @@
 | [CxsInteropComV22.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/CxsInteropComV22.dll/) | Plus | 独立文件 | 3220b58f8dfe |
 | [dblist32.ocx](Plus/%5BSystemFolder%5D/dblist32.ocx/) | Plus | 独立文件 | 114c72a291f7 |
 | [dbTesterAdv.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/dbTesterAdv.exe/) | Plus / Properties | 独立文件 | 262827344a40 |
+| [DistillationAnalysis.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/DistillationAnalysis.exe/) | Plus / Properties | 独立文件 | 22f6617fe1f2 |
 | [dotear.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/dotear.exe/) | Plus | 独立文件 | 6e2cd11277ec |
 | [dualacmexp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/dualacmexp.dll/) | Plus | 独立文件 | 48b629487042 |
 | [dualbatchexp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/dualbatchexp.dll/) | Plus | 独立文件 | 3c93e8b18f99 |
