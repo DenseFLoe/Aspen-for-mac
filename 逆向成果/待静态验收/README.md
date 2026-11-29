@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-736 件，其中独立文件 709 件，已核实的内层原件 27 件。
+734 件，其中独立文件 707 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -79,8 +79,6 @@
 | [ApedIntegrationPostgreSQL.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/ApedIntegrationPostgreSQL.dll/) | Plus / Properties | 独立文件 | 621bfbef1a3f |
 | [apfeedstrlst.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/apfeedstrlst.dll/) | Plus | 独立文件 | 7ed4ca335d39 |
 | [aphierstrlst.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/aphierstrlst.dll/) | Plus | 独立文件 | 4a5b2796731b |
-| [apmain.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/apmain.exe/) | Plus | 独立文件 | 8c733c95132d |
-| [apmaindll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/apmaindll.dll/) | Plus / Properties | 独立文件 | cac33880f15e |
 | [apmodlib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/apmodlib.dll/) | Plus / Properties | 独立文件 | 8c6cf9809de8 |
 | [AprCorrMan.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AprCorrMan.dll/) | Plus / Properties | 独立文件 | 61e0cea016c4 |
 | [APRegFix.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/APRegFix.exe/) | Plus / Properties | 独立文件 | a566cac78815 |

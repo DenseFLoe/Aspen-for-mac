@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-264 件，其中独立文件 264 件，已核实的内层原件 0 件。
+266 件，其中独立文件 266 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -29,6 +29,8 @@
 | [apconnmgr.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/apconnmgr.dll/) | Plus | 独立文件 | fc4fa5e634bb |
 | [ApedDataManager.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/ApedDataManager.dll/) | Plus / Properties | 独立文件 | b61b0e683a40 |
 | [apflash.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/apflash.dll/) | Plus / Properties | 独立文件 | da538a39853f |
+| [apmain.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/apmain.exe/) | Plus | 独立文件 | 8c733c95132d |
+| [apmaindll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/apmaindll.dll/) | Plus / Properties | 独立文件 | cac33880f15e |
 | [ApSparseExe.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/ApSparseExe.exe/) | Plus / Properties | 独立文件 | 1225fff778f2 |
 | [aptime.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aptime.exe/) | Plus / Properties | 独立文件 | 0116abb36340 |
 | [ApwnIPShell.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ApwnIPShell.dll/) | Plus / Properties | 独立文件 | ace0556a2b9d |

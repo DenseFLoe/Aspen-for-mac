@@ -7,8 +7,8 @@
 | 本机结果 | 独立文件 | 已核实的内层原件 | 合计 |
 | --- | ---: | ---: | ---: |
 | [静态验收通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/) | 243 | 11 | 254 |
-| [静态验收未通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/) | 264 | 0 | 264 |
-| [待静态验收](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/) | 709 | 27 | 736 |
+| [静态验收未通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/) | 266 | 0 | 266 |
+| [待静态验收](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/) | 707 | 27 | 734 |
 | [未成功](%E6%9C%AA%E6%88%90%E5%8A%9F/) | 56 | 0 | 56 |
 | [尚无交付](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/README.md#尚无交付的本机原件) | 7 | 0 | 7 |
 | 合计 | 1,279 | 38 | 1,317 |
@@ -46,3 +46,5 @@
 [Aspen Plus Dashboard Infrastructure 静态验收](../reverse/01-completed/20261130-codex-priority-p21/README.md)。
 
 [Aspen Plus EnergyAnalysis 静态复验](../reverse/01-completed/20261130-codex-priority-p23/README.md)。
+
+[Aspen Plus 三件原生及混合组件复验](../reverse/02-incomplete/20261130-codex-priority-native-rechecks/README.md)。
