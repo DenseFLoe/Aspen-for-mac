@@ -6,9 +6,9 @@
 
 | 本机结果 | 独立文件 | 已核实的内层原件 | 合计 |
 | --- | ---: | ---: | ---: |
-| [静态验收通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/) | 241 | 11 | 252 |
+| [静态验收通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/) | 242 | 11 | 253 |
 | [静态验收未通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/) | 265 | 0 | 265 |
-| [待静态验收](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/) | 710 | 27 | 737 |
+| [待静态验收](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/) | 709 | 27 | 736 |
 | [未成功](%E6%9C%AA%E6%88%90%E5%8A%9F/) | 56 | 0 | 56 |
 | [尚无交付](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/README.md#尚无交付的本机原件) | 7 | 0 | 7 |
 | 合计 | 1,279 | 38 | 1,317 |
@@ -42,3 +42,5 @@
 [优先项首次建档与复验](../reverse/01-completed/20261130-codex-priority-p08-rechecks/README.md)。
 
 [Aspen Plus EdrActivation 静态验收](../reverse/01-completed/20261130-codex-priority-p22/README.md)。
+
+[Aspen Plus Dashboard Infrastructure 静态验收](../reverse/01-completed/20261130-codex-priority-p21/README.md)。
