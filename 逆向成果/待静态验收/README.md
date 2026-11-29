@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-734 件，其中独立文件 707 件，已核实的内层原件 27 件。
+733 件，其中独立文件 706 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -83,7 +83,6 @@
 | [AprCorrMan.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AprCorrMan.dll/) | Plus / Properties | 独立文件 | 61e0cea016c4 |
 | [APRegFix.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/APRegFix.exe/) | Plus / Properties | 独立文件 | a566cac78815 |
 | [APropDataConvertor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/APropDataConvertor.dll/) | Plus / Properties | 独立文件 | 78d320ce35c5 |
-| [APropMain.exe](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/APropMain.exe/) | Properties | 独立文件 | ca0ec070260a |
 | [aprsysbridge.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aprsysbridge.dll/) | Plus / Properties | 独立文件 | e4db86904d1b |
 | [aprtbsmn.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aprtbsmn.exe/) | Plus / Properties | 独立文件 | e37833fc05f8 |
 | [apserverdll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/apserverdll.dll/) | Plus / Properties | 独立文件 | 8d3deb021c0b |
