@@ -187,3 +187,5 @@
 - [Aspen Plus EdrActivation 静态验收](20261130-codex-priority-p22/README.md)。
 
 - [Aspen Plus Dashboard Infrastructure 静态验收](20261130-codex-priority-p21/README.md)。
+
+- [Aspen Plus EnergyAnalysis 静态复验](20261130-codex-priority-p23/README.md)。
