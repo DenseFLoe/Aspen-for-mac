@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-266 件，其中独立文件 266 件，已核实的内层原件 0 件。
+269 件，其中独立文件 269 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -36,6 +36,8 @@
 | [ApwnIPShell.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ApwnIPShell.dll/) | Plus / Properties | 独立文件 | ace0556a2b9d |
 | [ApwnShell.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/ApwnShell.dll/) | Plus / Properties | 独立文件 | 12e4bf717333 |
 | [APXLAddinLoaderx64.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/APXLAddinLoaderx64.dll/) | Properties | 独立文件 | 9ba85988ad19 |
+| [ascddistil.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ascddistil.dll/) | Plus / Properties | 独立文件 | 4dd232a72d7f |
+| [ascsimserver.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ascsimserver.dll/) | Plus / Properties | 独立文件 | e3d2729a4165 |
 | [AspenTech.APED.Core.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.APED.Core.dll/) | Plus / Properties | 独立文件 | 21edcf0086f7 |
 | [AspenTech.APED.Core.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/AspenTech.APED.Core.dll/) | Plus / Properties | 独立文件 | 7995945d8ff9 |
 | [AspenTech.AspenPlus.UnmanagedWrapper.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.UnmanagedWrapper.dll/) | Plus / Properties | 独立文件 | 12726eceaf4f |
@@ -66,6 +68,7 @@
 | [CxsInteropComV22.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/CxsInteropComV22.dll/) | Plus | 独立文件 | 00501719049f |
 | [CxsInteropComV22.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/CxsInteropComV22.dll/) | Plus | 独立文件 | 3220b58f8dfe |
 | [dblist32.ocx](Plus/%5BSystemFolder%5D/dblist32.ocx/) | Plus | 独立文件 | 114c72a291f7 |
+| [dbTesterAdv.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/dbTesterAdv.exe/) | Plus / Properties | 独立文件 | 262827344a40 |
 | [dotear.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/dotear.exe/) | Plus | 独立文件 | 6e2cd11277ec |
 | [dualacmexp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/dualacmexp.dll/) | Plus | 独立文件 | 48b629487042 |
 | [dualbatchexp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/dualbatchexp.dll/) | Plus | 独立文件 | 3c93e8b18f99 |
