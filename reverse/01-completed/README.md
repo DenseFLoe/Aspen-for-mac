@@ -199,3 +199,5 @@
 - [Aspen 自由选件 HybridModelUtilities 静态验收](20261130-codex-free-hybrid/README.md)。
 
 - [Aspen 自由选件四份静态验收](20261130-codex-free-four/README.md)。
+
+- [Aspen 自由选件 Composite 静态验收](20261130-codex-free-composite2/README.md)。
