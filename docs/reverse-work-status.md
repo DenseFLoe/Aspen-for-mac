@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-11-30，本轮 1 件通过静态验收。主干累计通过 272 件，本机安装范围累计 258 件。[本轮归档](../reverse/01-completed/20261130-codex-free-hybrid/README.md)。
+
 2026-11-30，本轮 1 件通过静态验收。主干累计通过 271 件，本机安装范围累计 257 件。[本轮归档](../reverse/01-completed/20261130-codex-priority-p35/README.md)。
 
 2026-11-30，本轮 1 件通过静态验收。主干累计通过 270 件，本机安装范围累计 256 件。[本轮归档](../reverse/01-completed/20261130-codex-priority-p36/README.md)。
