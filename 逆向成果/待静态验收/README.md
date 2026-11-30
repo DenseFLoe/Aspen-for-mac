@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-719 件，其中独立文件 692 件，已核实的内层原件 27 件。
+718 件，其中独立文件 691 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -421,7 +421,6 @@
 | [Microsoft.Extensions.Options.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Options.dll/) | Plus / Properties | 独立文件 | 854f50bfd463 |
 | [Microsoft.Practices.Composite.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.dll/) | Plus / Properties | 独立文件 | b21a45c372fc |
 | [Microsoft.Practices.Composite.Presentation.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.Presentation.dll/) | Plus / Properties | 独立文件 | 3d6947dd06ae |
-| [Microsoft.Practices.Composite.UnityExtensions.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.UnityExtensions.dll/) | Plus / Properties | 独立文件 | 521985e1ce68 |
 | [Microsoft.Practices.Unity.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/Microsoft.Practices.Unity.dll/) | Plus / Properties | 独立文件 | 96bd7984fbbc |
 | [Microsoft.ServiceBus.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.ServiceBus.dll/) | Plus / Properties | 独立文件 | e6dd3c6eef76 |
 | [Microsoft.VisualStudio.Interop.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/Microsoft.VisualStudio.Interop.dll/) | Properties | 独立文件 | 7626172b2ed5 |
