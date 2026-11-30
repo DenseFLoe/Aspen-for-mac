@@ -80,6 +80,7 @@ class ManagedComparisonTests(unittest.TestCase):
         self.assertEqual(result["status"], "pass", result["findings"])
         self.assertEqual(result["metrics"]["original_methods"], 4)
         self.assertEqual(result["metrics"]["original_eh_clauses"], 1)
+        self.assertEqual(result["member_diagnostics"]["methods"], [])
 
     def test_deleted_overload(self):
         other = self.compile("gone", CS.replace("public static int Read(long x)", "public static int Other(long x)"))
@@ -94,6 +95,10 @@ class ManagedComparisonTests(unittest.TestCase):
         self.assertTrue(result["metrics"]["normalized_metadata_equal"])
         self.assertNotEqual(result["status"], "pass")
         self.assertTrue(any("il_sha256" in f.get("changed",{}) for f in result["findings"]))
+        cil = result["member_diagnostics"]["methods"][0]["evidence"]["cil"]
+        self.assertEqual(cil["state"], "different_projection")
+        self.assertNotEqual(cil["original_shape_sha256"], cil["rebuilt_shape_sha256"])
+        self.assertEqual(cil["sites"], [])
 
     def test_user_string_changed_with_identical_il(self):
         a = "CLR coverage fixture".encode("utf-16le")
@@ -103,6 +108,14 @@ class ManagedComparisonTests(unittest.TestCase):
         self.assertFalse(result["metrics"]["normalized_metadata_equal"])
         self.assertNotEqual(result["status"], "pass")
         self.assertFalse(any("il_sha256" in f.get("changed",{}) for f in result["findings"]))
+        label = next(row for row in result["member_diagnostics"]["methods"] if row["name"] == "Label")
+        cil = label["evidence"]["cil"]
+        self.assertEqual(cil["state"], "different_projection")
+        self.assertEqual(cil["original_raw_sha256"], cil["rebuilt_raw_sha256"])
+        self.assertEqual(len(cil["sites"]), 1)
+        original, rebuilt = (cil["sites"][0][side] for side in ("original", "rebuilt"))
+        self.assertEqual(original["token"], rebuilt["token"])
+        self.assertNotEqual(original["target"], rebuilt["target"])
 
     def test_exception_clause_changed_only(self):
         out = subprocess.check_output(["pwsh", "-NoProfile", "-NonInteractive", "-Command", GUARD],
@@ -121,6 +134,10 @@ class ManagedComparisonTests(unittest.TestCase):
         self.assertTrue(any("eh_sha256" in f.get("changed",{}) for f in result["findings"]))
         self.assertFalse(any("il_sha256" in f.get("changed",{}) for f in result["findings"]))
         self.assertNotEqual(result["status"], "pass")
+        guard = next(row for row in result["member_diagnostics"]["methods"] if row["name"] == "Guard")
+        self.assertEqual(guard["evidence"]["eh"]["state"], "different_projection")
+        self.assertNotEqual(guard["evidence"]["eh"]["original_clause_sha256"],
+                            guard["evidence"]["eh"]["rebuilt_clause_sha256"])
 
     def test_only_declaration(self):
         path = self.compile("empty", "public interface IProbe { int Read(); }")
