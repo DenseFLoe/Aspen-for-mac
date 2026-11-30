@@ -233,3 +233,5 @@
 - [归档 Properties 与 Plus 的四件静态验收](20261130-codex-outside-static-10/README.md)。
 
 - [归档四件独立静态验收及复验成果](20261130-codex-outside-static-11/README.md)。
+
+- [归档 XamSlider 独立静态复验](20261130-codex-outside-static-12/README.md)。
