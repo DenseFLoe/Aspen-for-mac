@@ -6,9 +6,9 @@
 
 | 本机结果 | 独立文件 | 已核实的内层原件 | 合计 |
 | --- | ---: | ---: | ---: |
-| [静态验收通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/) | 260 | 11 | 271 |
+| [静态验收通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/) | 264 | 11 | 275 |
 | [静态验收未通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/) | 272 | 0 | 272 |
-| [待静态验收](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/) | 684 | 27 | 711 |
+| [待静态验收](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/) | 680 | 27 | 707 |
 | [未成功](%E6%9C%AA%E6%88%90%E5%8A%9F/) | 56 | 0 | 56 |
 | [尚无交付](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/README.md#尚无交付的本机原件) | 7 | 0 | 7 |
 | 合计 | 1,279 | 38 | 1,317 |
@@ -78,3 +78,5 @@
 [Aspen 自由选件 HyCyc 和 Convergence v2](../reverse/01-completed/20261130-codex-free02-loader-v2/README.md)。
 
 [复核 InfragisticsWPF.Reporting.dll 静态交付](../reverse/02-incomplete/20261130-codex-outside-reporting/README.md)。
+
+[归档首组清单外四项静态验收成果](../reverse/01-completed/20261130-codex-outside-static-01/README.md)。

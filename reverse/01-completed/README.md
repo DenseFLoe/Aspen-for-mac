@@ -211,3 +211,5 @@
 - [Aspen 自由选件 AdsAdhocPlot 与 Dryer](20261130-codex-free02-plot-dryer/README.md)。
 
 - [Aspen 自由选件 HyCyc 和 Convergence v2](20261130-codex-free02-loader-v2/README.md)。
+
+- [归档首组清单外四项静态验收成果](20261130-codex-outside-static-01/README.md)。
