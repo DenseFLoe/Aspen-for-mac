@@ -217,3 +217,5 @@
 - [归档清单外第二批 3 件静态验收通过 DLL](20261130-codex-outside-static-02/README.md)。
 
 - [归档清单外第三批 4 件静态验收通过 DLL](20261130-codex-outside-static-03/README.md)。
+
+- [归档两件复验通过及一件首验通过的清单外 DLL](20261130-codex-outside-static-04/README.md)。
