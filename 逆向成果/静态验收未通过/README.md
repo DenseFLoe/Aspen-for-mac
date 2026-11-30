@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-272 件，其中独立文件 272 件，已核实的内层原件 0 件。
+275 件，其中独立文件 275 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -74,6 +74,7 @@
 | [dualacmexp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/dualacmexp.dll/) | Plus | 独立文件 | 48b629487042 |
 | [dualbatchexp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/dualbatchexp.dll/) | Plus | 独立文件 | 3c93e8b18f99 |
 | [Dynamics.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/Dynamics.dll/) | Plus | 独立文件 | 0c2ce32ddee6 |
+| [EditorCtrlLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/EditorCtrlLib.dll/) | Plus | 独立文件 | deda4eb0a723 |
 | [effcalc.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/effcalc.dll/) | Plus / Properties | 独立文件 | 8178ced35ff8 |
 | [fcc.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/fcc.dll/) | Plus | 独立文件 | 1ec7eb5bac63 |
 | [fimmtop.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/fimmtop.dll/) | Plus / Properties | 独立文件 | 89a6abbe0523 |
@@ -99,7 +100,9 @@
 | [MDHCR.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/MDHCR.dll/) | Plus | 独立文件 | e2da6736a60c |
 | [mfc40.dll](Plus-Properties/Windows/SysWOW64/mfc40.dll/) | Plus / Properties | 独立文件 | c8aacb7314fe |
 | [mfc42.dll](Plus/Windows/SysWOW64/mfc42.dll/) | Plus | 独立文件 | 93ba144338cd |
+| [Microsoft.Bcl.AsyncInterfaces.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Bcl.AsyncInterfaces.dll/) | Plus / Properties | 独立文件 | 80678203bd02 |
 | [Microsoft.Bcl.HashCode.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Bcl.HashCode.dll/) | Plus / Properties | 独立文件 | 76b1260ce747 |
+| [Microsoft.Extensions.Configuration.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.dll/) | Plus / Properties | 独立文件 | 247037c17970 |
 | [Microsoft.Extensions.Primitives.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Primitives.dll/) | Plus / Properties | 独立文件 | 3c6ea5559443 |
 | [Microsoft.Practices.Composite.Presentation.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/Microsoft.Practices.Composite.Presentation.dll/) | Plus | 独立文件 | 57fad9ec5183 |
 | [MMCFormsShim.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/MMCFormsShim.dll/) | Plus / Properties | 独立文件 | 9b9050c67265 |
