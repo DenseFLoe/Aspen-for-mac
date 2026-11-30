@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-257 件，其中独立文件 246 件，已核实的内层原件 11 件。
+258 件，其中独立文件 247 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -49,6 +49,7 @@
 | [AspenTech.AspenPlus.AddInContracts.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.AddInContracts.dll/) | Plus / Properties | 独立文件 | 360ee897fdbe |
 | [AspenTech.AspenPlus.Engine.Structures.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.AspenPlus.Engine.Structures.dll/) | Plus / Properties | 独立文件 | f11a69eb9b44 |
 | [AspenTech.AspenPlus.EOVariableList.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.EOVariableList.dll/) | Plus / Properties | 独立文件 | 1028d3dd171c |
+| [AspenTech.AspenPlus.HybridModelUtilities.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/AspenTech.AspenPlus.HybridModelUtilities.dll/) | Plus | 独立文件 | 5ceedafa6847 |
 | [AspenTech.AspenPlus.Infrastructure.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.Infrastructure.dll/) | Plus / Properties | 独立文件 | 052e0a0e54d2 |
 | [AspenTech.AspenPlus.Localization.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.Localization.dll/) | Plus / Properties | 独立文件 | 5b8b5cfef449 |
 | [AspenTech.AspenPlus.MMControls.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.MMControls.dll/) | Plus / Properties | 独立文件 | bd4b5cdf3e6c |

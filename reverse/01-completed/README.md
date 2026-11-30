@@ -195,3 +195,5 @@
 - [Aspen Plus 共用 PropertyUtilities 静态验收](20261130-codex-priority-p36/README.md)。
 
 - [Aspen Plus Hydraulics 安装件 PropertyUtilities 静态验收](20261130-codex-priority-p35/README.md)。
+
+- [Aspen 自由选件 HybridModelUtilities 静态验收](20261130-codex-free-hybrid/README.md)。
