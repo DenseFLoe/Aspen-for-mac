@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-272 件，其中独立文件 272 件，已核实的内层原件 0 件。
+276 件，其中独立文件 276 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -40,8 +40,10 @@
 | [ascsimserver.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ascsimserver.dll/) | Plus / Properties | 独立文件 | e3d2729a4165 |
 | [AspenTech.APED.Core.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.APED.Core.dll/) | Plus / Properties | 独立文件 | 21edcf0086f7 |
 | [AspenTech.APED.Core.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/AspenTech.APED.Core.dll/) | Plus / Properties | 独立文件 | 7995945d8ff9 |
+| [AspenTech.AspenPlus.MMForms.PlotForms.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.PlotForms.dll/) | Plus / Properties | 独立文件 | 99b3839a67de |
 | [AspenTech.AspenPlus.UnmanagedWrapper.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.UnmanagedWrapper.dll/) | Plus / Properties | 独立文件 | 12726eceaf4f |
 | [AspenTech.Exchange.ExchangeAgent.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Exchange.ExchangeAgent.dll/) | Plus / Properties | 独立文件 | `4031e6d551bc` |
+| [AspenTech.Visualisation.CommonShell.Infrastructure.Wpf.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.Visualisation.CommonShell.Infrastructure.Wpf.dll/) | Plus | 独立文件 | 1868eafc4812 |
 | [AssistEd.exe](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/AssistEd.exe/) | Plus / Properties | 独立文件 | f948cf2ce74f |
 | [atdms.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/atdms.dll/) | Plus / Properties | 独立文件 | 0c61338f85a6 |
 | [atdms0.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/atdms0.dll/) | Plus / Properties | 独立文件 | 940fe2f98708 |
@@ -89,7 +91,9 @@
 | [ifmsmn.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ifmsmn.exe/) | Plus / Properties | 独立文件 | 066c1c3bd87d |
 | [Ikc2Bkp.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/Ikc2Bkp.dll/) | Plus / Properties | 独立文件 | bba17051eb10 |
 | [Infragistics4.Win.UltraWinListView.v15.1.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/Infragistics4.Win.UltraWinListView.v15.1.dll/) | Plus | 独立文件 | e1baedbb779e |
+| [InfragisticsWPF.DataManager.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.DataManager.dll/) | Plus | 独立文件 | c090544f4473 |
 | [InfragisticsWPF.Reporting.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Reporting.dll/) | Plus / Properties | 独立文件 | ecc5721faa67 |
+| [InfragisticsWPF.Undo.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Undo.dll/) | Plus / Properties | 独立文件 | ace67b345e89 |
 | [Interop.Happ.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/Interop.Happ.dll/) | Plus | 独立文件 | 07adeeecea88 |
 | [libbz2.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/libbz2.dll/) | Plus / Properties | 独立文件 | 3ef2d500527e |
 | [libbz2.dll](Plus/%5BSystemFolder%5D/libbz2.dll/) | Plus / Properties | 独立文件 | d864b7905aec |
