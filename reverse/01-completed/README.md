@@ -203,3 +203,5 @@
 - [Aspen 自由选件 Composite 静态验收](20261130-codex-free-composite2/README.md)。
 
 - [Aspen 自由选件 WpfAdhocPlot 静态验收](20261130-codex-free-wpfadhoc/README.md)。
+
+- [Aspen 自由选件 UnityExtensions 静态验收](20261130-codex-free02-unity/README.md)。
