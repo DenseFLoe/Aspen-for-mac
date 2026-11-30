@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-694 件，其中独立文件 667 件，已核实的内层原件 27 件。
+693 件，其中独立文件 666 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -612,7 +612,6 @@
 | [WpfPLBatchOp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLBatchOp.dll/) | Plus / Properties | 独立文件 | 3b0a4b8af7c3 |
 | [WpfPLDiscurves.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDiscurves.dll/) | Plus / Properties | 独立文件 | 3c67f239ac0c |
 | [WpfPLDryerBatch.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDryerBatch.dll/) | Plus / Properties | 独立文件 | c411d238b36f |
-| [WpfPLRadFrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRadFrac.dll/) | Plus / Properties | 独立文件 | 7844e176b752 |
 | [Xceed.Compression.dll](Plus/%5BTARGETDIR%5D/Xceed.Compression.dll/) | Plus / Properties | 独立文件 | b230877057e7 |
 | [Xceed.FileSystem.dll](Plus/%5BTARGETDIR%5D/Xceed.FileSystem.dll/) | Plus / Properties | 独立文件 | f2579be59bba |
 | [Xceed.Zip.dll](Plus/%5BTARGETDIR%5D/Xceed.Zip.dll/) | Plus / Properties | 独立文件 | c4170b2183e3 |
