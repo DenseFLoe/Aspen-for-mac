@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-258 件，其中独立文件 247 件，已核实的内层原件 11 件。
+262 件，其中独立文件 251 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -69,6 +69,7 @@
 | [AspenTech.AspenPlus.MMForms.Flowsheet.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Flowsheet.dll/) | Plus / Properties | 独立文件 | aba9d5c58c1c |
 | [AspenTech.AspenPlus.MMForms.GridForms.Controls.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.MMForms.GridForms.Controls.dll/) | Plus / Properties | 独立文件 | 9ebf2c982799 |
 | [AspenTech.AspenPlus.MMForms.GridForms.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.GridForms.dll/) | Plus / Properties | 独立文件 | e404e43bee7f |
+| [AspenTech.AspenPlus.MMForms.OperatingSteps.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.OperatingSteps.dll/) | Plus / Properties | 独立文件 | a4faa0f9c740 |
 | [AspenTech.AspenPlus.MMForms.PhysicalProperties.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.PhysicalProperties.dll/) | Plus / Properties | 独立文件 | 65ce3da43613 |
 | [AspenTech.AspenPlus.MMForms.Pure_Databanks.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Pure_Databanks.dll/) | Plus / Properties | 独立文件 | d6bd9487af6d |
 | [AspenTech.AspenPlus.MMForms.Reactions.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Reactions.dll/) | Plus / Properties | 独立文件 | c1ba8b04798c |
@@ -84,6 +85,7 @@
 | [AspenTech.AspenPlus.PfsDialogs.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.PfsDialogs.dll/) | Plus / Properties | 独立文件 | f96174fe732a |
 | [AspenTech.AspenPlus.Printing.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.Printing.dll/) | Plus / Properties | 独立文件 | 3507b2bfcfbc |
 | [AspenTech.AspenPlus.SpreadsheetCalculator.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.SpreadsheetCalculator.dll/) | Plus / Properties | 独立文件 | eb2860678382 |
+| [AspenTech.AspenPlus.Tools.VariableExplorer.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Modules/AspenTech.AspenPlus.Tools.VariableExplorer.dll/) | Plus / Properties | 独立文件 | 47f1050bd5e9 |
 | [AspenTech.AspenPlus.WpfFindComponent.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.WpfFindComponent.dll/) | Plus / Properties | 独立文件 | 04e68b8eca60 |
 | [AspenTech.AspenPlus.WpfPropertyControl.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.WpfPropertyControl.dll/) | Plus / Properties | 独立文件 | 7c889e92d1ac |
 | [AspenTech.AspenPlus.WpfSimdll.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.WpfSimdll.dll/) | Plus / Properties | 独立文件 | 0937ef8eb140 |
@@ -164,6 +166,7 @@
 | [corn_stover_to_ethanol.xlsm](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Bioethanol%20from%20Corn%20Stover/corn_stover_to_ethanol.xlsm/) | Plus | 独立文件 | 3dbc4ad06bbd |
 | [CraneMethodLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/CraneMethodLib.dll/) | Plus | 独立文件 | 1e237585dcba |
 | [CraneMethodLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/CraneMethodLib.dll/) | Plus | 独立文件 | 7bded3fbe852 |
+| [cstabledata.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/cstabledata.dll/) | Plus / Properties | 独立文件 | 34b21afe6f91 |
 | [Data.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/Data.dll/) | Plus | 独立文件 | 0cfb6db889fc |
 | [Data.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/Data.dll/) | Plus | 独立文件 | a98aafc96c94 |
 | [DevExpress.DataVisualization.v23.2.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.DataVisualization.v23.2.Core.dll/) | Plus / Properties | 独立文件 | 1e3f6ded3eab |
@@ -247,6 +250,7 @@
 | [WpfPLCompr.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLCompr.dll/) | Plus / Properties | 独立文件 | e9eec49e1bd6 |
 | [WpfPLConSep.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLConSep.dll/) | Plus / Properties | 独立文件 | 6ed5e6a7bf0f |
 | [WpfPLControllers.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLControllers.dll/) | Plus / Properties | 独立文件 | 9f4984813e32 |
+| [WpfPLControls.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLControls.dll/) | Plus / Properties | 独立文件 | aec982c392f2 |
 | [WpfPLCyclone.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLCyclone.dll/) | Plus / Properties | 独立文件 | 3f2d559aa429 |
 | [WpfPLData.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLData.dll/) | Plus / Properties | 独立文件 | bf01baee8339 |
 | [WpfPLFilter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLFilter.dll/) | Plus / Properties | 独立文件 | e8ddb8342935 |
