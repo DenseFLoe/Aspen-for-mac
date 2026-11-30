@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-267 件，其中独立文件 256 件，已核实的内层原件 11 件。
+269 件，其中独立文件 258 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -246,6 +246,7 @@
 | [vba_caller.xlsm](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/GUI/Examples/Excel%20Properties%20Calculator/vba_caller.xlsm/) | Properties | 独立文件 | 10b51a5d9521 |
 | [VBEXAMP.xlsm](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/VBDotNetexample/VBEXAMP.xlsm/) | Plus | 独立文件 | 8cfb7e1340f3 |
 | [WpfAdhocPlot.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfAdhocPlot.dll/) | Plus / Properties | 独立文件 | c647c2decb36 |
+| [WpfAdsAdhocPlot.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfAdsAdhocPlot.dll/) | Plus / Properties | 独立文件 | df444cfe86a7 |
 | [WPFHierarchyComboBox.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFHierarchyComboBox.dll/) | Plus / Properties | 独立文件 | bdba187f71ea |
 | [WpfPLAssay.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLAssay.dll/) | Plus / Properties | 独立文件 | 39e88718d3fa |
 | [WpfPLBatchSep.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLBatchSep.dll/) | Plus / Properties | 独立文件 | d6ba3b3848dc |
@@ -258,6 +259,7 @@
 | [WpfPLControls.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLControls.dll/) | Plus / Properties | 独立文件 | aec982c392f2 |
 | [WpfPLCyclone.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLCyclone.dll/) | Plus / Properties | 独立文件 | 3f2d559aa429 |
 | [WpfPLData.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLData.dll/) | Plus / Properties | 独立文件 | bf01baee8339 |
+| [WpfPLDryer.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDryer.dll/) | Plus / Properties | 独立文件 | 388fe5428837 |
 | [WpfPLFilter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLFilter.dll/) | Plus / Properties | 独立文件 | e8ddb8342935 |
 | [WpfPLFluidBed.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLFluidBed.dll/) | Plus / Properties | 独立文件 | 9a00b4058e29 |
 | [WpfPLHeatx.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLHeatx.dll/) | Plus / Properties | 独立文件 | c13186067b12 |
