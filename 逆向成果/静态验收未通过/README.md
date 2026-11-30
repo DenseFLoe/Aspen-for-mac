@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-273 件，其中独立文件 273 件，已核实的内层原件 0 件。
+272 件，其中独立文件 272 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -89,7 +89,6 @@
 | [ifmsmn.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ifmsmn.exe/) | Plus / Properties | 独立文件 | 066c1c3bd87d |
 | [Ikc2Bkp.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/Ikc2Bkp.dll/) | Plus / Properties | 独立文件 | bba17051eb10 |
 | [Infragistics4.Win.UltraWinListView.v15.1.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/Infragistics4.Win.UltraWinListView.v15.1.dll/) | Plus | 独立文件 | e1baedbb779e |
-| [InfragisticsWPF.Controls.Editors.XamSlider.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamSlider.dll/) | Plus / Properties | 独立文件 | 5903477b7508 |
 | [InfragisticsWPF.Reporting.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Reporting.dll/) | Plus / Properties | 独立文件 | ecc5721faa67 |
 | [Interop.Happ.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/Interop.Happ.dll/) | Plus | 独立文件 | 07adeeecea88 |
 | [libbz2.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/libbz2.dll/) | Plus / Properties | 独立文件 | 3ef2d500527e |
