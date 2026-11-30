@@ -227,3 +227,5 @@
 - [归档 Plus 版本 XamComboEditor 的独立静态验收](20261130-codex-outside-static-07/README.md)。
 
 - [归档 Multifrac 与 Plot Wpf 的静态验收](20261130-codex-outside-static-08/README.md)。
+
+- [归档 BatchOp 复验及 AdsComparer 静态首验](20261130-codex-outside-static-09/README.md)。

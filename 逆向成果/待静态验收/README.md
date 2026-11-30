@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-688 件，其中独立文件 661 件，已核实的内层原件 27 件。
+687 件，其中独立文件 660 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -20,7 +20,6 @@
 | [AdbHysysExtract.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20Data%20Share%20V15.0/AdbHysysExtract.dll/) | Plus / Properties | 独立文件 | 7e8fd06812b6 |
 | [ADMethods.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ADMethods.dll/) | Plus / Properties | 独立文件 | c6c7ebe31063 |
 | [AdsAccessor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AdsAccessor.dll/) | Plus / Properties | 独立文件 | aef59d35e28f |
-| [AdsComparer.exe](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20Data%20Share%20V15.0/AdsComparer.exe/) | Plus / Properties | 独立文件 | a2e1d9e2f963 |
 | [Adsim.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/Adsim.dll/) | Plus | 独立文件 | a78a1b0acb4d |
 | [AdvancedFileDialog.ocx](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AdvancedFileDialog.ocx/) | Plus / Properties | 独立文件 | 1a967ca0241c |
 | [aesuom.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aesuom.dll/) | Plus / Properties | 独立文件 | 510591573e35 |
