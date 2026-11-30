@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-11-30，处理 4 件，其中 0 件通过静态验收。主干累计通过 292 件，本机安装范围累计 278 件。[本轮归档](../reverse/02-incomplete/20261130-codex-outside-failed-03/README.md)。
+
 2026-11-30，本轮 3 件通过静态验收。主干累计通过 292 件，本机安装范围累计 278 件。[本轮归档](../reverse/01-completed/20261130-codex-outside-static-02/README.md)。
 
 2026-11-30，本轮 4 件通过静态验收。主干累计通过 289 件，本机安装范围累计 275 件。[本轮归档](../reverse/01-completed/20261130-codex-outside-static-01/README.md)。
