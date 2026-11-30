@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-725 件，其中独立文件 698 件，已核实的内层原件 27 件。
+721 件，其中独立文件 694 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -152,10 +152,8 @@
 | [AspenTech.AspenPlus.MMForms.Generic.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Generic.dll/) | Plus / Properties | 独立文件 | c3d9d9d1aa20 |
 | [AspenTech.AspenPlus.MMForms.HybridModels.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.HybridModels.dll/) | Plus / Properties | 独立文件 | c05ce3b4ece1 |
 | [AspenTech.AspenPlus.MMForms.ModelAnalysis.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.ModelAnalysis.dll/) | Plus / Properties | 独立文件 | 6a6cd32ef16a |
-| [AspenTech.AspenPlus.MMForms.OperatingSteps.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.OperatingSteps.dll/) | Plus / Properties | 独立文件 | a4faa0f9c740 |
 | [AspenTech.AspenPlus.MMForms.PlotForms.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.PlotForms.dll/) | Plus / Properties | 独立文件 | 99b3839a67de |
 | [AspenTech.AspenPlus.MolecularDrawing.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.MolecularDrawing.dll/) | Plus / Properties | 独立文件 | bc70c509fa67 |
-| [AspenTech.AspenPlus.Tools.VariableExplorer.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Modules/AspenTech.AspenPlus.Tools.VariableExplorer.dll/) | Plus / Properties | 独立文件 | 47f1050bd5e9 |
 | [AspenTech.AspenPlus.WpfAzeoAnalysisGUI.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.WpfAzeoAnalysisGUI.dll/) | Plus / Properties | 独立文件 | 84915983df0d |
 | [AspenTech.ColumnAnalysis.UserInterfaces.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Modules/AspenTech.ColumnAnalysis.UserInterfaces.dll/) | Plus / Properties | 独立文件 | edc7cf35382d |
 | [AspenTech.CompositeDoc.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/AspenTech.CompositeDoc.dll/) | Plus / Properties | 独立文件 | 773b0ead2567 |
@@ -250,7 +248,6 @@
 | [createva.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/createva.exe/) | Plus / Properties | 独立文件 | 65ba668f81e8 |
 | [crtddb0.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/crtddb0.exe/) | Plus | 独立文件 | 2b2dd1c02019 |
 | [CSSExtern.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/CSSExtern.dll/) | Plus | 独立文件 | c1e9989f597a |
-| [cstabledata.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/cstabledata.dll/) | Plus / Properties | 独立文件 | 34b21afe6f91 |
 | [CxsInteropComV20.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/CxsInteropComV20.dll/) | Plus | 独立文件 | a01e1f0cd689 |
 | [DataSvr.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/DataSvr.dll/) | Plus / Properties | 独立文件 | 41c4a7af5bed |
 | [DBInterfaceMM.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DBInterfaceMM.dll/) | Plus / Properties | 独立文件 | ac6f63ba2381 |
@@ -632,7 +629,6 @@
 | [WpfAdsAdhocPlot.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfAdsAdhocPlot.dll/) | Plus / Properties | 独立文件 | df444cfe86a7 |
 | [WpfPLAssay.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLAssay.dll/) | Plus / Properties | 独立文件 | 39e88718d3fa |
 | [WpfPLBatchOp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLBatchOp.dll/) | Plus / Properties | 独立文件 | 3b0a4b8af7c3 |
-| [WpfPLControls.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLControls.dll/) | Plus / Properties | 独立文件 | aec982c392f2 |
 | [WpfPLConvergence.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLConvergence.dll/) | Plus / Properties | 独立文件 | e4a52cad30f1 |
 | [WpfPLDataNIST.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDataNIST.dll/) | Plus / Properties | 独立文件 | 62ca577d31db |
 | [WpfPLDiscurves.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDiscurves.dll/) | Plus / Properties | 独立文件 | 3c67f239ac0c |
