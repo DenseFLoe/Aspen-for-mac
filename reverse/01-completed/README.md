@@ -223,3 +223,5 @@
 - [归档 PlotForms、DataManager 与 Engineering 的静态验收](20261130-codex-outside-static-05/README.md)。
 
 - [归档 WpfPLRegression 的独立静态复验](20261130-codex-outside-static-06/README.md)。
+
+- [归档 Plus 版本 XamComboEditor 的独立静态验收](20261130-codex-outside-static-07/README.md)。
