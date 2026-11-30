@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-700 件，其中独立文件 673 件，已核实的内层原件 27 件。
+696 件，其中独立文件 669 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -178,7 +178,6 @@
 | [AspenTech.NGP.PhysicalProperties.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.NGP.PhysicalProperties.dll/) | Plus / Properties | 独立文件 | afe464d6c729 |
 | [AspenTech.NGP.UnmanagedBridge.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.NGP.UnmanagedBridge.dll/) | Plus / Properties | 独立文件 | 1d14188623ef |
 | [AspenTech.Utilities.ObjectCopy.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Utilities.ObjectCopy.dll/) | Plus / Properties | 独立文件 | 570d1404db20 |
-| [AspenTech.Visualisation.CommonShell.Infrastructure.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Visualisation.CommonShell.Infrastructure.Wpf.dll/) | Plus / Properties | 独立文件 | 94c08d556738 |
 | [AspenTech.Visualisation.Controls.Plot.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Visualisation.Controls.Plot.Wpf.dll/) | Plus / Properties | 独立文件 | f0d4362fc83f |
 | [AspenTech.Visualisation.Controls.Support.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/AspenTech.Visualisation.Controls.Support.Wpf.dll/) | Plus | 独立文件 | 4a57cda572f9 |
 | [AspenTech.Visualisation.Controls.Support.Wpf.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.Visualisation.Controls.Support.Wpf.dll/) | Plus | 独立文件 | a47e49eaa36c |
@@ -366,7 +365,6 @@
 | [Infragistics4.Win.UltraWinTree.v21.1.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Infragistics4.Win.UltraWinTree.v21.1.dll/) | Plus / Properties | 独立文件 | 21f2cfd76b37 |
 | [InfragisticsWPF.Controls.Charts.XamDataChart.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Charts.XamDataChart.dll/) | Plus / Properties | 独立文件 | ea6399886d4f |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus | 独立文件 | 4edff739c49f |
-| [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus | 独立文件 | d93f471db783 |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus / Properties | 独立文件 | e25225bf0510 |
 | [InfragisticsWPF.Controls.Editors.XamRichTextEditor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamRichTextEditor.dll/) | Plus / Properties | 独立文件 | deec5dfc77af |
 | [InfragisticsWPF.Controls.Editors.XamSlider.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamSlider.dll/) | Plus / Properties | 独立文件 | 5903477b7508 |
@@ -412,7 +410,6 @@
 | [Microsoft.Extensions.Options.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Options.dll/) | Plus / Properties | 独立文件 | 854f50bfd463 |
 | [Microsoft.Practices.Composite.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.dll/) | Plus / Properties | 独立文件 | b21a45c372fc |
 | [Microsoft.Practices.Composite.Presentation.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.Presentation.dll/) | Plus / Properties | 独立文件 | 3d6947dd06ae |
-| [Microsoft.Practices.Unity.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/Microsoft.Practices.Unity.dll/) | Plus / Properties | 独立文件 | 96bd7984fbbc |
 | [Microsoft.ServiceBus.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.ServiceBus.dll/) | Plus / Properties | 独立文件 | e6dd3c6eef76 |
 | [Microsoft.VisualStudio.Interop.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/Microsoft.VisualStudio.Interop.dll/) | Properties | 独立文件 | 7626172b2ed5 |
 | [mmbatutl.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Custom/mmbatutl.exe/) | Plus / Properties | 独立文件 | 37932aac01d1 |
@@ -617,7 +614,6 @@
 | [WpfPLDryerBatch.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDryerBatch.dll/) | Plus / Properties | 独立文件 | c411d238b36f |
 | [WpfPLMultifrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLMultifrac.dll/) | Plus / Properties | 独立文件 | e2d72a00ae1f |
 | [WpfPLRadFrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRadFrac.dll/) | Plus / Properties | 独立文件 | 7844e176b752 |
-| [WpfPLRBatch.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRBatch.dll/) | Plus / Properties | 独立文件 | a01cfdd28c06 |
 | [WpfPLRegression.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRegression.dll/) | Plus / Properties | 独立文件 | 0b8376280913 |
 | [Xceed.Compression.dll](Plus/%5BTARGETDIR%5D/Xceed.Compression.dll/) | Plus / Properties | 独立文件 | b230877057e7 |
 | [Xceed.FileSystem.dll](Plus/%5BTARGETDIR%5D/Xceed.FileSystem.dll/) | Plus / Properties | 独立文件 | f2579be59bba |
