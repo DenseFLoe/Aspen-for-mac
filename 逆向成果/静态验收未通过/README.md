@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-276 件，其中独立文件 276 件，已核实的内层原件 0 件。
+277 件，其中独立文件 277 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -205,6 +205,7 @@
 | [vsflex8u.ocx](Plus/%5BTARGETDIR%5D/SystemFolder/vsflex8u.ocx/) | Plus | 独立文件 | 66bc92806d73 |
 | [webcheck.dll](Plus/Windows/SysWOW64/webcheck.dll/) | Plus | 独立文件 | 45fc4530d44f |
 | [WpfPLAnalysis.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLAnalysis.dll/) | Plus / Properties | 独立文件 | 02d2245cc40a |
+| [WpfPLBatchOp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLBatchOp.dll/) | Plus / Properties | 独立文件 | 3b0a4b8af7c3 |
 | [WpfPLMultifrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLMultifrac.dll/) | Plus / Properties | 独立文件 | e2d72a00ae1f |
 | [WpfPLRegression.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRegression.dll/) | Plus / Properties | 独立文件 | 0b8376280913 |
 | [WrapSaveMergeNNFiles.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WrapSaveMergeNNFiles.dll/) | Plus / Properties | 独立文件 | 869c4b23598e |
