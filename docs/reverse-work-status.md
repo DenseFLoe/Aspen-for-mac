@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-11-30，本轮 2 件通过静态验收。主干累计通过 285 件，本机安装范围累计 271 件。[本轮归档](../reverse/01-completed/20261130-codex-free02-loader-v2/README.md)。
+
 2026-11-30，本轮 2 件通过静态验收。主干累计通过 283 件，本机安装范围累计 269 件。[本轮归档](../reverse/01-completed/20261130-codex-free02-plot-dryer/README.md)。
 
 2026-11-30，本轮 2 件通过静态验收。主干累计通过 281 件，本机安装范围累计 267 件。[本轮归档](../reverse/01-completed/20261130-codex-free02-two/README.md)。

@@ -209,3 +209,5 @@
 - [Aspen 自由选件 Assay 与 ExcelVarDefWizard64](20261130-codex-free02-two/README.md)。
 
 - [Aspen 自由选件 AdsAdhocPlot 与 Dryer](20261130-codex-free02-plot-dryer/README.md)。
+
+- [Aspen 自由选件 HyCyc 和 Convergence v2](20261130-codex-free02-loader-v2/README.md)。
