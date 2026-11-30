@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-298 件，其中独立文件 287 件，已核实的内层原件 11 件。
+302 件，其中独立文件 291 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -156,6 +156,8 @@
 | [AspenTech.Visualisation.Controls.Plot.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Visualisation.Controls.Plot.Wpf.dll/) | Plus / Properties | 独立文件 | f0d4362fc83f |
 | [AspenTech.Visualisation.Controls.StartPage.Wpf.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Visualisation.Controls.StartPage.Wpf.dll/) | Plus / Properties | 独立文件 | 73193ded5722 |
 | [AspenTech.Visualisation.Controls.Support.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Visualisation.Controls.Support.Wpf.dll/) | Plus / Properties | 独立文件 | d95e26dbc176 |
+| [AspenTech.Visualisation.Controls.Support.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/AspenTech.Visualisation.Controls.Support.Wpf.dll/) | Plus | 独立文件 | 4a57cda572f9 |
+| [AspenTech.Visualisation.Controls.Support.Wpf.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.Visualisation.Controls.Support.Wpf.dll/) | Plus | 独立文件 | a47e49eaa36c |
 | [AspenTech.WpfControls.Engineering.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.WpfControls.Engineering.dll/) | Plus / Properties | 独立文件 | ccff427466c9 |
 | [AxAdvancedFileDialogLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AxAdvancedFileDialogLib.dll/) | Plus / Properties | 独立文件 | 69334416181b |
 | [AxASCGridLib410.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/AxASCGridLib410.dll/) | Plus / Properties | 独立文件 | c6e0de222bc0 |
@@ -188,6 +190,7 @@
 | [HydraulicMethods.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/HydraulicMethods.dll/) | Plus | 独立文件 | 1fc4df5b74f6 |
 | [HyExtn3.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/HyExtn3.dll/) | Plus | 独立文件 | 0e63c25e4971 |
 | [HYSYSObjects.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/HYSYSObjects.dll/) | Plus | 独立文件 | a1631abcbf55 |
+| [IconEditorAxLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/IconEditorAxLib.dll/) | Plus | 独立文件 | aa665a96c0e1 |
 | [InfragisticsWPF.Controls.Editors.XamColorPicker.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamColorPicker.dll/) | Plus / Properties | 独立文件 | ba75f14da6c3 |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus | 独立文件 | d93f471db783 |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus / Properties | 独立文件 | e25225bf0510 |
@@ -211,6 +214,7 @@
 | [Interop.SLMErrorDialogLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/Interop.SLMErrorDialogLib.dll/) | Plus | 独立文件 | 13e1b4bac960 |
 | [Interop.SLMErrorDialogLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/Interop.SLMErrorDialogLib.dll/) | Plus | 独立文件 | c06395a49818 |
 | [libatdll.lib](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/procedures/libatdll.lib/) | Plus | 独立文件 | aa423ce85b3c |
+| [Microsoft.Extensions.Configuration.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.Abstractions.dll/) | Plus / Properties | 独立文件 | 47bcc0dd74ab |
 | [Microsoft.Extensions.DependencyInjection.Abstractions.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/DatabaseConfiguration/Microsoft.Extensions.DependencyInjection.Abstractions.dll/) | Plus | 独立文件 | a0106a638fac |
 | [Microsoft.Extensions.Logging.Abstractions.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/DatabaseConfiguration/Microsoft.Extensions.Logging.Abstractions.dll/) | Plus | 独立文件 | 29e6bfaf5ce0 |
 | [Microsoft.Practices.Composite.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/Microsoft.Practices.Composite.dll/) | Plus | 独立文件 | 8fb80c50fbc6 |

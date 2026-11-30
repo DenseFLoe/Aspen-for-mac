@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-682 件，其中独立文件 655 件，已核实的内层原件 27 件。
+679 件，其中独立文件 652 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -176,7 +176,6 @@
 | [AspenTech.NGP.PhysicalProperties.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.NGP.PhysicalProperties.dll/) | Plus / Properties | 独立文件 | afe464d6c729 |
 | [AspenTech.NGP.UnmanagedBridge.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.NGP.UnmanagedBridge.dll/) | Plus / Properties | 独立文件 | 1d14188623ef |
 | [AspenTech.Utilities.ObjectCopy.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Utilities.ObjectCopy.dll/) | Plus / Properties | 独立文件 | 570d1404db20 |
-| [AspenTech.Visualisation.Controls.Support.Wpf.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.Visualisation.Controls.Support.Wpf.dll/) | Plus | 独立文件 | a47e49eaa36c |
 | [AspenTech_NGP_Managed2Unmanaged.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech_NGP_Managed2Unmanaged.dll/) | Plus / Properties | 独立文件 | 8ba002121724 |
 | [ast100.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ast100.dll/) | Plus / Properties | 独立文件 | 335860867078 |
 | [astcomp.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/astcomp.exe/) | Plus | 独立文件 | a42669164d0d |
@@ -332,7 +331,6 @@
 | [Icondef.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/Icondef.exe/) | Plus | 独立文件 | 76b84e1652de |
 | [icondefdll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/icondefdll.dll/) | Plus | 独立文件 | 3c3476eb72a3 |
 | [iconed.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/iconed.dll/) | Plus | 独立文件 | f9f88ad24db7 |
-| [IconEditorAxLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/IconEditorAxLib.dll/) | Plus | 独立文件 | aa665a96c0e1 |
 | [iconeditorCME.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/iconeditorCME.dll/) | Plus | 独立文件 | 842049c07f64 |
 | [ICSharpCode.SharpZipLib.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/ICSharpCode.SharpZipLib.dll/) | Plus / Properties | 独立文件 | cf8cae61961b |
 | [INETWH32.dll](Plus/%5BSystemFolder%5D/INETWH32.dll/) | Plus | 独立文件 | 4a9c61bc942f |
@@ -392,7 +390,6 @@
 | [MergeNN.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/MergeNN.exe/) | Plus / Properties | 独立文件 | 0a682baddcc5 |
 | [MergeNN_FNN.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/MergeNN_FNN.dll/) | Plus / Properties | 独立文件 | 78a39d7fa389 |
 | [Microsoft.Bcl.AsyncInterfaces.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Bcl.AsyncInterfaces.dll/) | Plus / Properties | 独立文件 | 80678203bd02 |
-| [Microsoft.Extensions.Configuration.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.Abstractions.dll/) | Plus / Properties | 独立文件 | 47bcc0dd74ab |
 | [Microsoft.Extensions.Configuration.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.dll/) | Plus / Properties | 独立文件 | 247037c17970 |
 | [Microsoft.Extensions.DependencyInjection.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.Abstractions.dll/) | Plus / Properties | 独立文件 | c5a119ec8947 |
 | [Microsoft.Extensions.DependencyInjection.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.dll/) | Plus / Properties | 独立文件 | 18b39777ee45 |
