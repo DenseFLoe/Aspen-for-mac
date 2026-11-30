@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-263 件，其中独立文件 252 件，已核实的内层原件 11 件。
+264 件，其中独立文件 253 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -243,6 +243,7 @@
 | [usrny6.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polyamide/nylon6.apwz%21/usrny6.obj/) | Plus | 内层原件 | 92efb7c09dff |
 | [vba_caller.xlsm](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/GUI/Examples/Excel%20Properties%20Calculator/vba_caller.xlsm/) | Properties | 独立文件 | 10b51a5d9521 |
 | [VBEXAMP.xlsm](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/VBDotNetexample/VBEXAMP.xlsm/) | Plus | 独立文件 | 8cfb7e1340f3 |
+| [WpfAdhocPlot.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfAdhocPlot.dll/) | Plus / Properties | 独立文件 | c647c2decb36 |
 | [WPFHierarchyComboBox.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFHierarchyComboBox.dll/) | Plus / Properties | 独立文件 | bdba187f71ea |
 | [WpfPLBatchSep.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLBatchSep.dll/) | Plus / Properties | 独立文件 | d6ba3b3848dc |
 | [WpfPLBlend.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLBlend.dll/) | Plus / Properties | 独立文件 | 1cad5712072e |
