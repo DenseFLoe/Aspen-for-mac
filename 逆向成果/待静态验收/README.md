@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-687 件，其中独立文件 660 件，已核实的内层原件 27 件。
+686 件，其中独立文件 659 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -362,7 +362,6 @@
 | [InfragisticsWPF.Controls.Charts.XamDataChart.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Charts.XamDataChart.dll/) | Plus / Properties | 独立文件 | ea6399886d4f |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus | 独立文件 | 4edff739c49f |
 | [InfragisticsWPF.Controls.Editors.XamRichTextEditor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamRichTextEditor.dll/) | Plus / Properties | 独立文件 | deec5dfc77af |
-| [InfragisticsWPF.Controls.Editors.XamSlider.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamSlider.dll/) | Plus / Properties | 独立文件 | 5903477b7508 |
 | [InfragisticsWPF.Controls.Menus.XamMenu.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Menus.XamMenu.dll/) | Plus / Properties | 独立文件 | 1c949f7a7032 |
 | [InfragisticsWPF.DataManager.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.DataManager.dll/) | Plus / Properties | 独立文件 | b71e2e47dd95 |
 | [InfragisticsWPF.DataVisualization.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.DataVisualization.dll/) | Plus / Properties | 独立文件 | 1d5110a66cb9 |
