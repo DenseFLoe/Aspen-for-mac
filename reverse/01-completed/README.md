@@ -207,3 +207,5 @@
 - [Aspen 自由选件 UnityExtensions 静态验收](20261130-codex-free02-unity/README.md)。
 
 - [Aspen 自由选件 Assay 与 ExcelVarDefWizard64](20261130-codex-free02-two/README.md)。
+
+- [Aspen 自由选件 AdsAdhocPlot 与 Dryer](20261130-codex-free02-plot-dryer/README.md)。
