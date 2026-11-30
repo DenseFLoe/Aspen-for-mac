@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-303 件，其中独立文件 292 件，已核实的内层原件 11 件。
+305 件，其中独立文件 294 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -217,6 +217,7 @@
 | [libatdll.lib](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/procedures/libatdll.lib/) | Plus | 独立文件 | aa423ce85b3c |
 | [Microsoft.Extensions.Configuration.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.Abstractions.dll/) | Plus / Properties | 独立文件 | 47bcc0dd74ab |
 | [Microsoft.Extensions.DependencyInjection.Abstractions.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/DatabaseConfiguration/Microsoft.Extensions.DependencyInjection.Abstractions.dll/) | Plus | 独立文件 | a0106a638fac |
+| [Microsoft.Extensions.Hosting.Abstractions.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/Microsoft.Extensions.Hosting.Abstractions.dll/) | Plus | 独立文件 | 1765c6147ed4 |
 | [Microsoft.Extensions.Logging.Abstractions.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/DatabaseConfiguration/Microsoft.Extensions.Logging.Abstractions.dll/) | Plus | 独立文件 | 29e6bfaf5ce0 |
 | [Microsoft.Practices.Composite.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/Microsoft.Practices.Composite.dll/) | Plus | 独立文件 | 8fb80c50fbc6 |
 | [Microsoft.Practices.Composite.UnityExtensions.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.UnityExtensions.dll/) | Plus / Properties | 独立文件 | 521985e1ce68 |
@@ -259,6 +260,7 @@
 | [System.Security.AccessControl.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.AccessControl.dll/) | Plus / Properties | 独立文件 | ff14c5f628b9 |
 | [System.Security.Permissions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.Permissions.dll/) | Plus / Properties | 独立文件 | 006d4d13c4c4 |
 | [System.Security.Principal.Windows.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.Principal.Windows.dll/) | Plus / Properties | 独立文件 | b4d8e15adc23 |
+| [System.Threading.Tasks.Extensions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Threading.Tasks.Extensions.dll/) | Plus / Properties | 独立文件 | 4f81ffd0dc72 |
 | [System.ValueTuple.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.ValueTuple.dll/) | Plus / Properties | 独立文件 | e905d102585b |
 | [TankModel.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/TankModel.dll/) | Plus | 独立文件 | efa6266bc100 |
 | [TeeJunctionMethodLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/TeeJunctionMethodLib.dll/) | Plus | 独立文件 | 3532d64ecd67 |

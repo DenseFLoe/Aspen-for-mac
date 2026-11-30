@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-679 件，其中独立文件 652 件，已核实的内层原件 27 件。
+677 件，其中独立文件 650 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -393,7 +393,6 @@
 | [Microsoft.Extensions.Configuration.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.dll/) | Plus / Properties | 独立文件 | 247037c17970 |
 | [Microsoft.Extensions.DependencyInjection.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.Abstractions.dll/) | Plus / Properties | 独立文件 | c5a119ec8947 |
 | [Microsoft.Extensions.DependencyInjection.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.dll/) | Plus / Properties | 独立文件 | 18b39777ee45 |
-| [Microsoft.Extensions.Hosting.Abstractions.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/Microsoft.Extensions.Hosting.Abstractions.dll/) | Plus | 独立文件 | 1765c6147ed4 |
 | [Microsoft.Extensions.Logging.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Logging.Abstractions.dll/) | Plus / Properties | 独立文件 | 5907c5857976 |
 | [Microsoft.Extensions.Logging.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Logging.dll/) | Plus / Properties | 独立文件 | c7756fe1d264 |
 | [Microsoft.Extensions.Options.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Options.dll/) | Plus / Properties | 独立文件 | 854f50bfd463 |
@@ -535,7 +534,6 @@
 | [System.Text.Encodings.Web.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Text.Encodings.Web.dll/) | Plus / Properties | 独立文件 | e9c4f5eed186 |
 | [System.Text.Json.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Text.Json.dll/) | Plus / Properties | 独立文件 | 86c3f263ae9b |
 | [System.Threading.Channels.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Threading.Channels.dll/) | Plus / Properties | 独立文件 | a42e45a1bb8e |
-| [System.Threading.Tasks.Extensions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Threading.Tasks.Extensions.dll/) | Plus / Properties | 独立文件 | 4f81ffd0dc72 |
 | [tabledatawrapper.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/tabledatawrapper.dll/) | Plus / Properties | 独立文件 | b70523fd99a0 |
 | [tbsmn.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/tbsmn.exe/) | Plus | 独立文件 | 56a7a9edee5d |
 | [TDEdll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/TDEdll.dll/) | Plus / Properties | 独立文件 | c5d97c17e1fa |
