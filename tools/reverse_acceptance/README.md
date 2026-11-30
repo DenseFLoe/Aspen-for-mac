@@ -4,7 +4,7 @@
 
 ## 运行
 
-需要 Python 3.11 或更新版本。PE 的指令、资源和 Office 的 VBA 核对使用 [requirements.txt](requirements.txt) 中的固定依赖。CLR 方法比较使用 PowerShell 7 与 .NET 元数据读取器。需要重新编译的专项在临时目录工作。待验目录里的构建脚本和待验程序均不执行。
+需要 Python 3.11 或更新版本。PE 的指令、资源和 Office 的 VBA 核对使用 [requirements.txt](requirements.txt) 中的固定依赖。CLR 方法比较要求 PowerShell 7.2（.NET 6）或更新版本，并使用 .NET 元数据读取器。需要重新编译的专项在临时目录工作。待验目录里的构建脚本和待验程序均不执行。
 
 以下 PowerShell 命令在仓库根目录运行。示例核验 Aspen V15 安装目录里的 `apdelayload.lib` 和仓库中该件的归档。安装位置有变化时调整 `$original`。
 
