@@ -29,7 +29,7 @@ function Inspect([string]$p) {
     catch { @{ error = $_.Exception.GetBaseException().Message } }
 }
 @{ original = Inspect $env:ASPEN_CLR_ORIGINAL; rebuilt = Inspect $env:ASPEN_CLR_REBUILT } |
-    ConvertTo-Json -Compress -Depth 7
+    ConvertTo-Json -Compress -Depth 10
 """
 
 BODY_FIELDS = (
@@ -46,6 +46,145 @@ def _finding(result, status, code, **detail):
     if ranks[status] > ranks[result["status"]]:
         result["status"] = status
     result["findings"].append({"code": code, "status": status, **detail})
+
+
+def _token_sites(evidence, targets):
+    return {
+        site["position"]: {"token": site["token"], **targets.get(site["token"], {"unresolved": "missing target"})}
+        for site in evidence["sites"]
+    }
+
+
+def _instruction_diagnostic(original, rebuilt, targets, digest_kind):
+    left, right = (_token_sites(value, target) for value, target in zip((original, rebuilt), targets))
+    changes = []
+    unresolved = []
+    target_changed = False
+    for position in sorted(left.keys() | right.keys()):
+        old, new = left.get(position), right.get(position)
+        available = all(site is None or "target" in site for site in (old, new))
+        if not available:
+            unresolved.append(position)
+        if old != new or not available:
+            changes.append({"position": position, "original": old, "rebuilt": new})
+        if available and (old is None or new is None or old["target"] != new["target"]):
+            target_changed = True
+    shape_changed = original["shape"] != rebuilt["shape"]
+    if not (changes or shape_changed or original["raw"] != rebuilt["raw"]):
+        return None
+    state = "different_projection" if shape_changed or target_changed else (
+        "unresolved" if unresolved else "matching_projection")
+    return {"state": state, f"original_{digest_kind}_sha256": original["raw"],
+            f"rebuilt_{digest_kind}_sha256": rebuilt["raw"],
+            "original_shape_sha256": original["shape"], "rebuilt_shape_sha256": rebuilt["shape"],
+            "sites": changes, "unresolved_positions": unresolved}
+
+
+def _local_diagnostic(original, rebuilt):
+    keys = ("present", "types", "header_format", "header_flags", "init_locals", "max_stack")
+    raw_keys = ("token", "signature", "header", "unresolved")
+    unknown = "unresolved" in original or "unresolved" in rebuilt
+    fields = [key for key in keys if key in original and key in rebuilt and original[key] != rebuilt[key]]
+    if not (fields or unknown or any(original.get(key) != rebuilt.get(key) for key in raw_keys)):
+        return None
+    return {"state": "different_projection" if fields else ("unresolved" if unknown else "matching_projection"),
+            "changed_fields": fields, "original": original, "rebuilt": rebuilt}
+
+
+def _method_diagnostic(old, new, targets):
+    evidence = {}
+    original, rebuilt = old.get("diagnostic", {}), new.get("diagnostic", {})
+    for name in ("cil", "eh", "locals"):
+        if name in original and name in rebuilt:
+            if name == "locals":
+                detail = _local_diagnostic(original[name], rebuilt[name])
+            else:
+                digest_kind = "raw" if name == "cil" else "clause"
+                detail = _instruction_diagnostic(original[name], rebuilt[name], targets, digest_kind)
+            if detail:
+                evidence[name] = detail
+    if "unresolved" in original or "unresolved" in rebuilt:
+        evidence["body"] = {"state": "unresolved", "original": original.get("unresolved"),
+                            "rebuilt": rebuilt.get("unresolved")}
+    pinvoke = [row.get("pinvoke_diagnostic") for row in (old, new)]
+    if pinvoke[0] != pinvoke[1]:
+        evidence["pinvoke"] = {"state": "different_projection", "original": pinvoke[0], "rebuilt": pinvoke[1]}
+    if evidence:
+        return {"signature_key": old["key"], "name": old["name"], "original_token": old["token"],
+                "rebuilt_token": new["token"], "evidence": evidence}
+    return None
+
+
+def _overlap(items, locator, overhead):
+    ranges = sorted((item[locator], item[locator] + item["size"] + overhead, item["token"])
+                    for item in items if locator in item and item["size"] >= 0 and item["size"] + overhead > 0)
+    overlapping = set()
+    furthest = 0
+    furthest_token = None
+    for start, end, token in ranges:
+        if start < furthest:
+            overlapping.update((furthest_token, token))
+        if end > furthest:
+            furthest, furthest_token = end, token
+    return overlapping
+
+
+def _data_diagnostics(original, rebuilt, binding, comparable, locator, overhead):
+    groups = defaultdict(lambda: [[], []])
+    result = []
+    for side, (rows, get_key) in enumerate(zip((original, rebuilt), binding)):
+        overlapping = _overlap(rows, locator, overhead)
+        for row in rows:
+            key = get_key(row)
+            if row["token"] in overlapping:
+                row = {**row, "unresolved": "overlapping data ranges"}
+            if key is None:
+                result.append({"state": "unresolved", "reason": "declaration identity unavailable",
+                               ("original", "rebuilt")[side]: row})
+            else:
+                groups[key][side].append(row)
+    for key, (left, right) in sorted(groups.items()):
+        if len(left) != 1 or len(right) != 1:
+            state = "unresolved" if len(left) > 1 or len(right) > 1 else "unpaired"
+            result.append({"key": key, "state": state, "original": left, "rebuilt": right})
+            continue
+        old, new = left[0], right[0]
+        unknown = any("unresolved" in row or not row.get("digest") for row in (old, new))
+        if old == new and not unknown:
+            continue
+        changed = any(old.get(name) != new.get(name) for name in comparable)
+        state = "unresolved" if unknown else ("different_projection" if changed else "matching_projection")
+        result.append({"key": key, "state": state, "original": old, "rebuilt": new})
+    return result
+
+
+def _diagnostic_report(original, rebuilt, left, right):
+    views = tuple(row["diagnostic"] for row in (original, rebuilt))
+    targets = tuple(view["targets"] for view in views)
+    methods = []
+    for key in sorted(left.keys() & right.keys()):
+        if len(left[key]) == len(right[key]) == 1:
+            detail = _method_diagnostic(left[key][0], right[key][0], targets)
+            if detail:
+                methods.append(detail)
+    fields = _data_diagnostics(views[0]["fields"], views[1]["fields"],
+                               tuple(lambda row, target=target: target.get(row["token"], {}).get("target")
+                                     for target in targets),
+                               ("size", "digest", "attributes"), "rva", 0)
+    resources = _data_diagnostics(views[0]["resources"], views[1]["resources"],
+                                  (lambda row: row.get("name"),) * 2,
+                                  ("size", "digest", "attributes", "implementation"), "offset", 4)
+    report = {"methods": methods, "field_initializers": fields, "resources": resources}
+    if original["resource_data"] != rebuilt["resource_data"]:
+        report["resource_directory"] = {"original": original["resource_data"], "rebuilt": rebuilt["resource_data"]}
+    loading = dict(zip(("original", "rebuilt"), (
+        {**sample["diagnostic"]["pe_loading"],
+         **{key: sample[key] for key in ("machine", "pe_magic", "cli_flags", "managed_entry")}}
+        for sample in (original, rebuilt)
+    )))
+    if loading["original"] != loading["rebuilt"]:
+        report["pe_loading"] = loading
+    return report
 
 
 def _compare(a, b):
@@ -157,6 +296,11 @@ def _compare(a, b):
         row["state"] = state
         result["methods"].append(row)
     metrics["method_comparisons"] = dict(sorted(counts.items()))
+    if "diagnostic" in a and "diagnostic" in b:
+        try:
+            result["member_diagnostics"] = _diagnostic_report(a, b, left, right)
+        except (KeyError, TypeError, ValueError) as exc:
+            result["member_diagnostics"] = {"state": "unresolved", "reason": f"invalid diagnostic data: {exc}"}
     return result
 
 
