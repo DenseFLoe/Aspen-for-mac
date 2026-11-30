@@ -221,3 +221,5 @@
 - [归档两件复验通过及一件首验通过的清单外 DLL](20261130-codex-outside-static-04/README.md)。
 
 - [归档 PlotForms、DataManager 与 Engineering 的静态验收](20261130-codex-outside-static-05/README.md)。
+
+- [归档 WpfPLRegression 的独立静态复验](20261130-codex-outside-static-06/README.md)。

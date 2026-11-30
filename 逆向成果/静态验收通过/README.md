@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-288 件，其中独立文件 277 件，已核实的内层原件 11 件。
+289 件，其中独立文件 278 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -287,6 +287,7 @@
 | [WpfPLRadFrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRadFrac.dll/) | Plus / Properties | 独立文件 | 7844e176b752 |
 | [WpfPLRBatch.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRBatch.dll/) | Plus / Properties | 独立文件 | a01cfdd28c06 |
 | [WpfPLRCSTR.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRCSTR.dll/) | Plus / Properties | 独立文件 | 821164b29087 |
+| [WpfPLRegression.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRegression.dll/) | Plus / Properties | 独立文件 | 0b8376280913 |
 | [WpfPLResults.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLResults.dll/) | Plus / Properties | 独立文件 | 94ec87c919f7 |
 | [WpfPLRPlug.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLRPlug.dll/) | Plus / Properties | 独立文件 | f706516819aa |
 | [WpfPLScreen.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLScreen.dll/) | Plus / Properties | 独立文件 | 465e11453dd8 |
