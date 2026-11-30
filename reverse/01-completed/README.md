@@ -229,3 +229,5 @@
 - [归档 Multifrac 与 Plot Wpf 的静态验收](20261130-codex-outside-static-08/README.md)。
 
 - [归档 BatchOp 复验及 AdsComparer 静态首验](20261130-codex-outside-static-09/README.md)。
+
+- [归档 Properties 与 Plus 的四件静态验收](20261130-codex-outside-static-10/README.md)。
