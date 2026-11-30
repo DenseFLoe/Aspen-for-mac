@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-679 件，其中独立文件 652 件，已核实的内层原件 27 件。
+676 件，其中独立文件 649 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -287,7 +287,6 @@
 | [EAProc.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/EAProc.dll/) | Plus | 独立文件 | eb265ccad8c6 |
 | [EASPLITTER.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/EASPLITTER.dll/) | Plus | 独立文件 | f4c05699b4b8 |
 | [EditorCtrl.ocx](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/EditorCtrl.ocx/) | Plus | 独立文件 | f115d9ab4f66 |
-| [EditorCtrlLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/EditorCtrlLib.dll/) | Plus | 独立文件 | deda4eb0a723 |
 | [EDRProperties.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/EDRProperties.dll/) | Plus / Properties | 独立文件 | 690aafa39ad5 |
 | [EntityFramework.SqlServer.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/EntityFramework.SqlServer.dll/) | Plus / Properties | 独立文件 | a960dd4d2f0f |
 | [eohcr.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/eohcr.dll/) | Plus | 独立文件 | 3b7bf3c6ab2b |
@@ -389,8 +388,6 @@
 | [membrane2.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Getting%20Started/Custom/membrane2_cm.apwz%21/membrane2.dll/) | Plus | 内层原件 | c41db396a31c |
 | [MergeNN.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/MergeNN.exe/) | Plus / Properties | 独立文件 | 0a682baddcc5 |
 | [MergeNN_FNN.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/MergeNN_FNN.dll/) | Plus / Properties | 独立文件 | 78a39d7fa389 |
-| [Microsoft.Bcl.AsyncInterfaces.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Bcl.AsyncInterfaces.dll/) | Plus / Properties | 独立文件 | 80678203bd02 |
-| [Microsoft.Extensions.Configuration.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.dll/) | Plus / Properties | 独立文件 | 247037c17970 |
 | [Microsoft.Extensions.DependencyInjection.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.Abstractions.dll/) | Plus / Properties | 独立文件 | c5a119ec8947 |
 | [Microsoft.Extensions.DependencyInjection.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.dll/) | Plus / Properties | 独立文件 | 18b39777ee45 |
 | [Microsoft.Extensions.Hosting.Abstractions.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/Microsoft.Extensions.Hosting.Abstractions.dll/) | Plus | 独立文件 | 1765c6147ed4 |
