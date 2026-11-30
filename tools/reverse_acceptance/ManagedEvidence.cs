@@ -26,7 +26,13 @@ public static class ManagedEvidence
     sealed class SignatureNames : ISignatureTypeProvider<string, int>
     {
         readonly MetadataReader r;
-        public SignatureNames(MetadataReader reader) { r = reader; }
+        readonly bool diagnostic;
+        HashSet<string> uniqueDefinitions;
+        public SignatureNames(MetadataReader reader, bool diagnostic = false)
+        {
+            r = reader;
+            this.diagnostic = diagnostic;
+        }
         public string Def(TypeDefinitionHandle h, int depth = 0)
         {
             if (depth > 128) throw new BadImageFormatException("cyclic/deep TypeDef");
@@ -39,6 +45,9 @@ public static class ManagedEvidence
             if (depth > 128) throw new BadImageFormatException("cyclic/deep TypeRef");
             var t = r.GetTypeReference(h);
             var scope = t.ResolutionScope;
+            if (diagnostic)
+                Require(!scope.IsNil && (scope.Kind == HandleKind.TypeReference || scope.Kind == HandleKind.AssemblyReference),
+                    "TypeRef scope outside supported external declarations");
             string name = "";
             if (!scope.IsNil)
             {
@@ -51,6 +60,8 @@ public static class ManagedEvidence
                         var a = r.GetAssemblyReference((AssemblyReferenceHandle)scope);
                         name = Pack("assembly", r.GetString(a.Name), a.Version.ToString(), r.GetString(a.Culture),
                                     ((int)a.Flags).ToString(), Convert.ToHexString(r.GetBlobBytes(a.PublicKeyOrToken)));
+                        if (diagnostic)
+                            name = Pack("assembly-ref", name, Convert.ToHexString(r.GetBlobBytes(a.HashValue)));
                         break;
                     default: throw new BadImageFormatException("invalid type reference scope");
                 }
@@ -59,6 +70,15 @@ public static class ManagedEvidence
         }
         public string Signature(MethodSignature<string> s) => Pack("sig", s.Header.RawValue.ToString(), s.GenericParameterCount.ToString(),
             s.RequiredParameterCount.ToString(), s.ReturnType, Pack("args", s.ParameterTypes.ToArray()));
+        public string Definition(TypeDefinitionHandle h)
+        {
+            string name = Def(h);
+            uniqueDefinitions ??= r.TypeDefinitions.GroupBy(handle => Def(handle), StringComparer.Ordinal)
+                .Where(group => group.Count() == 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+            Require(uniqueDefinitions.Contains(name), "ambiguous TypeDef declaration");
+            return name;
+        }
+        public string Reference(TypeReferenceHandle h) => Ref(h, 0);
         public string GetTypeFromDefinition(MetadataReader r, TypeDefinitionHandle h, byte k) => Pack(k.ToString(), Def(h));
         public string GetTypeFromReference(MetadataReader r, TypeReferenceHandle h, byte k) => Pack(k.ToString(), Ref(h, 0));
         public string GetTypeFromSpecification(MetadataReader r, int context, TypeSpecificationHandle h, byte k) {
@@ -76,6 +96,164 @@ public static class ManagedEvidence
         public string GetPointerType(string t) => Pack("ptr", t);
         public string GetPrimitiveType(PrimitiveTypeCode t) => t.ToString();
         public string GetSZArrayType(string t) => Pack("szarray",t);
+    }
+
+    // Extra projections only describe bounded metadata declarations. They never resolve or load a dependency.
+    sealed class OperandEvidence
+    {
+        readonly MetadataReader r;
+        readonly SignatureNames names;
+        public readonly Dictionary<string, object> Targets = new Dictionary<string, object>(StringComparer.Ordinal);
+        public OperandEvidence(MetadataReader reader)
+        {
+            r = reader;
+            names = new SignatureNames(r, diagnostic: true);
+        }
+
+        static readonly Encoding StrictUtf16 = new UnicodeEncoding(false, false, true);
+        BlobReader BoundedBlob(BlobHandle signature)
+        {
+            var blob = r.GetBlobReader(signature);
+            Require(blob.Length <= 1024, "signature exceeds diagnostic limit");
+            return blob;
+        }
+        static int TypeCount(ref BlobReader blob)
+        {
+            int count = blob.ReadCompressedInteger();
+            Require(count <= blob.RemainingBytes, "signature count exceeds remaining bytes");
+            return count;
+        }
+        string[] Types(ref BlobReader blob, int count, int depth)
+        {
+            var types = new string[count];
+            for (int i = 0; i < count; i++) types[i] = Type(ref blob, depth);
+            return types;
+        }
+        string Type(ref BlobReader blob, int depth, bool allowVoid = false)
+        {
+            Require(depth <= 64, "signature type nesting exceeds diagnostic limit");
+            byte kind = blob.ReadByte();
+            switch (kind)
+            {
+                case 0x01:
+                    Require(allowVoid, "void in a non-return signature slot");
+                    return "Void";
+                case 0x02: case 0x03: case 0x04: case 0x05: case 0x06: case 0x07: case 0x08:
+                case 0x09: case 0x0a: case 0x0b: case 0x0c: case 0x0d: case 0x0e:
+                case 0x16: case 0x18: case 0x19: case 0x1c:
+                    return ((PrimitiveTypeCode)kind).ToString();
+                case 0x0f: return Pack("ptr", Type(ref blob, depth + 1, allowVoid: true));
+                case 0x10: return Pack("byref", Type(ref blob, depth + 1));
+                case 0x11: case 0x12: return Pack(kind == 0x11 ? "valuetype" : "class", TypeTarget(blob.ReadTypeHandle()));
+                case 0x13: case 0x1e: return Pack(kind == 0x13 ? "var" : "mvar", blob.ReadCompressedInteger().ToString());
+                case 0x1d: return Pack("szarray", Type(ref blob, depth + 1));
+                case 0x1f: case 0x20:
+                    return Pack(kind == 0x1f ? "modreq" : "modopt", TypeTarget(blob.ReadTypeHandle()),
+                                Type(ref blob, depth + 1, allowVoid));
+                case 0x45: return Pack("pinned", Type(ref blob, depth + 1));
+                default: throw new BadImageFormatException("signature element 0x" + kind.ToString("x2") + " outside diagnostic scope");
+            }
+        }
+        string MethodSignature(BlobHandle signature)
+        {
+            var blob = BoundedBlob(signature);
+            var header = blob.ReadSignatureHeader();
+            Require(header.Kind == SignatureKind.Method && header.CallingConvention == SignatureCallingConvention.Default,
+                "calling convention outside diagnostic scope");
+            int generic = header.IsGeneric ? blob.ReadCompressedInteger() : 0;
+            int count = TypeCount(ref blob);
+            string result = Type(ref blob, 0, allowVoid: true);
+            string[] args = Types(ref blob, count, 0);
+            Require(blob.RemainingBytes == 0, "unconsumed method signature");
+            return Pack("signature", header.RawValue.ToString("x2"), generic.ToString(), result, Pack("parameters", args));
+        }
+        string FieldSignature(BlobHandle signature)
+        {
+            var blob = BoundedBlob(signature);
+            Require(blob.ReadByte() == 0x06, "invalid field signature header");
+            string sig = Type(ref blob, 0);
+            Require(blob.RemainingBytes == 0, "unconsumed field signature");
+            return sig;
+        }
+        public string[] LocalTypes(BlobHandle signature)
+        {
+            var blob = BoundedBlob(signature);
+            Require(blob.ReadByte() == 0x07, "invalid local signature header");
+            int count = TypeCount(ref blob);
+            string[] types = Types(ref blob, count, 0);
+            Require(blob.RemainingBytes == 0, "unconsumed local signature");
+            return types;
+        }
+        string TypeTarget(EntityHandle h)
+        {
+            switch (h.Kind)
+            {
+                case HandleKind.TypeDefinition: return names.Definition((TypeDefinitionHandle)h);
+                case HandleKind.TypeReference: return names.Reference((TypeReferenceHandle)h);
+                default: throw new BadImageFormatException("type operand outside diagnostic scope");
+            }
+        }
+        public string FieldTarget(FieldDefinitionHandle h)
+        {
+            var f = r.GetFieldDefinition(h);
+            var owner = f.GetDeclaringType();
+            string type = names.Definition(owner);
+            string name = r.GetString(f.Name);
+            string signature = FieldSignature(f.Signature);
+            int matches = r.GetTypeDefinition(owner).GetFields().Select(r.GetFieldDefinition)
+                .Count(field => r.StringComparer.Equals(field.Name, name) && FieldSignature(field.Signature) == signature);
+            Require(matches == 1, "ambiguous FieldDef declaration");
+            return Pack("field-def", type, name, signature);
+        }
+        string MethodTarget(MethodDefinitionHandle h)
+        {
+            var m = r.GetMethodDefinition(h);
+            var owner = m.GetDeclaringType();
+            string type = names.Definition(owner);
+            string name = r.GetString(m.Name);
+            string signature = MethodSignature(m.Signature);
+            int matches = r.GetTypeDefinition(owner).GetMethods().Select(r.GetMethodDefinition)
+                .Count(method => r.StringComparer.Equals(method.Name, name) && MethodSignature(method.Signature) == signature);
+            Require(matches == 1, "ambiguous MethodDef declaration");
+            return Pack("method-def", type, name, signature);
+        }
+        string Target(int token)
+        {
+            if ((uint)token >> 24 == 0x70)
+            {
+                string value = r.GetUserString(MetadataTokens.UserStringHandle(token & 0xffffff));
+                return Pack("user-string-utf16le-sha256", Hash(StrictUtf16.GetBytes(value)));
+            }
+            var h = MetadataTokens.EntityHandle(token);
+            switch (h.Kind)
+            {
+                case HandleKind.TypeDefinition: case HandleKind.TypeReference:
+                    return TypeTarget(h);
+                case HandleKind.FieldDefinition:
+                    return FieldTarget((FieldDefinitionHandle)h);
+                case HandleKind.MethodDefinition:
+                    return MethodTarget((MethodDefinitionHandle)h);
+                case HandleKind.MemberReference:
+                    var member = r.GetMemberReference((MemberReferenceHandle)h);
+                    string parent = TypeTarget(member.Parent);
+                    string name = r.GetString(member.Name);
+                    return member.GetKind() == MemberReferenceKind.Field
+                        ? Pack("field-ref", parent, name, FieldSignature(member.Signature))
+                        : Pack("method-ref", parent, name, MethodSignature(member.Signature));
+                default:
+                    throw new BadImageFormatException(h.Kind + " outside diagnostic scope");
+            }
+        }
+        public string Record(int token)
+        {
+            string key = token.ToString("x8");
+            if (!Targets.ContainsKey(key))
+            {
+                try { Targets.Add(key, new { target = Target(token) }); }
+                catch (Exception e) { Targets.Add(key, new { unresolved = e.GetType().Name + ": " + e.Message }); }
+            }
+            return key;
+        }
     }
 
     static string MetadataDigest(PEReader pe, MetadataReader r)
@@ -126,11 +304,44 @@ public static class ManagedEvidence
                 "operand token of wrong kind");
     }
 
-    static void Body(MetadataReader r, MethodBodyBlock body, Dictionary<string,object> row)
+    static object LocalEvidence(MetadataReader r, PEReader pe, MethodBodyBlock body, int rva,
+                               string signature, OperandEvidence operands)
+    {
+        var evidence = new Dictionary<string, object> {
+            ["rva"] = rva, ["signature"] = signature, ["init_locals"] = body.LocalVariablesInitialized,
+            ["max_stack"] = body.MaxStack,
+        };
+        try
+        {
+            var block = pe.GetSectionData(rva);
+            var header = block.GetReader();
+            byte first = header.ReadByte();
+            int format = first & 3;
+            int length = format == 2 ? 1 : ((header.ReadByte() >> 4) * 4);
+            Require(format == 2 || (format == 3 && length >= 12), "unrecognized CLR method header");
+            byte[] raw = block.GetContent(0, length).ToArray();
+            int token = format == 2 ? 0 : BitConverter.ToInt32(raw, 8);
+            int expected = body.LocalSignature.IsNil ? 0 : MetadataTokens.GetToken(body.LocalSignature);
+            Require(token == expected, "method header and local signature handle disagree");
+            evidence["header"] = Convert.ToHexString(raw);
+            evidence["header_format"] = format == 2 ? "tiny" : "fat";
+            evidence["header_flags"] = format == 2 ? 2 : BitConverter.ToUInt16(raw, 0) & 0x0fff;
+            evidence["token"] = token.ToString("x8");
+            evidence["present"] = token != 0;
+            evidence["types"] = token == 0 ? Array.Empty<string>() :
+                operands.LocalTypes(r.GetStandaloneSignature(body.LocalSignature).Signature);
+        }
+        catch (Exception e) { evidence["unresolved"] = e.GetType().Name + ": " + e.Message; }
+        return evidence;
+    }
+
+    static void Body(MetadataReader r, PEReader pe, int rva, MethodBodyBlock body, Dictionary<string,object> row,
+                     OperandEvidence operands)
     {
         byte[] il = body.GetILBytes();
         Require(il != null && il.Length > 0, "empty CIL body");
         var starts = new HashSet<int>(); var targets = new List<int>();
+        var ilTokens = new List<(int Position, int Token)>();
         int p=0, prefixCount=0; bool previousPrefix=false;
         while (p < il.Length)
         {
@@ -152,7 +363,10 @@ public static class ManagedEvidence
                 case OperandType.InlineMethod: case OperandType.InlineField: case OperandType.InlineType:
                 case OperandType.InlineSig: case OperandType.InlineTok: case OperandType.InlineString:
                     Require(p <= il.Length-4, "truncated metadata token");
-                    ValidateToken(r, BitConverter.ToInt32(il,p), code.OperandType); size=4; break;
+                    int operand = BitConverter.ToInt32(il,p);
+                    ValidateToken(r, operand, code.OperandType);
+                    ilTokens.Add((p, operand));
+                    size=4; break;
                 case OperandType.ShortInlineBrTarget:
                     Require(p < il.Length, "truncated short branch");
                     targets.Add(checked(p+1+unchecked((sbyte)il[p]))); size=1; break;
@@ -180,6 +394,8 @@ public static class ManagedEvidence
             locals = Convert.ToHexString(r.GetBlobBytes(sig.Signature));
         }
         var eh = new List<string>();
+        var ehShape = new List<string>();
+        var ehTokens = new List<(int Position, int Token)>();
         foreach(var region in body.ExceptionRegions)
         {
             int te=checked(region.TryOffset+region.TryLength), he=checked(region.HandlerOffset+region.HandlerLength);
@@ -193,7 +409,9 @@ public static class ManagedEvidence
                 case ExceptionRegionKind.Finally: case ExceptionRegionKind.Fault: break;
                 default: throw new BadImageFormatException("unsupported EH clause");
             }
+            if (token != 0) ehTokens.Add((eh.Count, token));
             eh.Add(string.Join(",",(int)region.Kind,region.TryOffset,region.TryLength,region.HandlerOffset,region.HandlerLength,token,filter));
+            ehShape.Add(string.Join(",",(int)region.Kind,region.TryOffset,region.TryLength,region.HandlerOffset,region.HandlerLength,filter));
         }
         row["il_sha256"]=Hash(il);
         row["il_bytes"]=il.Length;
@@ -204,6 +422,19 @@ public static class ManagedEvidence
         row["locals_signature"]=locals;
         row["init_locals"]=body.LocalVariablesInitialized;
         row["max_stack"]=body.MaxStack;
+        try
+        {
+            byte[] maskedIl = (byte[])il.Clone();
+            foreach (var site in ilTokens) Array.Clear(maskedIl, site.Position, 4);
+            row["diagnostic"] = new {
+                cil = new { shape = Hash(maskedIl), raw = row["il_sha256"],
+                    sites = ilTokens.Select(site => new { position = site.Position, token = operands.Record(site.Token) }).ToArray() },
+                eh = new { shape = Hash(Encoding.UTF8.GetBytes(string.Join("|", ehShape))), raw = row["eh_sha256"],
+                    sites = ehTokens.Select(site => new { position = site.Position, token = operands.Record(site.Token) }).ToArray() },
+                locals = LocalEvidence(r, pe, body, rva, locals, operands),
+            };
+        }
+        catch (Exception e) { row["diagnostic"] = new { unresolved = e.GetType().Name + ": " + e.Message }; }
     }
 
     static byte[] FileBytes(PEReader pe, Stream stream, int rva, int size)
@@ -251,7 +482,7 @@ public static class ManagedEvidence
         return b.RemainingBytes==0 ? size : 0;
     }
 
-    static object[] FieldData(PEReader pe, Stream stream, MetadataReader r)
+    static object[] FieldData(PEReader pe, Stream stream, MetadataReader r, OperandEvidence operands, List<object> diagnostic)
     {
         var fields=new List<object>();
         foreach (var handle in r.FieldDefinitions)
@@ -259,28 +490,69 @@ public static class ManagedEvidence
             var f=r.GetFieldDefinition(handle);
             if ((f.Attributes & FieldAttributes.HasFieldRVA)==0) continue;
             int size=FieldSize(r,f);
-            string digest = size > 0 ? Hash(FileBytes(pe,stream,f.GetRelativeVirtualAddress(),size)) : "";
-            fields.Add(new { token=MetadataTokens.GetToken(handle), size, digest });
+            int rva = size > 0 ? f.GetRelativeVirtualAddress() : 0;
+            string digest = size > 0 ? Hash(FileBytes(pe,stream,rva,size)) : "";
+            int token = MetadataTokens.GetToken(handle);
+            fields.Add(new { token, size, digest });
+            string diagnosticToken = operands.Record(token);
+            try
+            {
+                diagnostic.Add(new { token = diagnosticToken, rva = f.GetRelativeVirtualAddress(), size, digest,
+                    attributes = (int)f.Attributes });
+            }
+            catch (Exception e) { diagnostic.Add(new { token = diagnosticToken, unresolved = e.GetType().Name + ": " + e.Message }); }
         }
         Require(fields.Count==r.GetTableRowCount(TableIndex.FieldRva),"FieldRVA row/flag mismatch");
         return fields.ToArray();
     }
 
-    static object ResourceData(PEReader pe, Stream stream, MetadataReader r, DirectoryEntry dir)
+    static object ResourceData(PEReader pe, Stream stream, MetadataReader r, DirectoryEntry dir, List<object> diagnostic)
     {
         Require(dir.Size>=0 && ((dir.Size==0)==(dir.RelativeVirtualAddress==0)), "invalid resource directory");
         byte[] bytes=dir.Size==0 ? Array.Empty<byte>() : FileBytes(pe,stream,dir.RelativeVirtualAddress,dir.Size);
         int external=0;
+        // Malformed overlapping descriptors must not multiply the hashing work.
+        int remaining = bytes.Length;
         foreach(var h in r.ManifestResources)
         {
             var m=r.GetManifestResource(h);
-            if(!m.Implementation.IsNil) { external++; continue; }
+            if(!m.Implementation.IsNil)
+            {
+                external++;
+                AddResourceDiagnostic(r, diagnostic, h, m, -1, null, ref remaining);
+                continue;
+            }
             Require(m.Offset>=0 && m.Offset<=bytes.Length-4,"bad embedded resource offset");
             int offset=checked((int)m.Offset);
             int len=BitConverter.ToInt32(bytes,offset);
             Require(len>=0 && len<=bytes.Length-offset-4,"bad embedded resource length");
+            AddResourceDiagnostic(r, diagnostic, h, m, len, bytes, ref remaining);
         }
         return new { size=bytes.Length, digest=Hash(bytes), external };
+    }
+
+    static void AddResourceDiagnostic(MetadataReader r, List<object> diagnostic, ManifestResourceHandle h,
+                                      ManifestResource resource, int length, byte[] bytes, ref int remaining)
+    {
+        string token = MetadataTokens.GetToken(h).ToString("x8");
+        try
+        {
+            var row = new Dictionary<string, object> {
+                ["token"] = token, ["name"] = r.GetString(resource.Name), ["attributes"] = (int)resource.Attributes,
+                ["offset"] = resource.Offset, ["size"] = length,
+                ["implementation"] = resource.Implementation.IsNil ? "embedded" : resource.Implementation.Kind.ToString(),
+            };
+            if (bytes != null && length <= remaining)
+            {
+                remaining -= length;
+                row["digest"] = Convert.ToHexString(SHA256.HashData(
+                    bytes.AsSpan(checked((int)resource.Offset + 4), length))).ToLowerInvariant();
+            }
+            else
+                row["unresolved"] = bytes == null ? "external resource payload unavailable" : "resource diagnostic byte budget";
+            diagnostic.Add(row);
+        }
+        catch (Exception e) { diagnostic.Add(new { token, unresolved = e.GetType().Name + ": " + e.Message }); }
     }
 
     public static object Inspect(string path)
@@ -293,6 +565,9 @@ public static class ManagedEvidence
         Require(pe.HasMetadata && pe.PEHeaders.CorHeader != null, "missing CLR metadata");
         var r=pe.GetMetadataReader(MetadataReaderOptions.None);
         var names=new SignatureNames(r);
+        var operands = new OperandEvidence(r);
+        var fieldDiagnostic = new List<object>();
+        var resourceDiagnostic = new List<object>();
         var rows=new List<Dictionary<string,object>>();
         foreach (var h in r.MethodDefinitions)
         {
@@ -318,14 +593,16 @@ public static class ManagedEvidence
                 {
                     var import=m.GetImport();
                     Require(!import.Module.IsNil && !import.Name.IsNil,"missing ImplMap");
-                    r.GetString(r.GetModuleReference(import.Module).Name); r.GetString(import.Name);
+                    string module = r.GetString(r.GetModuleReference(import.Module).Name);
+                    string name = r.GetString(import.Name);
+                    row["pinvoke_diagnostic"] = new { module, name, attributes = (int)import.Attributes };
                 }
                 if (rva==0 && (abs || pin || internalCall || code==MethodImplAttributes.Runtime) && !forward)
                     row["kind"]=abs ? "abstract" : pin ? "pinvoke" : internalCall ? "internalcall":"runtime";
                 else if (rva==0 || abs || pin || internalCall || forward || code!=MethodImplAttributes.IL ||
                         (m.ImplAttributes & MethodImplAttributes.Unmanaged)!=0)
                     row["kind"]="unsupported_body";
-                else { Body(r,pe.GetMethodBody(rva),row); row["kind"]="cil"; }
+                else { Body(r,pe,rva,pe.GetMethodBody(rva),row,operands); row["kind"]="cil"; }
             }
             catch(Exception e) { row["kind"]="invalid"; row["reason"]=e.GetType().Name + ": " + e.Message; }
         }
@@ -338,7 +615,16 @@ public static class ManagedEvidence
             export_jumps=ch.ExportAddressTableJumpsDirectory.Size,
             managed_resources=r.ManifestResources.Count, field_rvas=r.GetTableRowCount(TableIndex.FieldRva),
             external_modules=r.AssemblyFiles.Count(h=>r.GetAssemblyFile(h).ContainsMetadata),
-            field_data=FieldData(pe,fs,r), resource_data=ResourceData(pe,fs,r,ch.ResourcesDirectory)
+            field_data=FieldData(pe,fs,r,operands,fieldDiagnostic),
+            resource_data=ResourceData(pe,fs,r,ch.ResourcesDirectory,resourceDiagnostic),
+            diagnostic = new {
+                targets = operands.Targets, fields = fieldDiagnostic, resources = resourceDiagnostic,
+                pe_loading = new {
+                    characteristics = (int)pe.PEHeaders.CoffHeader.Characteristics,
+                    dll_characteristics = (int)pe.PEHeaders.PEHeader.DllCharacteristics,
+                    subsystem = (int)pe.PEHeaders.PEHeader.Subsystem,
+                },
+            },
         };
     }
 }
