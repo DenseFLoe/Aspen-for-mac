@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-285 件，其中独立文件 274 件，已核实的内层原件 11 件。
+288 件，其中独立文件 277 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -72,6 +72,7 @@
 | [AspenTech.AspenPlus.MMForms.GridForms.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.GridForms.dll/) | Plus / Properties | 独立文件 | e404e43bee7f |
 | [AspenTech.AspenPlus.MMForms.OperatingSteps.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.OperatingSteps.dll/) | Plus / Properties | 独立文件 | a4faa0f9c740 |
 | [AspenTech.AspenPlus.MMForms.PhysicalProperties.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.PhysicalProperties.dll/) | Plus / Properties | 独立文件 | 65ce3da43613 |
+| [AspenTech.AspenPlus.MMForms.PlotForms.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.PlotForms.dll/) | Plus / Properties | 独立文件 | 99b3839a67de |
 | [AspenTech.AspenPlus.MMForms.Pure_Databanks.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Pure_Databanks.dll/) | Plus / Properties | 独立文件 | d6bd9487af6d |
 | [AspenTech.AspenPlus.MMForms.Reactions.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Reactions.dll/) | Plus / Properties | 独立文件 | c1ba8b04798c |
 | [AspenTech.AspenPlus.MMForms.Results_Summary.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Results_Summary.dll/) | Plus / Properties | 独立文件 | ee4a01851204 |
@@ -152,6 +153,7 @@
 | [AspenTech.Visualisation.Controls.Assistant.W1.dll](Plus-Properties/Program%20Files/Common%20Files/AspenTech%20Shared/AspenTech.Visualisation.Controls.Assistant.W1.dll/) | Plus / Properties | 独立文件 | 8940700237f8 |
 | [AspenTech.Visualisation.Controls.StartPage.Wpf.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Visualisation.Controls.StartPage.Wpf.dll/) | Plus / Properties | 独立文件 | 73193ded5722 |
 | [AspenTech.Visualisation.Controls.Support.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Visualisation.Controls.Support.Wpf.dll/) | Plus / Properties | 独立文件 | d95e26dbc176 |
+| [AspenTech.WpfControls.Engineering.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.WpfControls.Engineering.dll/) | Plus / Properties | 独立文件 | ccff427466c9 |
 | [AxAdvancedFileDialogLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AxAdvancedFileDialogLib.dll/) | Plus / Properties | 独立文件 | 69334416181b |
 | [AxASCGridLib410.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/AxASCGridLib410.dll/) | Plus / Properties | 独立文件 | c6e0de222bc0 |
 | [AxEditorCtrlLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/AxEditorCtrlLib.dll/) | Plus | 独立文件 | 5ca67d4970c4 |
@@ -185,6 +187,7 @@
 | [InfragisticsWPF.Controls.Editors.XamColorPicker.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamColorPicker.dll/) | Plus / Properties | 独立文件 | ba75f14da6c3 |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus | 独立文件 | d93f471db783 |
 | [InfragisticsWPF.DataManager.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.DataManager.dll/) | Plus | 独立文件 | d5c0f2372aaf |
+| [InfragisticsWPF.DataManager.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.DataManager.dll/) | Plus | 独立文件 | c090544f4473 |
 | [InfragisticsWPF.Persistence.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Persistence.dll/) | Plus / Properties | 独立文件 | dd19c93a74c4 |
 | [InfragisticsWPF.Undo.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Undo.dll/) | Plus / Properties | 独立文件 | ace67b345e89 |
 | [InterfacesForSteadyStateUnitOp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/InterfacesForSteadyStateUnitOp.dll/) | Plus | 独立文件 | b7d28c53b367 |
