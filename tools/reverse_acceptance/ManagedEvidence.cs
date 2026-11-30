@@ -214,7 +214,13 @@ public static class ManagedEvidence
                   (section.VirtualSize==0 || (long)rva+size<=(long)section.VirtualAddress+section.VirtualSize));
         stream.Position=checked((long)s.PointerToRawData+rva-s.VirtualAddress);
         byte[] outBytes=new byte[size];
-        stream.ReadExactly(outBytes);
+        int offset = 0;
+        while (offset < outBytes.Length)
+        {
+            int count = stream.Read(outBytes, offset, outBytes.Length - offset);
+            if (count == 0) throw new EndOfStreamException();
+            offset += count;
+        }
         return outBytes;
     }
 
@@ -280,7 +286,8 @@ public static class ManagedEvidence
     public static object Inspect(string path)
     {
         using var fs = File.OpenRead(path);
-        string hash = Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
+        using var sha256 = SHA256.Create();
+        string hash = Convert.ToHexString(sha256.ComputeHash(fs)).ToLowerInvariant();
         fs.Position=0;
         using var pe = new PEReader(fs);
         Require(pe.HasMetadata && pe.PEHeaders.CorHeader != null, "missing CLR metadata");
