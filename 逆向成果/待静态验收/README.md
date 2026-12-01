@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-654 件，其中独立文件 627 件，已核实的内层原件 27 件。
+647 件，其中独立文件 620 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -374,14 +374,9 @@
 | [membrane2.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Getting%20Started/Custom/membrane2_cm.apwz%21/membrane2.dll/) | Plus | 内层原件 | c41db396a31c |
 | [MergeNN.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/MergeNN.exe/) | Plus / Properties | 独立文件 | 0a682baddcc5 |
 | [MergeNN_FNN.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/MergeNN_FNN.dll/) | Plus / Properties | 独立文件 | 78a39d7fa389 |
-| [Microsoft.Bcl.AsyncInterfaces.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Bcl.AsyncInterfaces.dll/) | Plus / Properties | 独立文件 | 80678203bd02 |
-| [Microsoft.Extensions.Configuration.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Configuration.dll/) | Plus / Properties | 独立文件 | 247037c17970 |
 | [Microsoft.Extensions.DependencyInjection.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.Abstractions.dll/) | Plus / Properties | 独立文件 | c5a119ec8947 |
-| [Microsoft.Extensions.Logging.Abstractions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Logging.Abstractions.dll/) | Plus / Properties | 独立文件 | 5907c5857976 |
 | [Microsoft.Extensions.Logging.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Logging.dll/) | Plus / Properties | 独立文件 | c7756fe1d264 |
 | [Microsoft.Extensions.Options.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.Options.dll/) | Plus / Properties | 独立文件 | 854f50bfd463 |
-| [Microsoft.Practices.Composite.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.dll/) | Plus / Properties | 独立文件 | b21a45c372fc |
-| [Microsoft.Practices.Composite.Presentation.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.Practices.Composite.Presentation.dll/) | Plus / Properties | 独立文件 | 3d6947dd06ae |
 | [Microsoft.ServiceBus.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Microsoft.ServiceBus.dll/) | Plus / Properties | 独立文件 | e6dd3c6eef76 |
 | [Microsoft.VisualStudio.Interop.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/Microsoft.VisualStudio.Interop.dll/) | Properties | 独立文件 | 7626172b2ed5 |
 | [mmbatutl.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Custom/mmbatutl.exe/) | Plus / Properties | 独立文件 | 37932aac01d1 |
@@ -410,7 +405,6 @@
 | [oomfcng.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomfcng.dll/) | Plus / Properties | 独立文件 | 2d532327691e |
 | [oomfcore.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomfcore.dll/) | Plus / Properties | 独立文件 | b3835ad255c6 |
 | [oomfhost.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/oomfhost.dll/) | Plus / Properties | 独立文件 | fadcf17fa681 |
-| [OomfModelEquationsSolver.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/OomfModelEquationsSolver.dll/) | Plus | 独立文件 | 8a536f32733a |
 | [OSC60as.dll](Plus/%5BSystemFolder%5D/OSC60as.dll/) | Plus | 独立文件 | f57090be68c3 |
 | [ot1220as.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ot1220as.dll/) | Plus / Properties | 独立文件 | 91f931d62530 |
 | [P2Objects.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/P2Objects.dll/) | Plus | 独立文件 | 26027134dfd0 |
@@ -497,7 +491,6 @@
 | [SorResDll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/SorResDll.dll/) | Plus | 独立文件 | 6ef1eed0e336 |
 | [SorResDll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/SorResDll.dll/) | Plus / Properties | 独立文件 | bfb52fa1dd86 |
 | [SQLite.Interop.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/SQLite.Interop.dll/) | Plus / Properties | 独立文件 | aba67c7e6c01 |
-| [SSNetworkSolver.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/SSNetworkSolver.dll/) | Plus | 独立文件 | 87964fda0cb0 |
 | [ssscrl30.ocx](Plus/%5BSystemFolder%5D/ssscrl30.ocx/) | Plus / Properties | 独立文件 | 789e3668ff0d |
 | [sssplt30.ocx](Plus/%5BSystemFolder%5D/sssplt30.ocx/) | Plus / Properties | 独立文件 | 6b05a24f1e7b |
 | [sstbars2.ocx](Plus/%5BSystemFolder%5D/sstbars2.ocx/) | Plus / Properties | 独立文件 | b911ef2cea09 |
