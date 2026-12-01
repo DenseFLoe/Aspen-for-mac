@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-250 件，其中独立文件 250 件，已核实的内层原件 0 件。
+248 件，其中独立文件 248 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -51,10 +51,8 @@
 | [ComDlg02.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/ComDlg02.dll/) | Plus | 独立文件 | 6f9755fd2914 |
 | [ComDlg32.OCX](Plus/%5BSystemFolder%5D/ComDlg32.OCX/) | Plus | 独立文件 | 00b5af20504f |
 | [ComSelSvr.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/COMThermo/ComSelSvr.dll/) | Plus | 独立文件 | a35aab96dd0e |
-| [ComSpyro6PS.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/ComSpyro6/ComSpyro6PS.dll/) | Plus | 独立文件 | 344a9760f16e |
 | [COMThermo1.ocx](Plus/%5BCommonFiles64Folder%5D/Hyprotech/COMThermo/COMThermo1.ocx/) | Plus | 独立文件 | ce16e1fb85a2 |
 | [ComWrappers.exe](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/ComWrappers.exe/) | Plus | 独立文件 | f1dc5c30f66c |
-| [ComWrappersPS.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/ComWrappersPS.dll/) | Plus | 独立文件 | 06279d9c3166 |
 | [CxsInteropComV20.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/CxsInteropComV20.dll/) | Plus | 独立文件 | ea55ecec1b78 |
 | [CxsInteropComV22.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/CxsInteropComV22.dll/) | Plus | 独立文件 | 00501719049f |
 | [CxsInteropComV22.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/CxsInteropComV22.dll/) | Plus | 独立文件 | 3220b58f8dfe |
