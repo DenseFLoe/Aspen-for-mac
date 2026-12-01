@@ -239,3 +239,5 @@
 - [两件托管程序集通过静态验收](20261130-codex-current-chat-two/README.md)。
 
 - [夜班通过件复验](20261201-dsh-night-readback/README.md)
+
+- [归档 6 件托管程序集静态复验](20261201-codex-night-01/README.md)。
