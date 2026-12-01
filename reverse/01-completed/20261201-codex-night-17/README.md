@@ -1,0 +1,11 @@
+# 归档 7 件托管程序集静态复验
+
+- [Newtonsoft.Json.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Newtonsoft.Json.dll/)。复核 4,092 个 CIL 方法体、121 个无体声明、316 个异常处理记录、4,827 项参数、22 处字段初值和 482 条 TypeSpec。
+- [AspenTech.AspenPlus.MMForms.Blocks.Radfrac.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Radfrac.dll/)。复核 5,246 个方法体、12 个无体声明、29 个异常处理区和 5 个嵌入 COM 槽位。en-US 资源卫星的 226 个 BAML 与 452 个加载和连接方法逐项核对。
+- [AspenDataShareCS.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenDataShareCS.dll/)。从可编辑 IL 与资源重新组装。核对 20046 个方法体、23 个无体声明、8 个异常子句、0 个字段初值、0 个 CLR 资源和 1 个 Win32 资源。
+- [AspenTech.AspenCxs.SummaryGrid.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.SummaryGrid.dll/)。从可编辑 IL 与资源重新组装。核对 1034 个方法体、51 个无体声明、266 个异常子句、2 个字段初值、63 个 CLR 资源和 1 个 Win32 资源。
+- [DevExpress.Xpf.Office.v23.2.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.Xpf.Office.v23.2.dll/)。从可编辑 IL 与资源重新组装。核对 402 个方法体、10 个无体声明、23 个异常子句、5 个字段初值、0 个 CLR 资源和 1 个 Win32 资源。
+- [DevExpress.Xpf.Layout.v23.2.Core.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.Xpf.Layout.v23.2.Core.dll/)。从可编辑 IL 与资源重新组装。核对 913 个方法体、258 个无体声明、19 个异常子句、2 个字段初值、0 个 CLR 资源和 1 个 Win32 资源。
+- [PackingHydraulicDLL_v1.0.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/PackingHydraulicDLL_v1.0.dll/)。从可编辑 IL 与资源重新组装。核对 80 个方法体、33 个无体声明、2 个异常子句、0 个字段初值、1 个 CLR 资源和 4 个 Win32 资源。
+
+[成果指纹](成果指纹.csv)
