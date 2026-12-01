@@ -237,3 +237,5 @@
 - [归档 XamSlider 独立静态复验](20261130-codex-outside-static-12/README.md)。
 
 - [两件托管程序集通过静态验收](20261130-codex-current-chat-two/README.md)。
+
+- [夜班通过件复验](20261201-dsh-night-readback/README.md)

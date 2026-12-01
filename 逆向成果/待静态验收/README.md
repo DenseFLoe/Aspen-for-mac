@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-677 件，其中独立文件 650 件，已核实的内层原件 27 件。
+674 件，其中独立文件 647 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -121,7 +121,6 @@
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | 8e5089cad02f |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | a5367a817f18 |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | e1796121710f |
-| [AspenTech.AspenCxs.ExportToExcel.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.ExportToExcel.dll/) | Plus | 独立文件 | 8dd8fce8dfa9 |
 | [AspenTech.AspenCxs.ExportToExcel.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.ExportToExcel.dll/) | Plus / Properties | 独立文件 | a2c46d96db53 |
 | [AspenTech.AspenCxs.ExportToExcel.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.ExportToExcel.dll/) | Plus | 独立文件 | ab725555e160 |
 | [AspenTech.AspenCxs.InfragisticsControls.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.InfragisticsControls.dll/) | Plus / Properties | 独立文件 | ee7bf6f04281 |
@@ -296,7 +295,6 @@
 | [EXTR_TBS.EXE](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Utl/EXTR_TBS.EXE/) | Plus / Properties | 独立文件 | f4a47a399f50 |
 | [FimmtopForManaged.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/FimmtopForManaged.dll/) | Plus / Properties | 独立文件 | 723733bb19a4 |
 | [FindCompDBSpec.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/FindCompDBSpec.dll/) | Plus / Properties | 独立文件 | 1e592ceff82f |
-| [FluidFlowhandler.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/FluidFlowhandler.dll/) | Plus | 独立文件 | ddf143677c61 |
 | [FluidFlowhandler.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/FluidFlowhandler.dll/) | Plus | 独立文件 | e97526a95d81 |
 | [fnapfile.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/fnapfile.exe/) | Plus / Properties | 独立文件 | 0c001f623a58 |
 | [fug.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/fug.dll/) | Plus | 独立文件 | dc609054dc5d |
@@ -309,7 +307,6 @@
 | [HFUM.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Getting%20Started/Custom/hfum.apwz%21/HFUM.dll/) | Plus | 内层原件 | c0ea2215cb2a |
 | [HFUM.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Getting%20Started/Custom/hfum_cf.apwz%21/HFUM.dll/) | Plus | 内层原件 | d0f6c3a3d4ce |
 | [hmxlpxmps.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/hmxlpxmps.dll/) | Plus | 独立文件 | 9c3bb9b814fd |
-| [HTFSMethodLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/HTFSMethodLib.dll/) | Plus | 独立文件 | d48bcc5949cb |
 | [HTFSMethodLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/HTFSMethodLib.dll/) | Plus | 独立文件 | e7cbb2b0d717 |
 | [htm.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/htm.exe/) | Plus / Properties | 独立文件 | 65d339a477a7 |
 | [htmdll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/htmdll.dll/) | Plus / Properties | 独立文件 | 6aedd5f1a5fd |
