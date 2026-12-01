@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-498 件，其中独立文件 487 件，已核实的内层原件 11 件。
+515 件，其中独立文件 504 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -24,6 +24,7 @@
 | [AdsComparer.exe](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20Data%20Share%20V15.0/AdsComparer.exe/) | Plus / Properties | 独立文件 | a2e1d9e2f963 |
 | [AdsDataMap.dll](Plus-Properties/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20Data%20Share%20V15.0/AdsDataMap.dll/) | Plus / Properties | 独立文件 | 76ed474639f4 |
 | [AdvancedFileDialogLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AdvancedFileDialogLib.dll/) | Plus / Properties | 独立文件 | dc459f335bfd |
+| [aesuom.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aesuom.dll/) | Plus / Properties | 独立文件 | 510591573e35 |
 | [AMOS.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/AMOS.dll/) | Plus / Properties | 独立文件 | 9d602765bc10 |
 | [AMOS.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/AMOS.dll/) | Plus | 独立文件 | d8881da5ed8e |
 | [aos_nsolve.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/aos_nsolve.dll/) | Plus | 独立文件 | 26ea362e4b54 |
@@ -37,7 +38,9 @@
 | [apfeedstrlst.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/apfeedstrlst.dll/) | Plus | 独立文件 | 7ed4ca335d39 |
 | [aphierstrlst.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/aphierstrlst.dll/) | Plus | 独立文件 | 4a5b2796731b |
 | [APlusRegUtl.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/APlusRegUtl.exe/) | Plus / Properties | 独立文件 | 79f8cdeb147a |
+| [apmodlib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/apmodlib.dll/) | Plus / Properties | 独立文件 | 8c6cf9809de8 |
 | [APropDataConvertor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/PropertiesDatabase/Bin/APropDataConvertor.dll/) | Plus / Properties | 独立文件 | 78d320ce35c5 |
+| [apserverdll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/apserverdll.dll/) | Plus / Properties | 独立文件 | 8d3deb021c0b |
 | [apstorage.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/apstorage.dll/) | Plus / Properties | 独立文件 | ed3e9036118a |
 | [aptime.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aptime.exe/) | Plus / Properties | 独立文件 | 0116abb36340 |
 | [ApTrainExePS.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/ApTrainExePS.dll/) | Plus | 独立文件 | 573c1ca00597 |
@@ -232,6 +235,7 @@
 | [BFDYLD.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Bioethanol%20from%20Corn%20Stover/Lignocellulosic%20biomass%20to%20ethanol.apwz%21/BFDYLD.obj/) | Plus | 内层原件 | 3caaf37f068d |
 | [BkpPreviewHandler.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/BkpPreviewHandler.dll/) | Plus / Properties | 独立文件 | 0e1f48986bca |
 | [BSPCycleManager.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/BSPCycleManager.dll/) | Plus | 独立文件 | 1d925033cb55 |
+| [CalcExcelAddInATL.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/CalcExcelAddInATL.dll/) | Plus | 独立文件 | d5fc1f9e2005 |
 | [Calculation.xlsm](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Solubility%20Modeler%20V15.0/NRTL-SAC/Calculation.xlsm/) | Properties | 独立文件 | 52674742bc3d |
 | [CapeError.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/CapeError.dll/) | Plus | 独立文件 | 2d17c636b3ca |
 | [CefSharp.BrowserSubprocess.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.BrowserSubprocess.exe/) | Plus / Properties | 独立文件 | 5c922a09a7ed |
@@ -283,6 +287,7 @@
 | [EditorCtrlLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/EditorCtrlLib.dll/) | Plus | 独立文件 | deda4eb0a723 |
 | [EntityFramework.SqlServer.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/EntityFramework.SqlServer.dll/) | Plus / Properties | 独立文件 | a960dd4d2f0f |
 | [errout.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/errout.exe/) | Plus / Properties | 独立文件 | 5a88364f5cb2 |
+| [FindCompDBSpec.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/FindCompDBSpec.dll/) | Plus / Properties | 独立文件 | 1e592ceff82f |
 | [FindComponent.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/FindComponent.dll/) | Plus / Properties | 独立文件 | 3b3a8100a0ac |
 | [FluidFlowhandler.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/FluidFlowhandler.dll/) | Plus | 独立文件 | ddf143677c61 |
 | [FluidFlowhandler.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/FluidFlowhandler.dll/) | Plus | 独立文件 | e97526a95d81 |
@@ -294,10 +299,12 @@
 | [HTFSMethodLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/HTFSMethodLib.dll/) | Plus | 独立文件 | e7cbb2b0d717 |
 | [htm.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/htm.exe/) | Plus / Properties | 独立文件 | 65d339a477a7 |
 | [htmdll.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/htmdll.dll/) | Plus / Properties | 独立文件 | 6aedd5f1a5fd |
+| [hxnetintqaplus.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/hxnetintqaplus.dll/) | Plus / Properties | 独立文件 | 11ca553c4f67 |
 | [HydraulicMethods.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/HydraulicMethods.dll/) | Plus | 独立文件 | 1fc4df5b74f6 |
 | [HyExtn3.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/HyExtn3.dll/) | Plus | 独立文件 | 0e63c25e4971 |
 | [HYSYSObjects.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/HYSYSObjects.dll/) | Plus | 独立文件 | a1631abcbf55 |
 | [IconCtrl.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/IconCtrl.dll/) | Plus / Properties | 独立文件 | 22b27245bc76 |
+| [iconed.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/iconed.dll/) | Plus | 独立文件 | f9f88ad24db7 |
 | [IconEditorAxLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/IconEditorAxLib.dll/) | Plus | 独立文件 | aa665a96c0e1 |
 | [ICSharpCode.SharpZipLib.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/ICSharpCode.SharpZipLib.dll/) | Plus / Properties | 独立文件 | cf8cae61961b |
 | [ifmsmn.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ifmsmn.exe/) | Plus / Properties | 独立文件 | 066c1c3bd87d |
@@ -381,6 +388,8 @@
 | [PipeFlowMethodLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/PipeFlowMethodLib.dll/) | Plus | 独立文件 | d66ac44debb9 |
 | [PluginsSupport.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/PluginsSupport.dll/) | Plus | 独立文件 | 60fd8dcad05b |
 | [PluginsSupport.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/PluginsSupport.dll/) | Plus | 独立文件 | cdd332930bb8 |
+| [pol_emul.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/pol_emul.dll/) | Plus / Properties | 独立文件 | fb3fd63e19f3 |
+| [pol_pmix.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/pol_pmix.dll/) | Plus / Properties | 独立文件 | 97599fbdf28b |
 | [ppeleci.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppeleci.dll/) | Plus / Properties | 独立文件 | 81cbec5b965c |
 | [ppgammai.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppgammai.dll/) | Plus / Properties | 独立文件 | 1d20d5794aad |
 | [ppoli2.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppoli2.dll/) | Plus / Properties | 独立文件 | aceb75be19d5 |
@@ -390,6 +399,7 @@
 | [ppuser.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppuser.dll/) | Plus / Properties | 独立文件 | 553cf0dee4f5 |
 | [PSVLegacyDataRecallServer.exe](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/PSVLegacyDataRecallServer.exe/) | Plus | 独立文件 | d772c22875c9 |
 | [PSVSizingEngine.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/PSVSizingEngine.dll/) | Plus | 独立文件 | 33b6e2f95ac5 |
+| [recdef.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/recdef.exe/) | Plus / Properties | 独立文件 | 1ce061477ffb |
 | [regextn.exe](Plus/Binary/NewBinary1.8E5F092F_8CAB_4691_A00A_8E95E7763A59/) | Plus | 独立文件 | a42727aa56d2 |
 | [regextn32.exe](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/regextn32.exe/) | Plus | 独立文件 | 981cc2502e6d |
 | [RegImage.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/RegImage.dll/) | Plus | 独立文件 | 27900ac7b17d |
@@ -489,9 +499,13 @@
 | [xl/vbaProject.bin](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Solubility%20Modeler%20V15.0/NRTL-SAC/Calculation.xlsm%21/xl/vbaProject.bin/) | Properties | 内层原件 | 2ee31997f860 |
 | [xl/vbaProject.bin](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/GUI/Examples/Excel%20Properties%20Calculator/vba_caller.xlsm%21/xl/vbaProject.bin/) | Properties | 内层原件 | 4e0bf2a2925b |
 | [xtrnexec.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/xtrnexec.dll/) | Plus / Properties | 独立文件 | 6c23b15f2ab3 |
+| [zeacol.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeacol.dll/) | Plus | 独立文件 | a39163368e29 |
+| [zeaple.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeaple.dll/) | Plus | 独立文件 | d9b3eb353988 |
+| [zeccd.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeccd.dll/) | Plus | 独立文件 | 6d780a127ca0 |
 | [zecffilter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zecffilter.dll/) | Plus | 独立文件 | 39d14d9eab58 |
 | [zechargebal.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zechargebal.dll/) | Plus | 独立文件 | 7fc35f7eaf52 |
 | [zeclchng.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeclchng.dll/) | Plus | 独立文件 | ac812c03db9d |
+| [zecoadapter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zecoadapter.dll/) | Plus | 独立文件 | f6447b7647a5 |
 | [zedfilter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zedfilter.dll/) | Plus | 独立文件 | 2403a9ee0d93 |
 | [zedupl.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zedupl.dll/) | Plus | 独立文件 | 918831490edc |
 | [zeflash3.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeflash3.dll/) | Plus | 独立文件 | ff80788f8ea4 |
@@ -501,10 +515,13 @@
 | [zeinit.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zeinit.dll/) | Plus / Properties | 独立文件 | a90a77125a69 |
 | [zemhtxu.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zemhtxu.dll/) | Plus | 独立文件 | e621ffcb4965 |
 | [zemult.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zemult.dll/) | Plus | 独立文件 | 7f25cb89af97 |
+| [zeprogen.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zeprogen.dll/) | Plus / Properties | 独立文件 | 75fbf6af01e3 |
 | [zeqtvec.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeqtvec.dll/) | Plus | 独立文件 | 48a90556f0b4 |
 | [zertomod.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zertomod.dll/) | Plus / Properties | 独立文件 | 855d17b5978c |
+| [zescfrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zescfrac.dll/) | Plus | 独立文件 | a9dae1b70ed1 |
 | [zeselectr.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeselectr.dll/) | Plus | 独立文件 | 8676b2ccf868 |
 | [zeswash.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeswash.dll/) | Plus | 独立文件 | 8af3e0853d88 |
 | [zeu3amf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeu3amf.dll/) | Plus | 独立文件 | 10a3bd33eec3 |
 | [zeuser.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeuser.dll/) | Plus | 独立文件 | 29ff98be8b89 |
 | [zeusermod.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zeusermod.dll/) | Plus / Properties | 独立文件 | 0298241cb2cb |
+| [zeutility.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeutility.dll/) | Plus | 独立文件 | 665c79b14dcd |
