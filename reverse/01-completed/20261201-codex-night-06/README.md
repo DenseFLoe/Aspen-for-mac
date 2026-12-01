@@ -1,0 +1,12 @@
+# 归档八件装载及 COM 声明静态复验
+
+- [AspenTech.HtmlHelp.HelpCefViewer.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.HtmlHelp.HelpCefViewer.dll/)。从可编辑 IL 与资源重新组装。239 个 CIL 方法体、28 个无体声明、14 个异常子句及必要资源对齐。
+- [AspenTech.NGP.CalculationService.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/AspenTech.NGP.CalculationService.dll/)。从可编辑 IL 与资源重新组装。590 个 CIL 方法体、29 个无体声明、37 个异常子句及必要资源对齐。
+- [AspenTech.Modeler.ACMExpUtilities.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/AspenTech.Modeler.ACMExpUtilities.dll/)。从可编辑 IL 与资源重新组装。726 个 CIL 方法体、354 个无体声明、48 个异常子句及必要资源对齐。
+- [EditorCtrlLib.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/EditorCtrlLib.dll/)。从可编辑 IL 与资源重新组装。8 个 CIL 方法体、148 个无体声明、4 个异常子句及必要资源对齐。
+- [AspenTech.AspenPlus.MMForms.Blocks.Multifrac.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Multifrac.dll/)。从可编辑 IL 与资源重新组装。2577 个 CIL 方法体、12 个无体声明、13 个异常子句及必要资源对齐。
+- [AspenTech.AspenPlus.WpfAzeoAnalysisGUI.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.WpfAzeoAnalysisGUI.dll/)。从可编辑 IL 与资源重新组装。1156 个 CIL 方法体、163 个无体声明、64 个异常子句及必要资源对齐。
+- [AspenTech.Utilities.ObjectCopy.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Utilities.ObjectCopy.dll/)。从可编辑 IL 与资源重新组装。268 个 CIL 方法体、49 个无体声明、88 个异常子句及必要资源对齐。
+- [WpfPLDryerBatch.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDryerBatch.dll/)。从可编辑 IL 与资源重新组装。350 个 CIL 方法体、8 个无体声明、30 个异常子句及必要资源对齐。
+
+[成果指纹](成果指纹.csv)
