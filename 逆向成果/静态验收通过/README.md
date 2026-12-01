@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-341 件，其中独立文件 330 件，已核实的内层原件 11 件。
+347 件，其中独立文件 336 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -193,6 +193,7 @@
 | [CapeError.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/CapeError.dll/) | Plus | 独立文件 | 2d17c636b3ca |
 | [CefSharp.BrowserSubprocess.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.BrowserSubprocess.exe/) | Plus / Properties | 独立文件 | 5c922a09a7ed |
 | [CefSharp.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.Core.dll/) | Plus / Properties | 独立文件 | ac2047c51f5b |
+| [CefSharp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.dll/) | Plus / Properties | 独立文件 | a0910a088dda |
 | [CefSharp.WinForms.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.WinForms.dll/) | Plus / Properties | 独立文件 | 668d397e5dfb |
 | [CefSharp.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.Wpf.dll/) | Plus / Properties | 独立文件 | 14834e44c3d7 |
 | [ColumnConverter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ColumnConverter.dll/) | Plus / Properties | 独立文件 | 57681dcb6957 |
@@ -206,6 +207,7 @@
 | [DevExpress.DataVisualization.v23.2.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.DataVisualization.v23.2.Core.dll/) | Plus / Properties | 独立文件 | 1e3f6ded3eab |
 | [DevExpress.Images.v23.2.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.Images.v23.2.dll/) | Plus / Properties | 独立文件 | 569c25ba89a8 |
 | [DevExpress.TreeMap.v23.2.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.TreeMap.v23.2.Core.dll/) | Plus / Properties | 独立文件 | 6b2379f21a1c |
+| [DevExpress.Xpf.Grid.v23.2.Extensions.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/DevExpress.Xpf.Grid.v23.2.Extensions.dll/) | Plus / Properties | 独立文件 | e1ce2e399c40 |
 | [EditorCtrlLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/EditorCtrlLib.dll/) | Plus | 独立文件 | deda4eb0a723 |
 | [FluidFlowhandler.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/FluidFlowhandler.dll/) | Plus | 独立文件 | ddf143677c61 |
 | [FluidFlowhandler.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/FluidFlowhandler.dll/) | Plus | 独立文件 | e97526a95d81 |
@@ -222,9 +224,11 @@
 | [InfragisticsWPF.Controls.Editors.XamColorPicker.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamColorPicker.dll/) | Plus / Properties | 独立文件 | ba75f14da6c3 |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus | 独立文件 | d93f471db783 |
 | [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus / Properties | 独立文件 | e25225bf0510 |
+| [InfragisticsWPF.Controls.Editors.XamComboEditor.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.Controls.Editors.XamComboEditor.dll/) | Plus | 独立文件 | 4edff739c49f |
 | [InfragisticsWPF.Controls.Editors.XamSlider.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Controls.Editors.XamSlider.dll/) | Plus / Properties | 独立文件 | 5903477b7508 |
 | [InfragisticsWPF.DataManager.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.DataManager.dll/) | Plus | 独立文件 | d5c0f2372aaf |
 | [InfragisticsWPF.DataManager.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/InfragisticsWPF.DataManager.dll/) | Plus | 独立文件 | c090544f4473 |
+| [InfragisticsWPF.DataManager.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.DataManager.dll/) | Plus / Properties | 独立文件 | b71e2e47dd95 |
 | [InfragisticsWPF.Persistence.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Persistence.dll/) | Plus / Properties | 独立文件 | dd19c93a74c4 |
 | [InfragisticsWPF.Undo.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/InfragisticsWPF.Undo.dll/) | Plus / Properties | 独立文件 | ace67b345e89 |
 | [InterfacesForSteadyStateUnitOp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/InterfacesForSteadyStateUnitOp.dll/) | Plus | 独立文件 | b7d28c53b367 |
@@ -278,6 +282,7 @@
 | [PipeFlowMethodLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/PipeFlowMethodLib.dll/) | Plus | 独立文件 | d66ac44debb9 |
 | [PluginsSupport.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/PluginsSupport.dll/) | Plus | 独立文件 | 60fd8dcad05b |
 | [PluginsSupport.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/PluginsSupport.dll/) | Plus | 独立文件 | cdd332930bb8 |
+| [PSVSizingEngine.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/PSVSizingEngine.dll/) | Plus | 独立文件 | 33b6e2f95ac5 |
 | [regextn.exe](Plus/Binary/NewBinary1.8E5F092F_8CAB_4691_A00A_8E95E7763A59/) | Plus | 独立文件 | a42727aa56d2 |
 | [regextn32.exe](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/regextn32.exe/) | Plus | 独立文件 | 981cc2502e6d |
 | [RegImage.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/RegImage.dll/) | Plus | 独立文件 | 27900ac7b17d |
@@ -295,6 +300,7 @@
 | [System.Security.AccessControl.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.AccessControl.dll/) | Plus / Properties | 独立文件 | ff14c5f628b9 |
 | [System.Security.Permissions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.Permissions.dll/) | Plus / Properties | 独立文件 | 006d4d13c4c4 |
 | [System.Security.Principal.Windows.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.Principal.Windows.dll/) | Plus / Properties | 独立文件 | b4d8e15adc23 |
+| [System.Text.Json.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Text.Json.dll/) | Plus / Properties | 独立文件 | 86c3f263ae9b |
 | [System.Threading.Channels.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Threading.Channels.dll/) | Plus / Properties | 独立文件 | a42e45a1bb8e |
 | [System.Threading.Tasks.Extensions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Threading.Tasks.Extensions.dll/) | Plus / Properties | 独立文件 | 4f81ffd0dc72 |
 | [System.ValueTuple.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.ValueTuple.dll/) | Plus / Properties | 独立文件 | e905d102585b |
