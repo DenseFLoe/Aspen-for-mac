@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-627 件，其中独立文件 600 件，已核实的内层原件 27 件。
+624 件，其中独立文件 597 件，已核实的内层原件 27 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -122,8 +122,6 @@
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | 8e5089cad02f |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | a5367a817f18 |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | e1796121710f |
-| [AspenTech.AspenCxs.ExportToExcel.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.ExportToExcel.dll/) | Plus / Properties | 独立文件 | a2c46d96db53 |
-| [AspenTech.AspenCxs.ExportToExcel.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.ExportToExcel.dll/) | Plus | 独立文件 | ab725555e160 |
 | [AspenTech.AspenCxs.SummaryGrid.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.SummaryGrid.dll/) | Plus | 独立文件 | 9d9540d6958e |
 | [AspenTech.AspenPlus.ColumnAnalysisIntegration.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Modules/AspenTech.AspenPlus.ColumnAnalysisIntegration.dll/) | Plus / Properties | 独立文件 | 851be7f138d2 |
 | [AspenTech.AspenPlus.CustomModels.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/AspenTech.AspenPlus.CustomModels.dll/) | Plus | 独立文件 | ba9803817359 |
@@ -547,7 +545,6 @@
 | [utilsx.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/utilsx.dll/) | Plus / Properties | 独立文件 | 2b929fa8d104 |
 | [VB5STKIT.DLL](Plus/%5BSystemFolder%5D/VB5STKIT.DLL/) | Plus | 独立文件 | 79f4cded8b29 |
 | [VB6STKIT.DLL](Plus/%5BSystemFolder%5D/VB6STKIT.DLL/) | Plus | 独立文件 | df6e2f111773 |
-| [WpfPLDiscurves.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfPLDiscurves.dll/) | Plus / Properties | 独立文件 | 3c67f239ac0c |
 | [Xceed.Compression.dll](Plus/%5BTARGETDIR%5D/Xceed.Compression.dll/) | Plus / Properties | 独立文件 | b230877057e7 |
 | [Xceed.FileSystem.dll](Plus/%5BTARGETDIR%5D/Xceed.FileSystem.dll/) | Plus / Properties | 独立文件 | f2579be59bba |
 | [Xceed.Zip.dll](Plus/%5BTARGETDIR%5D/Xceed.Zip.dll/) | Plus / Properties | 独立文件 | c4170b2183e3 |

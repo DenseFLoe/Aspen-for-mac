@@ -253,3 +253,5 @@
 - [归档 6 件托管程序集静态复验](20261201-codex-night-07/README.md)。
 
 - [归档 6 件托管程序集静态复验](20261201-codex-night-11/README.md)。
+
+- [归档三件 COM 互操作程序集](20261201-codex-night-12/README.md)。
