@@ -1,0 +1,12 @@
+# 归档 8 件托管程序集静态复验
+
+- [Microsoft.Extensions.DependencyInjection.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Microsoft.Extensions.DependencyInjection.dll/)。从可编辑 IL 与资源重新组装。467 个 CIL 方法体、9 个无体声明、25 个异常子句及必要资源对齐。
+- [PipeFittingServer.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/PipeFittingServer.dll/)。从可编辑 IL 与资源重新组装。507 个 CIL 方法体、215 个无体声明、35 个异常子句及必要资源对齐。
+- [FluidFlowhandler.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/FluidFlowhandler.dll/)。从可编辑 IL 与资源重新组装。850 个 CIL 方法体、15 个无体声明、30 个异常子句及必要资源对齐。
+- [AspenTech.EquipmentAnalysis.Engine.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.EquipmentAnalysis.Engine.dll/)。从可编辑 IL 与资源重新组装。860 个 CIL 方法体、44 个无体声明、9 个异常子句及必要资源对齐。
+- [AspenTech.AspenPlus.MMForms.HybridModels.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.HybridModels.dll/)。从可编辑 IL 与资源重新组装。372 个 CIL 方法体、0 个无体声明、21 个异常子句及必要资源对齐。
+- [AspenTech.AspenPlus.MMForms.ModelAnalysis.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.ModelAnalysis.dll/)。从可编辑 IL 与资源重新组装。1442 个 CIL 方法体、0 个无体声明、94 个异常子句及必要资源对齐。
+- [AspenTech.AspenCxs.CxsViewModel.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.AspenCxs.CxsViewModel.dll/)。从可编辑 IL 与资源重新组装。2371 个 CIL 方法体、68 个无体声明、245 个异常子句及必要资源对齐。
+- [AspenTech.AspenPlus.MMForms.Blocks.Pipe_Valve.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Pipe_Valve.dll/)。从可编辑 IL 与资源重新组装。1533 个 CIL 方法体、0 个无体声明、3 个异常子句及必要资源对齐。
+
+[成果指纹](成果指纹.csv)
