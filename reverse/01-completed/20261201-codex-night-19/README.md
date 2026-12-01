@@ -1,0 +1,14 @@
+# 归档 10 件程序集静态复验
+
+- [Aspentech.EnergyAnalysis.ClassLibrary.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Aspentech.EnergyAnalysis.ClassLibrary.dll/)。从可编辑 IL 与资源重新组装。828 个 CIL 方法体、23 个无体声明、36 个异常子句及必要资源对齐。
+- [AspenTech.ExchangerDesign.UserInterface.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.ExchangerDesign.UserInterface.dll/)。从可编辑 IL 与资源重新组装。248 个 CIL 方法体、0 个无体声明、25 个异常子句及必要资源对齐。
+- [AspenTech.ExchangerDesign.UserInterface.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Modules/AspenTech.ExchangerDesign.UserInterface.dll/)。从可编辑 IL 与资源重新组装。248 个 CIL 方法体、0 个无体声明、25 个异常子句及必要资源对齐。
+- [atmem.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/atmem.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。4856 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+- [zeinit.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zeinit.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。4920 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+- [zemhtxu.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zemhtxu.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。4936 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+- [zertomod.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zertomod.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。5032 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+- [ppuser.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppuser.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。5224 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+- [zedupl.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zedupl.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。8184 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+- [ApTrainExePS.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/ApTrainExePS.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。5444 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+
+[成果指纹](成果指纹.csv)
