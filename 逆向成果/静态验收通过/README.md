@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-332 件，其中独立文件 321 件，已核实的内层原件 11 件。
+338 件，其中独立文件 327 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -43,6 +43,9 @@
 | [AspenTech.AspenCxs.CxsViewModel.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.AspenCxs.CxsViewModel.dll/) | Plus | 独立文件 | 890c8df18b36 |
 | [AspenTech.AspenCxs.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.dll/) | Plus / Properties | 独立文件 | 84fdfccb7a92 |
 | [AspenTech.AspenCxs.ExportToExcel.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.ExportToExcel.dll/) | Plus | 独立文件 | 8dd8fce8dfa9 |
+| [AspenTech.AspenCxs.InfragisticsControls.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.InfragisticsControls.dll/) | Plus / Properties | 独立文件 | ee7bf6f04281 |
+| [AspenTech.AspenCxs.SummaryGrid.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.SummaryGrid.dll/) | Plus | 独立文件 | 0dc6f91ea586 |
+| [AspenTech.AspenCxs.SummaryGrid.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenCxs.SummaryGrid.dll/) | Plus / Properties | 独立文件 | 3e7e9facabd3 |
 | [AspenTech.AspenPlus.AddInContracts.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.AddInContracts.dll/) | Plus / Properties | 独立文件 | 360ee897fdbe |
 | [AspenTech.AspenPlus.Engine.Structures.dll](Plus-Properties/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.AspenPlus.Engine.Structures.dll/) | Plus / Properties | 独立文件 | f11a69eb9b44 |
 | [AspenTech.AspenPlus.EOVariableList.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.EOVariableList.dll/) | Plus / Properties | 独立文件 | 1028d3dd171c |
@@ -60,9 +63,11 @@
 | [AspenTech.AspenPlus.MMForms.Blocks.Flash_HX.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Flash_HX.dll/) | Plus / Properties | 独立文件 | 4c08d219e3f2 |
 | [AspenTech.AspenPlus.MMForms.Blocks.Mix_Split.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Mix_Split.dll/) | Plus / Properties | 独立文件 | d8009b165090 |
 | [AspenTech.AspenPlus.MMForms.Blocks.Multifrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Multifrac.dll/) | Plus / Properties | 独立文件 | f46670c1ca99 |
+| [AspenTech.AspenPlus.MMForms.Blocks.Petrofrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Petrofrac.dll/) | Plus / Properties | 独立文件 | edb65a07422e |
 | [AspenTech.AspenPlus.MMForms.Blocks.Pipe_Valve.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Pipe_Valve.dll/) | Plus / Properties | 独立文件 | 34d4acf20ddc |
 | [AspenTech.AspenPlus.MMForms.Blocks.Pump_Compr.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Pump_Compr.dll/) | Plus / Properties | 独立文件 | 1624e8af1b72 |
 | [AspenTech.AspenPlus.MMForms.Blocks.Scfrac.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Scfrac.dll/) | Plus / Properties | 独立文件 | a9986d701bc1 |
+| [AspenTech.AspenPlus.MMForms.Blocks.Solids.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.Solids.dll/) | Plus / Properties | 独立文件 | 88cd40385b23 |
 | [AspenTech.AspenPlus.MMForms.Blocks.User.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Blocks.User.dll/) | Plus / Properties | 独立文件 | dfabb1dff698 |
 | [AspenTech.AspenPlus.MMForms.Components.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Components.dll/) | Plus / Properties | 独立文件 | 127354937eea |
 | [AspenTech.AspenPlus.MMForms.Controllers.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WPFForms/AspenTech.AspenPlus.MMForms.Controllers.dll/) | Plus / Properties | 独立文件 | c3d1a7659c88 |
@@ -185,6 +190,7 @@
 | [Calculation.xlsm](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Solubility%20Modeler%20V15.0/NRTL-SAC/Calculation.xlsm/) | Properties | 独立文件 | 52674742bc3d |
 | [CapeError.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/CapeError.dll/) | Plus | 独立文件 | 2d17c636b3ca |
 | [CefSharp.BrowserSubprocess.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.BrowserSubprocess.exe/) | Plus / Properties | 独立文件 | 5c922a09a7ed |
+| [CefSharp.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.Core.dll/) | Plus / Properties | 独立文件 | ac2047c51f5b |
 | [CefSharp.WinForms.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.WinForms.dll/) | Plus / Properties | 独立文件 | 668d397e5dfb |
 | [CefSharp.Wpf.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.Wpf.dll/) | Plus / Properties | 独立文件 | 14834e44c3d7 |
 | [ColumnConverter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ColumnConverter.dll/) | Plus / Properties | 独立文件 | 57681dcb6957 |
