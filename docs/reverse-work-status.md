@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-01 复核夜班 29 件，3 件完成整件静态验收。主干累计通过 322 件，本机安装范围累计通过 308 件。[通过件](../reverse/01-completed/20261201-dsh-night-readback/README.md) · [逐件复核](../reverse/02-incomplete/20261201-dsh-night-readback/README.md)
+
 2026-11-30，本轮 2 件通过静态验收。主干累计通过 319 件，本机安装范围累计 305 件。[本轮归档](../reverse/01-completed/20261130-codex-current-chat-two/README.md)。
 
 2026-11-30，本轮 1 件通过静态验收。主干累计通过 317 件，本机安装范围累计 303 件。[本轮归档](../reverse/01-completed/20261130-codex-outside-static-12/README.md)。
