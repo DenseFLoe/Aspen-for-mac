@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-293 件，其中独立文件 282 件，已核实的内层原件 11 件。
+299 件，其中独立文件 288 件，已核实的内层原件 11 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -91,6 +91,7 @@
 | [AspenTech.Components.Utilities.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.Components.Utilities.dll/) | Plus | 独立文件 | ddd385d09d33 |
 | [AspenTech.Dashboard.Contracts.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Dashboard.Contracts.dll/) | Plus / Properties | 独立文件 | d91c7a160927 |
 | [AspenTech.EconomicsAnalysis.Overlays.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.EconomicsAnalysis.Overlays.dll/) | Plus / Properties | 独立文件 | 0f123c1bc6bc |
+| [AspenTech.Engineering.CommonShellExtensions.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Engineering.CommonShellExtensions.dll/) | Plus / Properties | 独立文件 | 2e345ff9d1ba |
 | [AspenTech.Engineering.Controls.FileMenu.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.Engineering.Controls.FileMenu.dll/) | Plus / Properties | 独立文件 | db81bd19b9a3 |
 | [AspenTech.Engineering.FlowsheetOverlay.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/Modules/AspenTech.Engineering.FlowsheetOverlay.dll/) | Plus / Properties | 独立文件 | 7f8a50243d4c |
 | [AspenTech.EquipmentAnalysis.DataMigration.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/AspenTech.EquipmentAnalysis.DataMigration.dll/) | Plus | 独立文件 | 63cd852f695f |
@@ -124,6 +125,7 @@
 | [AspenTech.HtmlHelp.StrongNameInvoke.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.HtmlHelp.StrongNameInvoke.dll/) | Plus / Properties | 独立文件 | 02826aae6dfd |
 | [AspenTech.HtmlHelp.StrongNameInvoke.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/AspenTech.HtmlHelp.StrongNameInvoke.dll/) | Plus | 独立文件 | d9e08466e285 |
 | [AspenTech.HybridModel.Desktop.ClientLibrary.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.HybridModel.Desktop.ClientLibrary.dll/) | Plus / Properties | 独立文件 | bf9218688610 |
+| [AspenTech.InContextGuidance.CfsNet.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.InContextGuidance.CfsNet.dll/) | Plus / Properties | 独立文件 | 88f90017b913 |
 | [AspenTech.InContextGuidance.ExchangeControls.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.InContextGuidance.ExchangeControls.dll/) | Plus / Properties | 独立文件 | cb132744707f |
 | [AspenTech.InContextGuidance.ExchangeIntegration.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.InContextGuidance.ExchangeIntegration.dll/) | Plus / Properties | 独立文件 | 1339a9ea77de |
 | [AspenTech.InContextGuidance.Localization.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.InContextGuidance.Localization.dll/) | Plus / Properties | 独立文件 | 4ba616f0691d |
@@ -164,7 +166,9 @@
 | [BFDYLD.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Biomass%20characterization/Biofeed%20converter.apwz%21/BFDYLD.obj/) | Plus | 内层原件 | 194e88b44801 |
 | [BFDYLD.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Bioethanol%20from%20Corn%20Stover/Lignocellulosic%20biomass%20to%20ethanol.apwz%21/BFDYLD.obj/) | Plus | 内层原件 | 3caaf37f068d |
 | [Calculation.xlsm](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Solubility%20Modeler%20V15.0/NRTL-SAC/Calculation.xlsm/) | Properties | 独立文件 | 52674742bc3d |
+| [CapeError.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/CapeError.dll/) | Plus | 独立文件 | 2d17c636b3ca |
 | [CefSharp.BrowserSubprocess.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.BrowserSubprocess.exe/) | Plus / Properties | 独立文件 | 5c922a09a7ed |
+| [CefSharp.WinForms.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.WinForms.dll/) | Plus / Properties | 独立文件 | 668d397e5dfb |
 | [ColumnConverter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/ColumnConverter.dll/) | Plus / Properties | 独立文件 | 57681dcb6957 |
 | [CompareAds.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20Data%20Share%20V15.0/CompareAds.dll/) | Plus / Properties | 独立文件 | 9940a873291e |
 | [corn_stover_to_ethanol.xlsm](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Bioethanol%20from%20Corn%20Stover/corn_stover_to_ethanol.xlsm/) | Plus | 独立文件 | 3dbc4ad06bbd |
@@ -182,6 +186,7 @@
 | [HeatExchangeConverter.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/HeatExchangeConverter.dll/) | Plus / Properties | 独立文件 | e964653c2cd0 |
 | [HMManagedXLP.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/HMManagedXLP.dll/) | Plus | 独立文件 | 3186d51b396c |
 | [HTFSMethodLib.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/HTFSMethodLib.dll/) | Plus | 独立文件 | d48bcc5949cb |
+| [HTFSMethodLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/HTFSMethodLib.dll/) | Plus | 独立文件 | e7cbb2b0d717 |
 | [HydraulicMethods.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/HydraulicMethods.dll/) | Plus | 独立文件 | 1fc4df5b74f6 |
 | [HyExtn3.dll](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/HyExtn3.dll/) | Plus | 独立文件 | 0e63c25e4971 |
 | [HYSYSObjects.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Converter%20V15.0/HYSYSObjects.dll/) | Plus | 独立文件 | a1631abcbf55 |
@@ -247,6 +252,7 @@
 | [SSUnitOp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/SSUnitOp.dll/) | Plus | 独立文件 | 48112926fd33 |
 | [System.Buffers.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Buffers.dll/) | Plus / Properties | 独立文件 | accccfbe45d9 |
 | [System.Data.SqlClient.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Data.SqlClient.dll/) | Plus / Properties | 独立文件 | 51b1d254c2e7 |
+| [System.Data.SQLite.EF6.Migrations.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/System.Data.SQLite.EF6.Migrations.dll/) | Plus / Properties | 独立文件 | 41b9859260ae |
 | [System.Security.AccessControl.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.AccessControl.dll/) | Plus / Properties | 独立文件 | ff14c5f628b9 |
 | [System.Security.Permissions.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.Permissions.dll/) | Plus / Properties | 独立文件 | 006d4d13c4c4 |
 | [System.Security.Principal.Windows.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/System.Security.Principal.Windows.dll/) | Plus / Properties | 独立文件 | b4d8e15adc23 |
