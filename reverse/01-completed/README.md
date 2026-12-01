@@ -271,3 +271,5 @@
 - [归档 17 件程序集静态复验](20261201-codex-night-22/README.md)。
 
 - [归档 17 件程序集静态复验](20261201-codex-night-23/README.md)。
+
+- [归档 17 件程序集静态复验](20261201-codex-night-24/README.md)。
