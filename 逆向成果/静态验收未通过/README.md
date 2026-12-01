@@ -1,6 +1,6 @@
 # 静态验收未通过｜本机 Aspen Plus 与 Aspen Properties
 
-248 件，其中独立文件 248 件，已核实的内层原件 0 件。
+246 件，其中独立文件 246 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -155,8 +155,6 @@
 | [Report02.dll](Plus/%5BCommonFilesFolder%5D/Aspentech%20Shared/Report02.dll/) | Plus / Properties | 独立文件 | 32c4e66e130d |
 | [ROBOEX32.DLL](Plus/%5BSystemFolder%5D/ROBOEX32.DLL/) | Plus | 独立文件 | 2e76e25ea2dc |
 | [rtmodels.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtmodels.dll/) | Plus | 独立文件 | 02f6863acfd3 |
-| [rtogen.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtogen.exe/) | Plus | 独立文件 | 024611d1a18e |
-| [rtoval.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtoval.exe/) | Plus | 独立文件 | 007c337c3a9a |
 | [Shlwapi.dll](Plus/Windows/SysWOW64/Shlwapi.dll/) | Plus | 独立文件 | b89b3be3ba37 |
 | [Simdll.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/simdll.dll/) | Plus / Properties | 独立文件 | 9b762caf68ad |
 | [smge.dll](Plus-Properties/Program%20Files/AspenTech/AprSystem%20V15.0/GUI/Xeq/smge.dll/) | Plus / Properties | 独立文件 | 81740da615da |
