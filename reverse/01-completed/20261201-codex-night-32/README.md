@@ -1,0 +1,15 @@
+# 归档 11 件程序集静态复验
+
+- [aesxml.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aesxml.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [hxnetintdataex.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/hxnetintdataex.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [ppedl.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppedl.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [pol_gam.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/pol_gam.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [zesep2.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zesep2.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [zeanalyzer.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeanalyzer.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [zerstoic.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zerstoic.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [zehybmodel.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zehybmodel.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [zeesp.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeesp.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [zerequil.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zerequil.dll/)。从可编辑 AMD64 汇编、具名内联表和非执行 PE 数据两处冷建。全部执行区、装载结构和资源读回一致，完整 PE 逐字节相同，已独立复核。
+- [aosbridge.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aosbridge.dll/)。从可编辑 AMD64 汇编与原版非执行数据冷建。51480 字节执行区、装载表、导入导出和资源两侧读回一致，完整 PE 逐字节相同。
+
+[成果指纹](成果指纹.csv)
