@@ -1,0 +1,12 @@
+# 2026-12-03 静态验收未通过
+
+逐件保留总控复跑及实施证据。
+
+- [testdms.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/testdms.exe/testdms.exe.md)。主干正式汇编遗漏已引用的分支目标和有异常展开记录的函数尾部。已从 W2 发布包补回伪 C，并提取核对唯一版本资源。整件仍需补齐代码、数据、导入绑定及异常展开结构后复验。
+- [rtodof.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtodof.exe/rtodof.exe.md)。正式汇编遗漏八个指令窗口，排除 NOP 与 INT3 后为 334 字节。已交付 RVA 0x32D0 的条件分支指向缺失的 0x3E30 导入跳板，且 .pdata 所证实的异常封装缺失 0x2C4F–0x2C54 的恢复栈及返回。找回的正版 W2 伪 C 与汇编共享函数入口清单，无法补齐缺失的机器级实现。
+- [strlibmn.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/strlibmn.exe/strlibmn.exe.md)。原件有 9 段共 226 字节的真实指令未随汇编交付，含可直接定位的退出回调分支目标。完整 15 项跳表和唯一版本资源也缺少可重建交付。
+- [tbsmn.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/tbsmn.exe/tbsmn.exe.md)。原件实测确认现有交付遗漏 9 段共 228 字节的原生指令，73 项分派表缺少可重建数据。本轮已从历史包补回伪 C，并提取原件的版本资源。
+- [rtmain.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtmain.exe/rtmain.exe.md)。正式汇编漏导 9 处共 229 字节，涉及 CRT/CastGuard、导入跳板和异常处理尾声。启动逻辑引用的两张虚表缺定义，原件唯一的版本资源也未交付。已采用同指纹的历史正式伪 C 复核。
+- [aspen.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/aspen.exe/aspen.exe.md)。两份汇编各缺 7 个分派表项和 3 条 CRT 返回尾部指令，并缺 101 条异常展开目录记录的独立定义。正式伪 C 已从 W2 第 1 分卷找回，主干对象中的相对链接仍缺失。
+- [cdmain.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/cdmain.exe/cdmain.exe.md)。确认原件条件分支的导入跳板缺少对应汇编，两处分派表缺少完整表项，版本资源载荷和可再生证据缺失。已取回主干缺失的原版发布伪 C 并核对完整指纹。
+- [actdrv.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/actdrv.exe/actdrv.exe.md)。内存填充分派表原有 129 项，主干汇编只显式定义 2 项。CRT 例程尾部遗漏 6 字节，版本资源缺少随附交付。发布包伪 C 已核对来源并用于定位。
