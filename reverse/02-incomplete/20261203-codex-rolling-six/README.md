@@ -1,0 +1,10 @@
+# 2026-12-03 逐件缺口复核
+
+收录本轮首批六件。每件均已由总控复跑主要缺口检查。
+
+- [ACMWrapper.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/ACMWrapper.dll/ACMWrapper.dll.md)。两份汇编在 RVA 0x9F04 各只交付跳转表 1/4 项，在 RVA 0x9F14 各只交付索引表 4/55 字节。原件六项 PE 资源缺交，其中包含 COM 注册和类型库。原件另有三段指令未列入汇编。
+- [capeopenunit090.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/capeopenunit090.dll/capeopenunit090.dll.md)。正式汇编只列出了八组跳转表的部分值，原件有 736 字节，正式表项少列 688 字节。主干正式汇编、经发布附件取回的伪 C 和已知局部包均未交付原件的 832 字节版本资源。已核实旧解码报错处属于跳转表。
+- [rtoblk.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtoblk.dll/rtoblk.dll.md)。两份主干汇编均缺三张开关跳转表的 39 个槽位和 0xCACE 直接跳到的 0x12F20 实现（23 条指令），也缺 19 个数据导出定义、版本资源和可复验的 PE 布局。主干说明列出的两份伪 C 链接均返回 404。
+- [zedecanter.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zedecanter.dll/zedecanter.dll.md)。正式汇编在 RVA 0x13140 的间接跳转表只展开 32 项中的第一项；RVA 0x29200 的数据导出缺定义，RT_VERSION/1/1033 缺资源。
+- [polyusermodellib.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/polyusermodellib.dll/polyusermodellib.dll.md)。主干反汇编漏掉 CRT 初始化可达的 4 条指令（12 字节）。找回的 W2 伪 C 保留了该段退出回调注册逻辑，但两份交付仍缺已引用的计算常量、初始化表和零初始化状态定义，以及完整的导入导出和重定位对应证据。
+- [SMMBlocks.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/SMMBlocks.dll/SMMBlocks.dll.md)。主干正式汇编截断 RVA 0x36A4、0x36B4、0xC9CC 三张实际分派表。前轮局部源码和资源已复核，但主干仍缺整件可重建的实现、装载结构及必要资源。归档说明所列伪 C 可从 W2 缓存取回，主干路径缺件。
