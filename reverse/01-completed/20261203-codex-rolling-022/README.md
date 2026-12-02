@@ -1,0 +1,11 @@
+# 2026-12-03 静态验收通过
+
+逐件保留总控复跑及实施证据。
+
+- [statuscodeCME.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/statuscodeCME.dll/statuscodeCME.dll.md)。用现有完整 GNU x86-64 汇编及必要 PE 数据从空目录重建，复查两次均与安装原件 63,016 字节完全一致。原件代码、结构、3 项资源与关键逻辑有逐项证据。补回指纹吻合的 W2 历史伪 C，待总控归档。
+- [apstrm.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/apstrm.dll/apstrm.dll.md)。从可编辑汇编和配套数据在空目录重组，输出的 100,904 字节与安装件完全相同。执行区、全部已知函数入口、PE 结构和版本资源均已核对。
+- [zecoltarg.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zecoltarg.dll/zecoltarg.dll.md)。现有可编辑汇编去除字节注释后可在空目录重组，全部 105,512 字节与安装原件一致。代码、分派表、PE 结构及资源覆盖已核对。主干缺失的 W2 历史伪 C 已按完整指纹恢复。
+- [rtpdfutl1.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtpdfutl1.dll/rtpdfutl1.dll.md)。从空目录用交付的可编辑汇编与 PE 布局、数据重新组装，108,584 字节与安装原件逐字节一致；指令、分派表、导入导出、装载结构及版本资源均已核对。
+- [zeeoconv.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeeoconv.dll/zeeoconv.dll.md)。从空目录复用正式可编辑汇编重组，108,584 字节与安装原件逐字节一致。完整指令、12 张跳转表、入口、导入导出、异常展开和版本资源均已复核。历史 W2 失效的伪 C 引用已按原发布成员指纹补齐。
+- [zemixer.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zemixer.dll/zemixer.dll.md)。可编辑 x64 汇编移除指令字节注释后在空目录复跑，108,584 字节与本机原件一致。代码、六张分派表、装载结构和版本资源都已核对。主干缺链的 W2 伪 C 已按原发布指纹找回并对照全部 289 个函数入口。
+- [zebatchsep.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zebatchsep.dll/zebatchsep.dll.md)。由可编辑 AMD64 汇编和 PE 配套数据重组所得整件与安装原件逐字节一致，代码范围、入口、跳转表、异常展开、装载结构和资源均已核对。旧记录的解码疑点已定位为跳转表槽位。
