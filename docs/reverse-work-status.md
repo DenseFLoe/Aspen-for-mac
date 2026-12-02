@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-03，再复核 9 件，1 件通过、8 件确认缺口。主干 1,243 条，累计通过 595 件、未通过 291 件。[通过件索引](../reverse/01-completed/20261203-codex-rolling-007/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-007/README.md)。
+
 2026-12-03，再复核 5 件，核对 MSI 安装归属和交付缺口。主干 1,243 条，累计通过 594 件、未通过 283 件。[缺口索引](../reverse/02-incomplete/20261203-codex-rolling-gap-five/README.md)。
 
 2026-12-03，再复核 8 件，确认有缺口并逐件归档。另登记 1 件许可范围搁置。主干 1,243 条，累计通过 594 件、未通过 278 件。[缺口索引](../reverse/02-incomplete/20261203-codex-rolling-gap-eight-b/README.md)。
