@@ -1,0 +1,10 @@
+# 2026-12-03 静态验收未通过
+
+逐件保留总控复跑及实施证据。
+
+- [COCOMTh.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/COCOMTh.dll/COCOMTh.dll.md)。两份反汇编漏掉六处已从原件确认的指令片段，其中两处是现有跳转的直接目标，涉及整数分支映射和 CRT 退出跳板。现有交付缺少 COM 类型库、注册脚本等六项资源。已从 W2 发布包按完整指纹补回正式伪 C，供后续修复。
+- [sfl1220as.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/sfl1220as.dll/sfl1220as.dll.md)。反汇编只列出 10 张跳转表 82 个目标中的 10 个，两张索引表也有截断。135 项导出数据、1,986 条异常展开记录和 19 项资源缺可重建定义。两份已找回的历史伪 C 仍有上述交付缺口。
+- [AspenTech.AspenPlus.MolecularDrawing.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AspenTech.AspenPlus.MolecularDrawing.dll/AspenTech.AspenPlus.MolecularDrawing.dll.md)。W2 的 2,953 个方法体指令与原件一致。IL 导出缺 235 个方法的 373 条异常处理区记录，正式交付缺两份 CLR 资源及 Windows 版本资源。已找回主干断链的 W2 C# 和两份匹配原件的 CLR 资源。
+- [COCOMTh11.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/COCOMTh11.dll/COCOMTh11.dll.md)。正式伪 C 将原件实际传入的默认路径 c:\temp 替换为 <abs-path>，两版伪 C 的 DllMain 初始化回调参数恢复失真，交付缺少 COM 注册和类型库等六项 PE 资源。已从 W2 发布包按完整指纹找回主干缺失的两份伪 C。
+- [XNLPCrudeMdl.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/XNLPCrudeMdl.dll/XNLPCrudeMdl.dll.md)。D86 设置的正式与阶段伪 C 均遗漏两个浮点回调实参。两套 ASM 保留对应代码，但四份交付缺被构造函数引用的虚表内容、PE 导出与异常展开材料，以及 Windows 版本和 manifest 两项资源。
+- [thmargules.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/Hyprotech/COMThermo/thmargules.dll/thmargules.dll.md)。W2 的正式反汇编和恢复的伪 C 均缺三段原件机器代码，其中一段有两处原件条件分支指向。两张已验证跳表和十二项原件 PE 资源也缺失，包括 COM 注册脚本及类型库。主干缺链的 W2 伪 C 已按完整指纹从发布包取回。
