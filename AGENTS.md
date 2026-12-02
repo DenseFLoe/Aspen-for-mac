@@ -10,7 +10,7 @@
 
 ## 不可省略的约束
 
-- **许可证范围搁置：** 原优先开发清单及[许可证文件搁置清单](docs/reverse-shelved-files.csv)所列原件停止逆向研究。许可证客户端、服务、配置、工具、帮助及相关许可逻辑直接搁置。选件、依赖追查、修复、复验和重建前按完整 SHA-256 查表并跳过。
+- **许可证范围搁置：** 原优先开发清单及[许可证文件搁置清单](docs/reverse-shelved-files.csv)所列原件停止逆向研究。许可证客户端、服务、配置、工具、帮助及相关许可逻辑直接搁置。选件、依赖追查、修复、复验和重建前按完整 SHA-256 查表并跳过。新增搁置只在清单登记原件名，按完整 SHA-256 从主干逐件总表移除对应记录。同名不同指纹逐件判断。
 - **资产永久保留、仅本地保存：** `.local/property-database/`（含 `plaintext-export/`、`archives/`、`DO_NOT_DELETE.md`）、`.local/formula-extraction-20261116/`、`.local/extraction-archives-20261117/` 中全部 `aspen-v15-formulas-*` 归档及校验/核验记录。保留原目录、元数据、恢复工具、公式图文与原始十进制数值；新增处理用新路径，禁止删除、清空、覆盖或损坏。只有用户针对具体路径明确授权才可例外。
 - `.local/` 被忽略、已有压缩包或常规清理要求均不授权删除；禁止 `git clean -fdx`、`git clean -ffdx` 及递归清理整个 `.local/` 或 `.local/property-database/`。清理脚本明确排除保护路径。详见[数据库](docs/database-preservation.md)及[公式](docs/formula-extraction.md)。
 - **范围：** 以本机已安装的 Aspen Plus 和独立 Aspen Properties 为一个整体盘点、分类和研究，保留产品归属。Properties Enterprise Database Server 仅纳入已有实际安装或依赖证据的文件，并单列组件来源。已安装原件优先，安装介质用于核对来源、版本或补取已确认属于本机范围的文件；共享组件须有归属、依赖或调用证据。HYSYS、EDR、Energy Analyzer、Adsorption、Chromatography 等其他产品自身文件暂不调查或计入验收。
