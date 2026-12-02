@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-03，再复核 4 件，2 件通过、2 件确认缺口。主干 1,189 条，累计通过 642 件、未通过 421 件。[通过件索引](../reverse/01-completed/20261203-codex-rolling-029/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-029/README.md)。
+
 2026-12-03，再复核 4 件，2 件通过、2 件确认缺口。另登记 1 件许可范围搁置。主干 1,189 条，累计通过 640 件、未通过 419 件。[通过件索引](../reverse/01-completed/20261203-codex-rolling-028/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-028/README.md)。
 
 2026-12-03，再复核 10 件，7 件通过、3 件确认缺口。主干 1,190 条，累计通过 638 件、未通过 417 件。[通过件索引](../reverse/01-completed/20261203-codex-rolling-027/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-027/README.md)。
