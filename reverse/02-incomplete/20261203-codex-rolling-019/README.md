@@ -1,0 +1,11 @@
+# 2026-12-03 静态验收未通过
+
+逐件保留总控复跑及实施证据。
+
+- [SQLite.Interop.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/SQLite.Interop.dll/SQLite.Interop.dll.md)。确认缺口。两份同源导出的函数入口能对上，但 SSE/AVX 所用的原件常量只有引用，未交付定义；版本和清单资源及 PE 绑定缺少完整可重建材料。主干失链的正式伪 C 已按 W2 附件指纹恢复。
+- [Infragistics4.Documents.Excel.v15.1.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/Infragistics4.Documents.Excel.v15.1.dll/Infragistics4.Documents.Excel.v15.1.dll.md)。正式 IL 方法清单的 13,101 个指令体逐字节吻合，但缺 466 个方法的 642 个异常区记录。正式 C# 产生 45 条语法错误诊断。交付缺六项托管资源及一项 PE 版本资源。
+- [cbcCInterfaceDll.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/cbcCInterfaceDll.dll/cbcCInterfaceDll.dll.md)。四份历史交付均已核对。正式伪 C 改坏两处输出格式串，两份反汇编漏列两个直接跳转目标。完整导出绑定、引用的初始化数据及应用程序清单仍缺。
+- [ot1220as.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ot1220as.dll/ot1220as.dll.md)。W2 正式及阶段汇编的 6 槽分支表仅列首项，导出虚函数表的 4 个已核对表项没有定义。原版 78 项 PE 资源已提取并逐项核对，仍需随修复复验代码与资源绑定。
+- [pppurenist.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/pppurenist.dll/pppurenist.dll.md)。主干汇编缺少导出直接读取的四组参数表（共 2,669,472 字节）、查找键数据和一项版本资源。主干列出的 W2 伪 C 缺失，本轮已按原指纹恢复到本地，但其中也只有数据引用。
+- [PetroleumProps.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/PetroleumProps.dll/PetroleumProps.dll.md)。确认实际读取的内嵌属性定义 XML 缺失，两项 PE 资源和两个数据导出也缺少可核验交付。已按历史发布指纹取回正式伪 C。
+- [setup10.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/setup10.exe/setup10.exe.md)。W2 汇编遗漏原件条件跳转可达的退出处理跳板及类型信息清理代码，并且版本分派表 8 项仅交付 1 项。已按完整指纹取回归档说明断链的正式伪 C。补齐原生代码、表项和必要 PE 数据后复验。
