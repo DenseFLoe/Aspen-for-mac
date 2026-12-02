@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-02，本轮 8 件通过静态验收。主干累计通过 587 件，本机安装范围累计 595 件。[本轮归档](../reverse/01-completed/20261202-codex-native-eight/README.md)。
+
 2026-12-02，处理 4 件，其中 0 件通过静态验收。主干累计通过 579 件，本机安装范围累计 587 件。[本轮归档](../reverse/02-incomplete/20261202-codex-static-gaps/README.md)。
 
 2026-12-02，本轮 17 件通过静态验收。主干累计通过 579 件，本机安装范围累计 587 件。[本轮归档](../reverse/01-completed/20261201-codex-night-31/README.md)。
