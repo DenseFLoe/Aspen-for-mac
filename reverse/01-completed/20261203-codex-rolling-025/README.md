@@ -1,0 +1,12 @@
+# 2026-12-03 静态验收通过
+
+逐件保留总控复跑及实施证据。
+
+- [zesferm.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zesferm.dll/zesferm.dll.md)。独立冷建的 138,792 字节与安装原件逐字节一致，代码、六张跳转表、异常展开、导入导出及版本资源覆盖均已核对。主干失效链接的 W2 伪 C 已按原指纹补交。
+- [rtassay.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtassay.dll/rtassay.dll.md)。33 个正式汇编包成员校验通过。空目录组装的 155,176 字节与安装原件逐字节一致。复查完整执行区、入口与跳转表、装载结构、异常展开和版本资源。旧目录缺失的 W2 伪 C 已按完整指纹取回。
+- [aptrain.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/aptrain.dll/aptrain.dll.md)。空目录使用原生可编辑汇编和交付内 PE 数据静态组装，155,688 字节与安装原件逐字节一致。全部执行区、12 张跳转表、PE 结构、异常展开与版本资源已核对。
+- [zehxflux.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zehxflux.dll/zehxflux.dll.md)。经核验的可编辑汇编包从空目录重建出与 176,168 字节本机原件逐字节相同的 PE。指令、分支、导入导出、跳转表、资源及异常展开已核对，旧 0x13F98 误解码已由表项证据解释。历史 W2 伪 C 已按发布指纹恢复。
+- [zesep.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zesep.dll/zesep.dll.md)。冻结源码包在空目录复组装后，179,752 字节与安装原件完全相同。代码、6 张跳转表、装载结构、异常展开和版本资源均已核对。按历史指纹恢复主干缺失的伪 C。
+- [zefluidbed.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zefluidbed.dll/zefluidbed.dll.md)。同一原件的可编辑汇编和必要 PE 数据在空目录复现 342,056 字节，与安装原件逐字节一致。已覆盖整个代码节并核对入口、导入导出、异常展开、重定位及版本资源。旧归档中的 C 文本缺链和旧包的跳表说明缺链均已在同名说明中记录。
+- [zegranulator.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zegranulator.dll/zegranulator.dll.md)。从冻结整件包的去注释汇编和必要数据在空目录重新组装，365,096 字节与安装原件完全一致。确认全部代码边界、导入导出、异常展开和版本资源，并补回主干缺失的历史伪 C。
+- [zecfuge.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zecfuge.dll/zecfuge.dll.md)。现有可编辑 x64 汇编去除机器码注释后从空目录重组，398,376 字节与安装原件完全一致。代码、分支和调用、PE 装载结构及版本资源均有对照，主干缺链的两份 W2 伪 C 已按完整指纹补回。
