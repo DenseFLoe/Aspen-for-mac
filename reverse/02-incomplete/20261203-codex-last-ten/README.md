@@ -1,0 +1,10 @@
+# 2026-12-03 静态验收未通过
+
+接续 12 月 2 日最后一批。本索引收录 6 件。
+
+- [NNSolver.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/NNSolver.dll/NNSolver.dll.md)。本机原件和主干反汇编身份一致。原件中四段原生指令（48 字节）未见于主干反汇编，找回的 W2 伪 C 也未单列这些入口。反汇编的五张跳表 51 项只明确交付 5 项，三个间接索引表各缺 19 字节。导出虚表、异常展开和必要资源仍需配套交付。
+- [XLPProvider.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/XLPProvider.dll/XLPProvider.dll.md)。原件公开工厂入口 new_XLPProvider 保留 RCX 输出参数并在成功与失败时写入。回收的正式伪代码误作无参调用。现有交付同时缺少三个导出虚表的完整布局和两项 PE 资源载荷。
+- [atdll_support.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/atdll_support.dll/atdll_support.dll.md)。指定主干缺少索引所列两份伪 C，现存两份汇编均漏列 RVA 0xbdee 和 0xbdf2 的实际指令，核对过的交付亦无原件的版本资源及清单资源。局部 COFF 的字节复查不足以闭合整件。
+- [EOSMCLoadGen.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/EOSMCLoadGen.dll/EOSMCLoadGen.dll.md)。主干对象中，说明所列伪 C 文件返回 404。函数 ASM 缺少原件的两张虚函数表及其导出定义、两个同地址导出别名、版本资源、应用清单和可复验的完整 PE 布局。已核对原件入口、导出和关键代码定位。
+- [zeaccting.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zeaccting.dll/zeaccting.dll.md)。W2 汇编和发布包伪 C 共同缺少原件在 0xe650 的内部实现。汇编还缺少 0xf10c 转接指令及原件重定位支持的绝对跳表和两类相对跳表。本轮补齐原件唯一的版本资源。GNU 工具初扫及首表定型复跑均未生成整件。
+- [ThUtilityManager.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/Hyprotech/COMThermo/ThUtilityManager.dll/ThUtilityManager.dll.md)。主干两份相同汇编均漏列 5 字节函数尾部；已补交完整 19 字节函数的可汇编片段，冷汇编与原件逐字节一致。已补齐 W2 伪 C 和五项 PE 资源。整件的可编辑代码、两处未展开跳转、异常展开和数据布局仍需复验。
