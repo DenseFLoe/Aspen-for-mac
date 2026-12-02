@@ -1,0 +1,12 @@
+# 2026-12-03 静态验收通过
+
+逐件保留总控复跑及实施证据。
+
+- [zemakeup.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zemakeup.dll/zemakeup.dll.md)。完整汇编交付去除注释后从空目录重组，与本机原件逐字节一致。代码、入口与导出、跳转表、加载结构和版本资源均有逐项证据。
+- [pol_pfrac.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/pol_pfrac.dll/pol_pfrac.dll.md)。安装原件、产品、版本和主干状态已确认。冻结源码包的 34 个成员逐一核对，去除机器码注释后从空目录重建，产物与原件 121,896 字节逐字节一致。代码、分派表、必要结构和资源均有证据。
+- [rtertocom.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtertocom.dll/rtertocom.dll.md)。校验正式可编辑汇编包的 18 个清单成员，剥离注释后从空目录重新组装。所得 127,016 字节与安装原件逐字节一致。核对原生代码、入口及分派、装载结构、COM 导入导出和全部四项资源。历史 W2 伪 C 已按原报告完整指纹补回。
+- [zessplit.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zessplit.dll/zessplit.dll.md)。从正式可编辑汇编及配套 PE 数据冷重组，127,016 字节与安装原件完全一致。重核执行区、入口、表驱动分支、导入导出、异常展开和版本资源。补回主干归档说明中列出但缺失的 W2 正式伪 C，长度及原完整指纹一致。待总控独立复核。
+- [usrdmoutil.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/usrdmoutil.dll/usrdmoutil.dll.md)。复用上一轮有独立复核记录的正式可编辑汇编包。去掉字节注释后冷组装与安装原件的 131,624 字节完全一致。代码、分派表、导入导出、展开记录、重定位和版本资源证据通过，交总控复核。
+- [zero.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zero.dll/zero.dll.md)。既有可编辑汇编去除注释后冷建得到完整的 136,744 字节，与安装原件逐字节一致。核对了代码、12 张跳转表、PE 装载结构及资源，并按历史指纹补回 W2 伪 C。
+- [catref.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/catref.dll/catref.dll.md)。现有可编辑汇编和配套装载数据从空目录回编后，138,280 字节与安装原件逐字节一致。全部执行区、12 张跳转表、入口、装载结构、异常展开及版本资源已核对。
+- [cflash.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/cflash.dll/cflash.dll.md)。复用正式可编辑汇编及配套 PE 数据在空目录复现，138,792 字节与安装原件完全相同。逐件核对全部可执行区、跳转表、导入导出、异常展开、重定位和版本资源。主干同指纹对象仍待验，四份历史对象文件在派工基线与所见主干一致。
