@@ -1,0 +1,11 @@
+# 2026-12-03 静态验收通过
+
+逐件保留总控复跑及实施证据。
+
+- [SorResDll.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/SorResDll.dll/SorResDll.dll.md)。复用主干已归档的八项源输入冷组装。AprSystem 安装原件的六个 PE 节、接口、异常展开、重定位和唯一清单资源一致，整文件差异只落在校验和、安全目录与证书区。主干历史说明引用的伪 C 已按原件完整指纹从 W2 补回。
+- [aos_services.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/aos_services.dll/aos_services.dll.md)。空目录校验并解包 18 个成员，去注释的 x64 汇编与配套数据重建 40,488 字节，与安装原件逐字节一致。复核 181 个入口、12 条关键路径、PE 装载结构及两项资源。主干缺链的 W2 伪 C 已按完整指纹补回。
+- [apvcomps.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/apvcomps.dll/apvcomps.dll.md)。去掉注释后的可编辑 x64 汇编与保留的 PE 数据重组出 43,048 字节，与安装原件逐字节相同。完整执行区、入口、分支和外部调用、COM/RPC 代理表、异常展开及唯一版本资源均有证据。主干缺链的 W2 正式伪 C 已按原记录指纹补回。
+- [aos_cbc.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/aos_cbc.dll/aos_cbc.dll.md)。从空目录用可编辑汇编重建，44,072 字节与安装原件逐字节一致。旧汇编漏列的七个跳转表项、PE 装载结构及两项资源已经核对，主干缺链的 W2 伪 C 已按完整指纹补回。
+- [AspenTech.NGP.UnmanagedBridge.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/AspenTech.NGP.UnmanagedBridge.dll/AspenTech.NGP.UnmanagedBridge.dll.md)。复用既有汇编和资源，两次独立空目录复编均与安装原件的 45,608 字节完全一致，并核对入口、导入导出、异常展开、两项资源和回调路径。已依发布包指纹找回主干缺失的 W2 历史伪 C。
+- [astruct.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/astruct.dll/astruct.dll.md)。空目录用现有可编辑汇编和 PE 配套数据组装出的 48,680 字节与本机原件逐字节一致。已核对两处旧导出遗漏、五个导出、装载结构、72 条异常展开记录和两项资源，补回主干缺失的历史伪 C。
+- [amodel.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/amodel.dll/amodel.dll.md)。签入主干的旧反汇编少了 9 条实际指令。复用经逐成员核验的可编辑源码包，重新汇编的 50,728 字节与安装原件完全相同；入口、分支、资源与两项源码对照均通过。已搁置的直接依赖保留原绑定。

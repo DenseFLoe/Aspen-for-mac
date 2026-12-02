@@ -1,0 +1,20 @@
+# VB5STKIT.DLL 静态验收未通过
+
+2026-12-03 总控对照已验证主干 `55dc050a02f0d5d9e7838cdc6105316670fd6a83` 和本机安装原件复查。
+
+- 产品 `Plus`
+- 原件 `C:\Windows\SysWOW64\VB5STKIT.DLL`
+- 文件版本 `5.0.37.16`，大小 29,696 字节
+- 原件 SHA-256 `79f4cded8b29ba5e1ada817322268b5aa4bc1593f39ca9c8be514788709d5168`
+
+原件的初始化、退出清理和线程数据有四处可核实的定义缺口。历史汇编和补回的伪 C 保留引用与函数入口，版本资源载荷已逐字节复验。
+
+修复后使用同一原件重查上述缺口，并核对整件实现、装载结构和必要资源。旧交付和来源报告随原件目录迁移。
+
+- [总控复跑证据](%E5%A4%8D%E9%AA%8C-20261203/%E6%80%BB%E6%8E%A7%E7%BC%BA%E5%8F%A3%E5%A4%8D%E6%9F%A5.json)
+- [实施复查、证据说明与复跑命令](%E5%A4%8D%E9%AA%8C-20261203/%E5%AE%9E%E6%96%BD%E5%A4%8D%E6%9F%A5%E8%AE%B0%E5%BD%95.md)
+- [VB5STKIT.DLL.c.md](%E5%A4%8D%E9%AA%8C-20261203/VB5STKIT.DLL.c.md)，SHA-256 `71d359f8bae1913f166676eb1da4b02a240fdaaa7e355fe7ae0a4d6816bd720c`
+- [VB5STKIT.DLL.c.txt](%E5%A4%8D%E9%AA%8C-20261203/VB5STKIT.DLL.c.txt)，SHA-256 `a9208722db6540b2355b025e0813a690b6162e7503038cdfb60d00a0ed4c45b5`
+- [VB5STKIT.DLL.version.json](%E5%A4%8D%E9%AA%8C-20261203/VB5STKIT.DLL.version.json)，SHA-256 `f0651d99ff9f23eb70b67344661a1bfcfe43e52bcb548df1516136e9511720d0`
+- [VB5STKIT.DLL.version.md](%E5%A4%8D%E9%AA%8C-20261203/VB5STKIT.DLL.version.md)，SHA-256 `4c13b689549e748e0dcac3cd652590f5153fbd331150efc50a0c805e5133e467`
+- [VB5STKIT.DLL.version_info.py](%E5%A4%8D%E9%AA%8C-20261203/VB5STKIT.DLL.version_info.py)，SHA-256 `4aadf403cd18c7393e468c98ccd6fb889bcb1711f8468a7a9a500f69bc220815`
