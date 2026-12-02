@@ -1,0 +1,10 @@
+# 2026-12-03 静态验收未通过
+
+逐件保留总控复跑及实施证据。
+
+- [hyspropC.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/hyspropC.dll/hyspropC.dll.md)。两份 W2 反汇编缺 49 个直接跳转目标的机器代码和 61 项跳转表，两份伪 C 错传 CPi_srp 的浮点温度实参。交付还缺可重建的导出数据与异常展开定义及唯一 Windows 版本资源。
+- [zedmo.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/zedmo.dll/zedmo.dll.md)。主干漏收的伪 C 已按旧发布指纹补回本地；对照原件确认 DMO_XSCASP 到 DMO_CONVERT 的四处调用把 64 位实参写成 32 位，交付同时缺 94 项数据导出定义和两项嵌入资源。
+- [xlpxmps.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/xlpxmps.dll/xlpxmps.dll.md)。两版汇编均遗漏三个由原件机器指令直接到达的目标，六项示例跳转表只导出一项。两版伪 C 的正弦余弦小输入分支丢失原件的向量返回，正式伪 C 还误改了正常输出文本。交付缺少导出数据和 PE 资源定义，两份历史伪 C 和四项原件资源已找回。
+- [zedmo_proxy.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/zedmo_proxy.dll/zedmo_proxy.dll.md)。反汇编有 at_quick_exit 的条件跳转，漏交原件 RVA 0x11e550 的 CRT 转发指令。伪 C 已从历史发布包找回，字符比较引用的数据定义、版本和应用程序清单资源仍缺。
+- [CefSharp.Core.Runtime.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/CefSharp.Core.Runtime.dll/CefSharp.Core.Runtime.dll.md)。3,623 个托管方法的 IL 指令字节全等。导出保留 102 个原生方法定义和 RVA，但全部记录解码失败，缺原生实现和混合接合证据。正式交付也缺两项 Win32 资源和归档说明中列出的 C# 文件。
+- [ascclasslib.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/OOMF%20V15.0/xeq/ascclasslib.dll/ascclasslib.dll.md)。正式汇编缺少两张字符分派表的 22 个目标槽和 51 个索引槽，伪 C 误写两个 VarProfile 公开方法类型。历史交付缺 6 个数据导出定义和 5 项 PE 资源。已按指纹取回伪 C，并附全部原版资源。
