@@ -1,6 +1,6 @@
 # 静态验收通过｜本机 Aspen Plus 与 Aspen Properties
 
-532 件，其中独立文件 509 件，已核实的内层原件 23 件。
+547 件，其中独立文件 509 件，已核实的内层原件 38 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -25,6 +25,7 @@
 | [AdsDataMap.dll](Plus-Properties/%5BCommonFiles64Folder%5D/AspenTech%20Shared/Aspen%20Data%20Share%20V15.0/AdsDataMap.dll/) | Plus / Properties | 独立文件 | 76ed474639f4 |
 | [AdvancedFileDialogLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AdvancedFileDialogLib.dll/) | Plus / Properties | 独立文件 | dc459f335bfd |
 | [aesuom.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/aesuom.dll/) | Plus / Properties | 独立文件 | 510591573e35 |
+| [ammonia.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Fertilizers/Ammonia/ammonia.apwz%21/ammonia.dll/) | Plus | 内层原件 | 3a1c4ca877d4 |
 | [AMOS.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/AMOS.dll/) | Plus / Properties | 独立文件 | 9d602765bc10 |
 | [AMOS.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/AMOS.dll/) | Plus | 独立文件 | d8881da5ed8e |
 | [aos_nsolve.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/aos_nsolve.dll/) | Plus | 独立文件 | 26ea362e4b54 |
@@ -231,6 +232,8 @@
 | [AxPFSCtrlLib.dll](Plus/Program%20Files/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/AxPFSCtrlLib.dll/) | Plus | 独立文件 | de5a2f3a135b |
 | [AxPFSPlotLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/AxPFSPlotLib.dll/) | Plus / Properties | 独立文件 | c805c462b343 |
 | [azeotropesearch.lib](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Lib/azeotropesearch.lib/) | Plus / Properties | 独立文件 | 2d899bf19778 |
+| [BFDYLD.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Bioethanol%20from%20Corn%20Stover/Lignocellulosic%20biomass%20to%20ethanol.apwz%21/BFDYLD.dll/) | Plus | 内层原件 | 0ea4a856d763 |
+| [BFDYLD.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Biomass%20characterization/Biofeed%20converter.apwz%21/BFDYLD.dll/) | Plus | 内层原件 | f80d424238af |
 | [BFDYLD.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Biomass%20characterization/Biofeed%20converter.apwz%21/BFDYLD.obj/) | Plus | 内层原件 | 194e88b44801 |
 | [BFDYLD.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Bioethanol%20from%20Corn%20Stover/Lignocellulosic%20biomass%20to%20ethanol.apwz%21/BFDYLD.obj/) | Plus | 内层原件 | 3caaf37f068d |
 | [BkpPreviewHandler.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/BkpPreviewHandler.dll/) | Plus / Properties | 独立文件 | 0e1f48986bca |
@@ -373,6 +376,7 @@
 | [NetworkPlugins.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/NetworkPlugins.dll/) | Plus | 独立文件 | 6d90299ffed0 |
 | [Newtonsoft.Json.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/Newtonsoft.Json.dll/) | Plus / Properties | 独立文件 | e1e27af7b07e |
 | [nht.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/nht.dll/) | Plus | 独立文件 | 9dec79925a94 |
+| [nitric.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Fertilizers/Nitric%20Acid/Nitric%20Acid.apwz%21/nitric.dll/) | Plus | 内层原件 | 9a9428f43421 |
 | [nl2sol.lib](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Lib/nl2sol.lib/) | Plus / Properties | 独立文件 | 7738ce952d97 |
 | [Npgsql.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Npgsql.dll/) | Plus / Properties | 独立文件 | 0a6e1a30ca36 |
 | [Npgsql.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/Npgsql.dll/) | Plus / Properties | 独立文件 | 58bc9a76b42b |
@@ -408,6 +412,7 @@
 | [ppuser.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppuser.dll/) | Plus / Properties | 独立文件 | 553cf0dee4f5 |
 | [PSVLegacyDataRecallServer.exe](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/PSVLegacyDataRecallServer.exe/) | Plus | 独立文件 | d772c22875c9 |
 | [PSVSizingEngine.dll](Plus/%5BCommonFiles64Folder%5D/AspenTech%20Shared/PSV%20Legacy%20Recall%20Server/V15.0/PSVSizingEngine.dll/) | Plus | 独立文件 | 33b6e2f95ac5 |
+| [rate1.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Fertilizers/Sulfuric%20Acid/sulfuricacid.apwz%21/rate1.dll/) | Plus | 内层原件 | 241cab76b699 |
 | [recdef.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/recdef.exe/) | Plus / Properties | 独立文件 | 1ce061477ffb |
 | [regextn.exe](Plus/Binary/NewBinary1.8E5F092F_8CAB_4691_A00A_8E95E7763A59/) | Plus | 独立文件 | a42727aa56d2 |
 | [regextn32.exe](Plus/%5BCommonFiles64Folder%5D/Hyprotech/CAPE-OPEN/regextn32.exe/) | Plus | 独立文件 | 981cc2502e6d |
@@ -459,16 +464,26 @@
 | [testvirt.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/testvirt.exe/) | Plus | 独立文件 | 9498bb01afcf |
 | [u3subflow.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/u3subflow.dll/) | Plus | 独立文件 | d013c1fb371c |
 | [urcny6.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polyamide/nylon6.apwz%21/urcny6.obj/) | Plus | 内层原件 | 72133372b496 |
+| [urea.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Fertilizers/Urea/urea.apwz%21/urea.dll/) | Plus | 内层原件 | 8301e3f6ae22 |
 | [user.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polystyrene/psea%20-%20penultimate%20effect.apwz%21/user.dll/) | Plus | 内层原件 | 742253096fdb |
 | [user.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polystyrene/Penultimate%20effect%20example%20-%20sensitivity%20to%20feed%20monomer%20ratio.apwz%21/user.dll/) | Plus | 内层原件 | d2ea5e07af1d |
+| [userdigest.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/Bioethanol%20from%20Corn%20Stover/corn_stover_to_ethanol.apwz%21/userdigest.dll/) | Plus | 内层原件 | 3aabee75f8d4 |
 | [userfort.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polyethylene/ldpe.apwz%21/userfort.dll/) | Plus | 内层原件 | 42688de8f4d6 |
 | [userfort.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/polyend.apwz%21/userfort.dll/) | Plus | 内层原件 | a7a9e7b7948b |
 | [userfort.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polyethylene/hdpe.apwz%21/userfort.dll/) | Plus | 内层原件 | b4393d1acd1d |
+| [userfort.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Metals%20and%20Minerals/Bayer%20Process/bayer.apwz%21/userfort.dll/) | Plus | 内层原件 | cbcecb9c6f70 |
+| [USERPP.DLL](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polypropylene/Spheripol%20High%20Impact%20Polypropylene%20Copolymer%20Process.apwz%21/USERPP.DLL/) | Plus | 内层原件 | 2d4037fcbd5d |
 | [usr002.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polyamide/nylon6.apwz%21/usr002.obj/) | Plus | 内层原件 | 8479f7dfd18e |
+| [USRAFT.DLL](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/RAFT%20polymerization.apwz%21/USRAFT.DLL/) | Plus | 内层原件 | a740a7b8e03c |
 | [USRAFT.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/RAFT%20polymerization.apwz%21/USRAFT.obj/) | Plus | 内层原件 | c6f4bd93d68d |
+| [usrfrt.DLL](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Biofuel%20and%20Biochemicals/SAF/SAF%20production%20via%20ATJ%20pathway/SAF%20ETJ%20with%20Oligomerization%20Kinetics.apwz%21/usrfrt.DLL/) | Plus | 内层原件 | 8efa8f8e25da |
 | [usrgel.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/SuspensionEPS.apwz%21/usrgel.dll/) | Plus | 内层原件 | c6fd6a51929f |
 | [usrgel.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/SuspensionEPS.apwz%21/usrgel.obj/) | Plus | 内层原件 | e3c4115ceb2c |
+| [USRKIN.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Power/Coal%20Gasification/Aspen_Plus_Model_for_Moving_Bed_Coal_Gasifier.apwz%21/USRKIN.dll/) | Plus | 内层原件 | b0ff714dd1e2 |
 | [usrny6.obj](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Polymers/Polyamide/nylon6.apwz%21/usrny6.obj/) | Plus | 内层原件 | 92efb7c09dff |
+| [usrpa64.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Fertilizers/Ammonium%20Phosphates/phophate%20data%20package%20-%20master%20data%20fit.apwz%21/usrpa64.dll/) | Plus | 内层原件 | 275203bbace8 |
+| [USRPYROL.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Energy/Oil%20Shale/Aspen_Plus_Model_for_Oil_Shale_Retorting.apwz%21/USRPYROL.dll/) | Plus | 内层原件 | 861bd724eaa8 |
+| [USRSUB.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Examples/Power/Coal%20Gasification/Aspen_Plus_Model_for_Entrained_Flow_Coal_Gasifier.apwz%21/USRSUB.dll/) | Plus | 内层原件 | 84cb7915a061 |
 | [vba_caller.xlsm](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/GUI/Examples/Excel%20Properties%20Calculator/vba_caller.xlsm/) | Properties | 独立文件 | 10b51a5d9521 |
 | [VBEXAMP.xlsm](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/VBDotNetexample/VBEXAMP.xlsm/) | Plus | 独立文件 | 8cfb7e1340f3 |
 | [WpfAdhocPlot.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/WpfPlotWizards/WpfAdhocPlot.dll/) | Plus / Properties | 独立文件 | c647c2decb36 |
