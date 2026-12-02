@@ -1,6 +1,6 @@
 # 待静态验收｜本机 Aspen Plus 与 Aspen Properties
 
-401 件，其中独立文件 401 件，已核实的内层原件 0 件。
+397 件，其中独立文件 397 件，已核实的内层原件 0 件。
 
 [本机分类与验收清单](../README.md) · [本机逐件总表](../本机逐件总表.csv)
 
@@ -33,7 +33,6 @@
 | [AMOSNonLinear.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/AMOSNonLinear.dll/) | Plus | 独立文件 | 29d2ac72096c |
 | [AMOSNonLinear.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/AMOSNonLinear.dll/) | Plus / Properties | 独立文件 | 7cade930f01f |
 | [AMPropMod.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/AMPropMod.dll/) | Plus | 独立文件 | 7d177aedd32f |
-| [AMSysLib.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/AMSysLib.dll/) | Plus | 独立文件 | 2f3fcb4e20d9 |
 | [aos_cbc.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/aos_cbc.dll/) | Plus / Properties | 独立文件 | 3e3bd3a9038f |
 | [aos_decomp_dmo.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/aos_decomp_dmo.dll/) | Plus / Properties | 独立文件 | 5ebf544b9382 |
 | [aos_decomp_lssqp.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/aos_decomp_lssqp.dll/) | Plus / Properties | 独立文件 | 558ca9231881 |
@@ -85,11 +84,9 @@
 | [AspenElectrolyzer.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/AspenElectrolyzer.dll/) | Plus | 独立文件 | f9d4694395ce |
 | [AspenEngine.exe](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/AspenEngine.exe/) | Plus | 独立文件 | bb5c54c8c96e |
 | [AspenEngUtils.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/AspenEngUtils.dll/) | Plus | 独立文件 | d5d801e12e29 |
-| [AspenHeaterCooler.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/AspenHeaterCooler.dll/) | Plus | 独立文件 | d076d9aaabf9 |
 | [AspenPlusTask.ocx](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/AspenPlusTask.ocx/) | Plus | 独立文件 | 8a276f2536e3 |
 | [AspenProp.exe](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/AspenProp.exe/) | Properties | 独立文件 | fb5323d8e20f |
 | [AspenPropertiesLink.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Hydraulics%20V15.0/AspenPropertiesLink.dll/) | Plus | 独立文件 | 4207fcf7869f |
-| [Aspenproperty95.dll](Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/Aspenproperty95.dll/) | Properties | 独立文件 | 26bb9c7efc5f |
 | [AspenTech.APED.Core.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Shared%20Engineering%20Models%20V15.0/AspenTech.APED.Core.dll/) | Plus | 独立文件 | c82546647491 |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | 1855bb7644bd |
 | [AspenTech.AspenCxs.dll](Plus/%5BCommonFilesFolder%5D/AspenTech%20Shared/Aspen%20CXS%20V15.0/SummaryGrid/AspenTech.AspenCxs.dll/) | Plus | 独立文件 | 556c2495f8e5 |
@@ -290,7 +287,6 @@
 | [reposit_int.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/reposit_int.dll/) | Plus / Properties | 独立文件 | b43e6a69a1df |
 | [RHMMPLAY.DLL](Plus/%5BSystemFolder%5D/RHMMPLAY.DLL/) | Plus | 独立文件 | 1c6a206594a3 |
 | [RICHTX32.OCX](Plus/%5BSystemFolder%5D/RICHTX32.OCX/) | Plus | 独立文件 | 0fb6eae2ab36 |
-| [rscpackprop.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Xeq/rscpackprop.dll/) | Plus / Properties | 独立文件 | f810a31e58f6 |
 | [rtassay.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtassay.dll/) | Plus | 独立文件 | 47380f8830dd |
 | [rterto.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rterto.dll/) | Plus | 独立文件 | 1fe67b6c7347 |
 | [rtertocom.dll](Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtertocom.dll/) | Plus | 独立文件 | 32106ac4c63c |
