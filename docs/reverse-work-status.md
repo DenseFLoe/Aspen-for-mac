@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-03，上一轮最后 10 件完成总控复核，4 件通过，6 件确认缺口。主干逐件总表 1,245 条，累计通过 591 件，本机累计通过 599 件。[通过件索引](../reverse/01-completed/20261203-codex-last-ten/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-last-ten/README.md)。
+
 2026-12-02，本轮 8 件通过静态验收。主干累计通过 587 件，本机安装范围累计 595 件。[本轮归档](../reverse/01-completed/20261202-codex-native-eight/README.md)。
 
 2026-12-02，处理 4 件，其中 0 件通过静态验收。主干累计通过 579 件，本机安装范围累计 587 件。[本轮归档](../reverse/02-incomplete/20261202-codex-static-gaps/README.md)。
