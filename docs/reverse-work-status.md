@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-03，3 件通过独立逐件静态复验。登记 1 件许可范围搁置。累计通过 769 件、未通过 346 件。[本轮逐件复验](../reverse/01-completed/20261203-codex-main-control-07/README.md)。
+
 2026-12-03，4 件通过独立逐件静态复验。累计通过 766 件、未通过 350 件。[本轮逐件复验](../reverse/01-completed/20261203-codex-main-control-06/README.md)。
 
 2026-12-03，本轮复验通过 2 件，许可范围搁置 2 件。累计通过 762 件，未通过 354 件。[本轮逐件复验](../reverse/01-completed/20261203-codex-main-control-05/README.md)。
