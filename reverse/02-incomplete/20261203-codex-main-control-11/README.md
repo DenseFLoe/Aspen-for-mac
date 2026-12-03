@@ -1,0 +1,6 @@
+# Aspen 局部静态修复
+
+- [zeabsbr.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeabsbr.dll/%E4%BF%AE%E5%A4%8D%E5%A4%8D%E9%AA%8C-20261203-%E4%B8%BB%E6%8E%A711/zeabsbr.dll.md)。整件代码与数据布局、ABI 和可重建源码待闭合。
+- [zebatchcrystal.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zebatchcrystal.dll/%E4%BF%AE%E5%A4%8D%E5%A4%8D%E9%AA%8C-20261203-%E4%B8%BB%E6%8E%A711/zebatchcrystal.dll.md)。整件代码、数据与必要资源覆盖待核。
+- [CalcExcelAddInATL32.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/GUI/Xeq/x86/CalcExcelAddInATL32.dll/%E4%BF%AE%E5%A4%8D%E5%A4%8D%E9%AA%8C-20261203-%E4%B8%BB%E6%8E%A711/CalcExcelAddInATL32.dll.md)。仍有历史交付未覆盖的可达代码，整件 PE32 冷建和绑定证据待补。
+- [zesem1.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zesem1.dll/%E4%BF%AE%E5%A4%8D%E5%A4%8D%E9%AA%8C-20261203-%E4%B8%BB%E6%8E%A711/zesem1.dll.md)。其余代码和装载结构仍待验证。
