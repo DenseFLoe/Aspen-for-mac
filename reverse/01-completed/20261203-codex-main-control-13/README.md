@@ -1,0 +1,6 @@
+# Aspen 逐件静态复验
+
+- [zecrystallizer.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zecrystallizer.dll/zecrystallizer.dll.md)。V15.0。补齐 3 处历史缺口。独立冷建比较 283,136 字节和 5 项导出，现役 v16 对同一哈希的交付给出整件通过。
+- [pptransport.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/pptransport.dll/pptransport.dll.md)。V15.0。补齐 1 处历史缺口。独立冷建比较 274,944 字节和 46 项导出。第 6 项导出位于 `.data` 的零初始化区，独立核验确认两侧边界与目标一致。
+- [pol_pro.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/pol_pro.dll/pol_pro.dll.md)。V15.0。补齐 1 处历史缺口。独立冷建比较 284,672 字节和 40 项导出，现役 v16 对同一哈希的交付给出整件通过。
+- [pppetromod.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/pppetromod.dll/pppetromod.dll.md)。V15.0。补齐 1 处历史缺口。独立冷建比较 280,064 字节和 36 项导出，现役 v16 对同一哈希的交付给出整件通过。
