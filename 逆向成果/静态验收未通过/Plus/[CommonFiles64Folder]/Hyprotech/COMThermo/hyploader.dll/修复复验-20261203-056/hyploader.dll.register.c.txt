@@ -1,0 +1,72 @@
+#define CINTERFACE
+#define COBJMACROS
+#include <windows.h>
+#include <comcat.h>
+
+#include <cstddef>
+#include <cstdlib>
+
+namespace {
+
+// These names bind to the original module object and its registration helper.
+// The W2 listing carries their instruction-level representation.
+extern "C" unsigned char hyploader_atl_module[]; // RVA 0x209d0
+extern "C" HRESULT WINAPI hyploader_register_atl_module(
+    void* module, BOOL register_type_library, const CLSID* only_class); // RVA 0xd96c
+
+constexpr GUID kCategoriesManager =
+    {0x0002e005, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+constexpr GUID kCategoryRegisterInterface =
+    {0x0002e012, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+constexpr GUID kPropertyDbLoadersCategory =
+    {0x4a2b0080, 0x45fe, 0x11d4, {0xbf, 0x50, 0x00, 0xa0, 0xc9, 0xb4, 0x65, 0xf6}};
+constexpr GUID kHypDbLoaderClass =
+    {0xbe1c362e, 0x38cc, 0x11d4, {0xa5, 0xf8, 0x00, 0x90, 0x27, 0x12, 0x05, 0x37}};
+constexpr char kCategoryDescription[] = "Thermodynamic Property DB Loaders";
+constexpr DWORD kClassContext = 0x17;
+constexpr LCID kCategoryLocale = 0x409;
+constexpr std::size_t kConversionLimit = 0x400;
+
+static_assert(sizeof(void*) == 8);
+static_assert(offsetof(CATEGORYINFO, catid) == 0x00);
+static_assert(offsetof(CATEGORYINFO, lcid) == 0x10);
+static_assert(offsetof(CATEGORYINFO, szDescription) == 0x14);
+static_assert(sizeof(CATEGORYINFO) == 0x114);
+static_assert(sizeof(kCategoryDescription) <= ARRAYSIZE(CATEGORYINFO{}.szDescription));
+static_assert(offsetof(ICatRegisterVtbl, Release) == 0x10);
+static_assert(offsetof(ICatRegisterVtbl, RegisterCategories) == 0x18);
+static_assert(offsetof(ICatRegisterVtbl, RegisterClassImplCategories) == 0x28);
+
+} // namespace
+
+extern "C" HRESULT WINAPI DllRegisterServer() {
+    HRESULT status = hyploader_register_atl_module(hyploader_atl_module, TRUE, nullptr);
+    if (FAILED(status)) {
+        return status;
+    }
+
+    ICatRegister* registry = nullptr;
+    OleInitialize(nullptr);
+    status = CoCreateInstance(kCategoriesManager, nullptr, kClassContext,
+                              kCategoryRegisterInterface, reinterpret_cast<void**>(&registry));
+    if (FAILED(status)) {
+        return status;
+    }
+
+    CATEGORYINFO category;
+    category.catid = kPropertyDbLoadersCategory;
+    category.lcid = kCategoryLocale;
+    // The input is the fixed, short literal above. 0x400 is the original call's limit.
+    std::mbstowcs(category.szDescription, kCategoryDescription, kConversionLimit);
+    status = ICatRegister_RegisterCategories(registry, 1, &category);
+    if (FAILED(status)) {
+        ICatRegister_Release(registry);
+        return status;
+    }
+
+    CATID implemented_category = kPropertyDbLoadersCategory;
+    ICatRegister_RegisterClassImplCategories(registry, kHypDbLoaderClass, 1, &implemented_category);
+    ICatRegister_Release(registry);
+    OleUninitialize();
+    return S_OK;
+}

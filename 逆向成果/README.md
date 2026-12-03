@@ -21,8 +21,8 @@
 
 | 本机结果 | 独立文件 | 已核实的内层原件 | 合计 |
 | --- | ---: | ---: | ---: |
-| [静态验收通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/) | 712 | 38 | 750 |
-| [静态验收未通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/) | 377 | 0 | 377 |
+| [静态验收通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/) | 715 | 38 | 753 |
+| [静态验收未通过](%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E6%9C%AA%E9%80%9A%E8%BF%87/) | 374 | 0 | 374 |
 | [待静态验收](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/) | 96 | 0 | 96 |
 | [未成功](%E6%9C%AA%E6%88%90%E5%8A%9F/) | 56 | 0 | 56 |
 | [尚无交付](%E5%BE%85%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6/README.md#尚无交付的本机原件) | 7 | 0 | 7 |
@@ -299,3 +299,5 @@
 [通过件索引](../reverse/01-completed/20261203-codex-rolling-054/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-054/README.md)。
 
 [通过件索引](../reverse/01-completed/20261203-codex-rolling-055/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-055/README.md)。
+
+[通过件索引](../reverse/01-completed/20261203-codex-rolling-056/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-056/README.md)。
