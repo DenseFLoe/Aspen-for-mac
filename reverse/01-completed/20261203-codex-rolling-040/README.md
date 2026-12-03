@@ -1,0 +1,12 @@
+# 2026-12-03 静态验收通过
+
+逐件保留总控复跑及实施证据。
+
+- [VB5STKIT.DLL](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BSystemFolder%5D/VB5STKIT.DLL/VB5STKIT.DLL.md)。按旧报告补齐 VB5STKIT 的四处缺口，由可编辑指令复现全部 453 处选择不同方向的指令编码。独立核对装载、绑定、重定位和资源。空目录从正式源码包重建，整件与安装原件逐字节一致。
+- [setup10.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/setup10.exe/setup10.exe.md)。补齐八项版本分派、退出跳板和类型信息清理。独立复查执行区、控制流、导入与异常展开。空目录从正式源码包重建完整无签名 PE，原件的装载节和必要数据完全一致。文件差别限于证书、证书目录和分别复算的校验和。
+- [testdms.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/testdms.exe/testdms.exe.md)。恢复旧报告九处共 229 字节的指令、必要布局、导入装载与版本资源。空目录从正式源码包重建完整无签名 PE，原件的装载节和必要数据完全一致。文件差别限于证书、证书目录和分别复算的校验和。
+- [rtodof.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/rtodof.exe/rtodof.exe.md)。恢复八处旧缺口，并重新核对执行区、数据布局、导入及异常展开。空目录从正式源码包重建完整无签名 PE，原件的装载节和必要数据完全一致。文件差别限于证书、证书目录和分别复算的校验和。
+- [getridof.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/getridof.exe/getridof.exe.md)。补齐旧报告中的 69 条指令及八项分派。复跑原缺口、完整执行区、入口、导入、展开、重定位和装载绑定。空目录从正式源码包重建完整无签名 PE，原件的装载节和必要数据完全一致。文件差别限于证书、证书目录和分别复算的校验和。
+- [mmbatutl.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AprSystem%20V15.0/GUI/Custom/mmbatutl.exe/mmbatutl.exe.md)。恢复分支表、路径常量和两项资源，逐项复核六节、入口和装载绑定。空目录从正式源码包重建完整无签名 PE，原件的装载节和必要数据完全一致。文件差别限于证书、证书目录和分别复算的校验和。
+- [util.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Properties/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Properties%20V15.0/Engine/xeq/util.dll/util.dll.md)。恢复七个 VB6 方法共 1,783 字节主体、清理路径及三项 COM 资源，并核对原程序的导入和跳转。空目录从正式源码包重建完整无签名 PE，原件的装载节和必要数据完全一致。文件差别限于证书、证书目录和分别复算的校验和。
+- [apbatutl.exe](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/apbatutl.exe/apbatutl.exe.md)。恢复异常区内三条指令、路径初始值及输出格式，核对入口、装载绑定和异常展开。空目录从正式源码包重建完整无签名 PE，原件的装载节和必要数据完全一致。文件差别限于证书、证书目录和分别复算的校验和。
