@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-03，5 件通过整件复验，登记 1 件许可范围搁置。主干 1,176 件，累计通过 758 件、未通过 360 件。[本轮逐件静态复验](../reverse/01-completed/20261203-codex-main-control-02/README.md)。
+
 2026-12-03，分子绘图组件完成静态修复与独立整件复验。主干 1,177 件，累计通过 753 件、未通过 366 件。[分子绘图组件静态复验](../reverse/01-completed/20261203-codex-main-control-01/README.md)。
 
 2026-12-03，再复核 6 件，2 件通过、4 件确认缺口。主干 1,177 条，累计通过 752 件、未通过 367 件。[通过件索引](../reverse/01-completed/20261203-codex-rolling-061/README.md) · [缺口索引](../reverse/02-incomplete/20261203-codex-rolling-061/README.md)。
