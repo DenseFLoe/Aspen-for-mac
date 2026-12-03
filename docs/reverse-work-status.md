@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-04，9 件通过独立逐件静态复验。累计通过 844 件、未通过 271 件。[本轮通过件索引](../reverse/01-completed/20261204-codex-main-control-31/README.md)。
+
 2026-12-04，3 件通过独立逐件静态复验。累计通过 835 件、未通过 280 件。[本轮通过件索引](../reverse/01-completed/20261204-codex-main-control-30/README.md)。
 
 2026-12-03，3 件通过独立逐件静态复验。累计通过 832 件、未通过 283 件。[本轮通过件索引](../reverse/01-completed/20261203-codex-main-control-29/README.md)。
