@@ -1,0 +1,8 @@
+# Aspen 逐件静态复验
+
+- [zebferm.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zebferm.dll/zebferm.dll.md)。V15.0。补齐 5 处历史缺口。独立冷建的 341,544 字节与安装原件逐字节相同，固定的 v15 整件验收通过。
+- [ppeosi.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/ppeosi.dll/ppeosi.dll.md)。V15.0。补齐 2 处历史缺口。归一后的 296,960 字节和 51 项导出、版本资源均一致。现役 v16 整件验收通过。
+- [zetpsar.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/APrSystem%20V15.0/Engine/Xeq/zetpsar.dll/zetpsar.dll.md)。V15.0。补齐 8 处历史缺口。归一后的 331,264 字节和 25 项导出均一致。v16 在实际零初始化数据目标处保留待核。
+- [zepdrop.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zepdrop.dll/zepdrop.dll.md)。V15.0。补齐 9 处历史缺口。归一后的 381,440 字节、53 项导出及资源均一致。v16 在实际零初始化数据目标处保留待核。
+- [zecyclone.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zecyclone.dll/zecyclone.dll.md)。V15.0。补齐原报告中的反编译缺口。独立冷建的 353,832 字节与安装原件逐字节相同，现役 v16 的整件和版本资源核验通过。
+- [zecrystal.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zecrystal.dll/zecrystal.dll.md)。V15.0。补齐 7 处历史缺口。独立冷建的 371,752 字节与安装原件逐字节相同，5 项导出和版本资源均吻合，现役 v16 整件通过。
