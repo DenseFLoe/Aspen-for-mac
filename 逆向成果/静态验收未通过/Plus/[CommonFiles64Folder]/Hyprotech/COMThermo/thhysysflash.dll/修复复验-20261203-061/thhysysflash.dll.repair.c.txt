@@ -1,0 +1,37 @@
+// Targeted pseudo-C supplement. These excerpts document the corrected data flow.
+// The matching assembly units carry the full implementation with exact operand widths.
+
+// FUNC 180001210 sub_180001210
+double __fastcall sub_180001210(__int64 a1, double a2, double a3)
+{
+  double v5; // xmm9_8
+  double v6; // xmm7_8
+
+  // RVA 0x123c / 0x1248 / 0x1251. MINSD selects its second operand on equality or unordered inputs.
+  double limit = sub_180001C40(a1, a2);
+  double selected = limit < a3 ? limit : a3;
+  v5 = selected / 1000.0;
+  v6 = sub_180001B60(a1, selected);
+  return ((v5 * 0.0007517537 + 0.05472051) * v5
+        + 1.610693
+        + ((-0.00001975736 - v5 * 0.000000287409) * v5
+         + 0.0003383117
+         + ((-0.00001975736 - v5 * 0.000000287409) * v5
+          + 0.0003383117))
+        * a2
+        + exp((v6 - a2) / 45.0)
+        * ((((v6 * 0.000000064561298 - 0.00010284259) * v6 + 0.062746295) * v6 - 16.99419) * v6 + 1707.82)
+        / 45.0)
+       * 18.02;
+}
+// ENDFUNC
+
+// FUNC 18006d804 ?has_all_of@__crt_stdio_stream@@QEBA_NJ@Z
+bool __fastcall __crt_stdio_stream::has_all_of(const __crt_stdio_stream *this, int mask)
+{
+  // RVA 0x6d804. read_le32 describes the original unaligned 32-bit read.
+  const unsigned char *stream = *(const unsigned char *const *)this;
+  const unsigned int flags = read_le32(stream + 0x14);
+  return (flags & (unsigned int)mask) == (unsigned int)mask;
+}
+// ENDFUNC
