@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-03，热网和成本估算组件通过独立整件复验。累计通过 760 件，未通过 358 件。[本轮整件复验](../reverse/01-completed/20261203-codex-main-control-04/README.md)。
+
 2026-12-03，归档 7 件局部修复和剩余缺口，原件状态保留静态验收未通过。[本轮缺口索引](../reverse/02-incomplete/20261203-codex-main-control-03/README.md)。
 
 2026-12-03，5 件通过整件复验，登记 1 件许可范围搁置。主干 1,176 件，累计通过 758 件、未通过 360 件。[本轮逐件静态复验](../reverse/01-completed/20261203-codex-main-control-02/README.md)。
