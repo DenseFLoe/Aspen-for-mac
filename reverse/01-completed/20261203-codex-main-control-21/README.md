@@ -1,0 +1,5 @@
+# Aspen 逐件静态复验
+
+- [AMPropMod.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/AMPropMod.dll/AMPropMod.dll.md)。最终正常源码的 404 个成员均已核对，独立冷建的 541,224 字节与原件逐字节一致。核对 62 条诊断记录、异常区间末尾及两项嵌入资源。v18 对正常交付整件通过。既有 v17 正例通过，历史异常对照曾误判，本轮仅保留该历史结论。
+- [aos_sparse.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Open%20Solvers%20V15.0/Bin/aos_sparse.dll/aos_sparse.dll.md)。补齐原报告的 1 处缺口，3,766 字节逐项核对。最终源码 468 个成员，独立冷建的 187,944 字节与原件逐字节一致，核对全部 25 项导出及两项资源。固定 v17 回执逐字节复现，v18 整件通过。
+- [zeu3model.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zeu3model.dll/zeu3model.dll.md)。补齐原报告的 R3NUML 缺口。最终源码独立冷建后，归一化的 561,664 字节与原件一致。全部 18 项导出和版本资源已核对。保留原 v17 通过回执，v18 同树整件通过。
