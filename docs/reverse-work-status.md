@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-03，归档 10 件局部修复与余留缺口。累计通过 769 件、未通过 346 件。[本轮缺口索引](../reverse/02-incomplete/20261203-codex-main-control-08/README.md)。
+
 2026-12-03，3 件通过独立逐件静态复验。登记 1 件许可范围搁置。累计通过 769 件、未通过 346 件。[本轮逐件复验](../reverse/01-completed/20261203-codex-main-control-07/README.md)。
 
 2026-12-03，4 件通过独立逐件静态复验。累计通过 766 件、未通过 350 件。[本轮逐件复验](../reverse/01-completed/20261203-codex-main-control-06/README.md)。
