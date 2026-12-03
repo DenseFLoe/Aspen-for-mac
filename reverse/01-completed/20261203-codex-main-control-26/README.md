@@ -1,0 +1,5 @@
+# Aspen 逐件静态复验
+
+- [pmlbridge.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/pmlbridge.dll/pmlbridge.dll.md)。独立内存冷建的 2,827,304 字节与原件逐字节一致。核对旧报告 24 处函数、121 项导出及版本资源。三处高层伪代码仍待补，原件范围和可编辑汇编均已静态核对。 固定 v18 通过回执与最终源码树指纹相符。
+- [zepetrofrac.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/Aspen%20Plus%20V15.0/Engine/Xeq/zepetrofrac.dll/zepetrofrac.dll.md)。独立内存冷建的 2,279,976 字节与原件逐字节一致。核对 15 处旧函数失败、15 项导出和版本资源。七个函数保留完整可重汇编交付及伪 C 超时记录。 固定 v18 通过回执与最终源码树指纹相符。
+- [atdll_support.dll](../../../%E9%80%86%E5%90%91%E6%88%90%E6%9E%9C/%E9%9D%99%E6%80%81%E9%AA%8C%E6%94%B6%E9%80%9A%E8%BF%87/Plus/%5BProgramFiles64Folder%5D/AspenTech/AMSystem%20V15.0/Bin/atdll_support.dll/atdll_support.dll.md)。独立内存冷建的 88,104 字节与原件逐字节一致。核对两条旧缺失指令、INT3 边界、37 项导出、两项资源及分派表。两份恢复的历史伪 C 按原发布索引核对后随本件归档。 固定 v18 通过回执与最终源码树指纹相符。
