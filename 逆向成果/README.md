@@ -1,10 +1,10 @@
 # 逆向成果
 
-[安装总清单](../docs/installed-baseline.md) · [2A 开发主账](../inventories/current/2A-需要逆向.csv) · [2B 许可证与停派清单](../inventories/current/2B-许可证相关.csv) · [静态验收要求](../docs/static-acceptance.md)
+[安装总清单](../docs/installed-baseline.md) · [2A 开发主账](../inventories/current/2A-需要逆向.csv) · [2B 许可证归档](../inventories/current/2B-许可证相关.csv) · [静态验收要求](../docs/static-acceptance.md)
 
 ## 逐件进度和验收
 
-用 2A 派工和记录验收。按完整 SHA-256 查找归档与证据，按 2B 筛查执行范围。原《逐件总表》和《本机逐件总表》留作历史记录。
+用 2A 派工和记录验收，按完整 SHA-256 查找归档和证据。工作中确认的许可证件从 A 移入 2B。原《逐件总表》和《本机逐件总表》留作历史记录。
 
 ## 本机范围统计
 

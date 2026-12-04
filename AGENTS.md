@@ -6,11 +6,11 @@
 
 ## 现阶段核心工作
 
-以[2A 开发主账](inventories/current/2A-需要逆向.csv)和[2B 许可证与停派清单](inventories/current/2B-许可证相关.csv)核对选件范围。按[静态验收要求](docs/static-acceptance.md)从 GitHub 主干待验和未通过目录接续，按原件回写 A 的进度、验收状态和证据。
+只从[2A 开发主账](inventories/current/2A-需要逆向.csv)选件、派工和接续。待验、未通过目录提供该件的归档和报告。按[静态验收要求](docs/static-acceptance.md)开展工作，按原件回写 A 的进度、验收状态和证据。
 
 ## 不可省略的约束
 
-- **选件范围：** 使用[2A 开发主账](inventories/current/2A-需要逆向.csv)和[2B 许可证与停派清单](inventories/current/2B-许可证相关.csv)。按完整 SHA-256 核对原件。2B 的许可证相关记录停止派工、研究、依赖追查、修复、复验和重建。Codex 同时执行已迁入 2B 的全部 84 项旧排除记录。确认新许可证件时，同次更新从 A 移至 2B，保留原进度、验收和证据引用。仅名称待核的记录须核实身份。同名异指纹逐件判断。
+- 日常工作以 A 的当前条目为准，按完整 SHA-256 核对原件。发现并确认某件属于许可证范围后，立即停止该件工作，在同一次更新中把对应记录移入[2B 许可证归档](inventories/current/2B-许可证相关.csv)并从 A 删除该条目，带上已有进度、验收状态和证据引用。按完整指纹移除该原件的重复位置，同名异指纹逐件判断。
 - **资产永久保留、仅本地保存：** `.local/property-database/`（含 `plaintext-export/`、`archives/`、`DO_NOT_DELETE.md`）、`.local/formula-extraction-20261116/`、`.local/extraction-archives-20261117/` 中全部 `aspen-v15-formulas-*` 归档及校验/核验记录。保留原目录、元数据、恢复工具、公式图文与原始十进制数值；新增处理用新路径，禁止删除、清空、覆盖或损坏。只有用户针对具体路径明确授权才可例外。
 - `.local/` 被忽略、已有压缩包或常规清理要求均不授权删除；禁止 `git clean -fdx`、`git clean -ffdx` 及递归清理整个 `.local/` 或 `.local/property-database/`。清理脚本明确排除保护路径。详见[数据库](docs/database-preservation.md)及[公式](docs/formula-extraction.md)。
 - **范围：** 以本机已安装的 Aspen Plus 和独立 Aspen Properties 为一个整体盘点、分类和研究，保留产品归属。Properties Enterprise Database Server 仅纳入已有实际安装或依赖证据的文件，并单列组件来源。已安装原件优先，安装介质用于核对来源、版本或补取已确认属于本机范围的文件；共享组件须有归属、依赖或调用证据。HYSYS、EDR、Energy Analyzer、Adsorption、Chromatography 等其他产品自身文件暂不调查或计入验收。
