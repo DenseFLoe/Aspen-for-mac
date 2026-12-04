@@ -156,7 +156,7 @@ BIFF8 交付可用 `workbook.json` 描述原件记录，包含记录 ID 和原�
 
 ## 全项目分母和批量输入
 
-下面的例子沿用上面的原件和交付。把三份来源清单和逐件总表下载到同一工作目录，再提交本机可供核对的材料。首次下载需要联网；验收器会自行核验这些清单的指纹。
+下面的项目模式复跑使用固定历史样本。日常派工和进度使用[2A 开发主账](../../inventories/current/2A-需要逆向.csv)。复跑命令使用固定提交的母表及三份来源清单。
 
 ```powershell
 $work = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))

@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / ".local/high-level-rebuild-20261125/per-file.jsonl"
 DISPATCH = ROOT / ".local/codex-router/dispatch.json"
 PENDING = "待静态验收"
+CURRENT_TABLE = ROOT / "inventories/current/2A-需要逆向.csv"
+SCOPE_FILENAME = "2B-许可证相关.csv"
 SHA256_PATTERN = re.compile(r"[0-9a-fA-F]{64}")
 
 
@@ -27,16 +29,46 @@ def emit(data):
     print(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 
 
-def collect_candidates(table, expected_sha, ledger, kind, status):
+def scope_exclusions(scope, executor):
+    data = scope.read_bytes()
+    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig")), strict=True)
+    fields = {"SHA-256", "记录类型", "适用执行端"}
+    if not fields.issubset(reader.fieldnames or ()):
+        raise ValueError("2B 缺少停派筛选字段")
+    excluded = set()
+    for row in reader:
+        digest = row["SHA-256"]
+        if (digest and row["记录类型"] in ("许可证相关", "旧排除记录")
+                and row["适用执行端"] in ("全部", executor)):
+            excluded.add(sha_arg(digest))
+    return excluded, hashlib.sha256(data).hexdigest()
+
+
+def collect_candidates(table, expected_sha, ledger, kind, status, *, executor="Codex"):
     table_bytes = table.read_bytes()
     table_sha = hashlib.sha256(table_bytes).hexdigest()
     if table_sha != expected_sha:
         raise ValueError("table SHA-256 mismatch")
     ledger_bytes = ledger.read_bytes()
     by_sha = defaultdict(list)
-    for row in csv.DictReader(io.StringIO(table_bytes.decode("utf-8-sig"))):
+    reader = csv.DictReader(io.StringIO(table_bytes.decode("utf-8-sig")), strict=True)
+    fields = {"原件SHA256", "产品", "原路径", "状态", "文件夹"}
+    if not fields.issubset(reader.fieldnames or ()):
+        raise ValueError("选件表缺少原件、路径或状态字段")
+    scope_sha = None
+    excluded = set()
+    if table.name == CURRENT_TABLE.name or "状态来源" in reader.fieldnames:
+        excluded, scope_sha = scope_exclusions(table.with_name(SCOPE_FILENAME), executor)
+    for row in reader:
         sha = sha_arg(row["原件SHA256"])
-        by_sha[sha].append({key: row[key] for key in ("产品", "原路径", "状态", "文件夹")})
+        if sha in excluded:
+            continue
+        location = {key: row[key] for key in ("产品", "原路径", "状态", "文件夹")}
+        if "状态来源" in reader.fieldnames:
+            for key in ("本机完整路径", "安装相对路径", "容器内位置"):
+                if key in row:
+                    location[key] = row[key]
+        by_sha[sha].append(location)
     matches = []
     seen = set()
     for line in ledger_bytes.decode("utf-8-sig").splitlines():
@@ -52,6 +84,8 @@ def collect_candidates(table, expected_sha, ledger, kind, status):
                             "local_evidence": row["whole_file_evidence"],
                             "installed_location": row.get("installed_location")})
     fingerprints = {"table_sha256": table_sha, "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest()}
+    if scope_sha:
+        fingerprints["scope_sha256"] = scope_sha
     return fingerprints, matches
 
 
@@ -182,7 +216,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
     selection = commands.add_parser("pick", help="intersect a pinned table with local rebuild candidates")
-    selection.add_argument("--table", type=Path, required=True)
+    selection.add_argument("--table", type=Path, default=CURRENT_TABLE)
     selection.add_argument("--table-sha256", type=sha_arg, required=True)
     selection.add_argument("--ledger", type=Path, default=LEDGER)
     selection.add_argument("--kind", default="managed")
