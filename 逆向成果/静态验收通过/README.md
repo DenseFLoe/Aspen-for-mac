@@ -2,9 +2,7 @@
 
 595 件，其中独立文件 557 件，已核实的内层原件 38 件。
 
-[本机分类与验收清单](../README.md) · [2A 开发主账](../../inventories/current/2A-需要逆向.csv) · [2B 许可证与停派清单](../../inventories/current/2B-许可证相关.csv)
-
-停派范围及已有归档位置见 2B。
+[本机分类与验收清单](../README.md) · [2A 开发主账](../../inventories/current/2A-需要逆向.csv)
 
 进入原件目录可查看已通过源码、逐件说明和证据。
 

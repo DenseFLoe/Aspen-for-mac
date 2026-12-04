@@ -12,7 +12,7 @@
 
 ### 许可证文件搁置
 
-[2A 开发主账](../inventories/current/2A-需要逆向.csv)负责派工及状态。[2B 许可证与停派清单](../inventories/current/2B-许可证相关.csv)负责许可证及旧排除范围。
+[2A 开发主账](../inventories/current/2A-需要逆向.csv)是日常派工和验收进度入口。工作中确认的许可证件归入[2B 许可证归档](../inventories/current/2B-许可证相关.csv)，同次从 A 移除该条目。详见[选件流程](reverse-execution-workflow.md#1-选择文件)。
 
 两张逐件总表按原优先开发清单的完整 SHA-256 各移除已入表的 31 项。清单其余 38 项此前未入表。许可证组件清单另外 15 项均已登记搁置，其中原有 8 项验收记录继续作为历史结果查阅。
 

@@ -1,6 +1,6 @@
 # 逐文件逆向当前状态
 
-现行入口为[2A 开发主账](../inventories/current/2A-需要逆向.csv)、[2B 许可证与停派清单](../inventories/current/2B-许可证相关.csv)和[安装总清单](installed-baseline.md)。下列轮次计数据各自发布时点保留。
+日常工作从[2A 开发主账](../inventories/current/2A-需要逆向.csv)接续。[安装总清单](installed-baseline.md)用于查安装与迁移，[2B 许可证归档](../inventories/current/2B-许可证相关.csv)记录从 A 移出的许可证件。下列轮次计数据各自发布时点保留。
 
 2026-12-04，9 件通过独立逐件静态复验。累计通过 844 件、未通过 271 件。[本轮通过件索引](../reverse/01-completed/20261204-codex-main-control-31/README.md)。
 

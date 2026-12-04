@@ -2,7 +2,7 @@
 
 56 件，其中独立文件 56 件。主干登记了逆向尝试，归档只有说明或报告。
 
-[本机分类与验收清单](../README.md) · [2A 开发主账](../../inventories/current/2A-需要逆向.csv) · [2B 许可证与停派清单](../../inventories/current/2B-许可证相关.csv)
+[本机分类与验收清单](../README.md) · [2A 开发主账](../../inventories/current/2A-需要逆向.csv)
 
 | 原件 | 本机产品归属 | 原件层级 | SHA-256 前 12 位 |
 | --- | --- | --- | --- |

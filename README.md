@@ -1,6 +1,6 @@
 # Aspen V15 源码研究
 
-[安装与迁移清单](docs/installed-baseline.md) · [2A 开发主账](inventories/current/2A-需要逆向.csv) · [2B 许可证与停派清单](inventories/current/2B-许可证相关.csv) · [逆向成果](逆向成果/README.md)
+[安装与迁移清单](docs/installed-baseline.md) · [2A 开发主账](inventories/current/2A-需要逆向.csv) · [2B 许可证归档](inventories/current/2B-许可证相关.csv) · [逆向成果](逆向成果/README.md)
 
 逐文件任务从[项目核心指令](AGENTS.md)、[精简执行规则](docs/reverse-execution-workflow.md)和[当前工作状态](docs/reverse-work-status.md)开始；总纲、详细规则和历史证据按需查阅，避免每轮全文重复读取。
 
