@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+现行入口为[2A 开发主账](../inventories/current/2A-需要逆向.csv)、[2B 许可证与停派清单](../inventories/current/2B-许可证相关.csv)和[安装总清单](installed-baseline.md)。下列轮次计数据各自发布时点保留。
+
 2026-12-04，9 件通过独立逐件静态复验。累计通过 844 件、未通过 271 件。[本轮通过件索引](../reverse/01-completed/20261204-codex-main-control-31/README.md)。
 
 2026-12-04，3 件通过独立逐件静态复验。累计通过 835 件、未通过 280 件。[本轮通过件索引](../reverse/01-completed/20261204-codex-main-control-30/README.md)。
@@ -348,7 +350,7 @@
 
 2026-11-26 新增 74 个本机 .NET 原件的逐件静态验收归档。主干本机逐件总表累计 150 项通过。见[本轮说明](../reverse/01-completed/20261126-static-source/README.md)。
 
-**现阶段核心工作**为[批量静态验收、修复与复验](static-acceptance.md)。以 GitHub 主干的[逆向成果目录](../逆向成果/)与[逐件总表](../逆向成果/逐件总表.csv)为准。
+现阶段按[静态验收要求](static-acceptance.md)从[2A 开发主账](../inventories/current/2A-需要逆向.csv)接续批量静态验收、修复和复验。
 
 自 2026-11-24 起，新件以本机安装的 Aspen Plus 和 Aspen Properties 为共同基准。当前分类见[本机安装统一清单](installed-baseline.md)。下方保留历史状态。
 
