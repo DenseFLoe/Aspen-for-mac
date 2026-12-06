@@ -1,12 +1,14 @@
 # 逆向成果
 
+现行状态以 [2A 开发主账](../inventories/current/2A-需要逆向.csv)为准。最新复验的 35 件已重分类。[复验结果](../reverse/02-incomplete/20261206-main-verifier-recheck/README.md) · [当前工作状态](../docs/reverse-work-status.md)
+
 [安装总清单](../docs/installed-baseline.md) · [2A 开发主账](../inventories/current/2A-需要逆向.csv) · [2B 许可证归档](../inventories/current/2B-许可证相关.csv) · [静态验收要求](../docs/static-acceptance.md)
 
 ## 逐件进度和验收
 
 用 2A 派工和记录验收，按完整 SHA-256 查找归档和证据。工作中确认的许可证件从 A 移入 2B。原《逐件总表》和《本机逐件总表》留作历史记录。
 
-## 本机范围统计
+## 历史总表统计快照
 
 按本机已安装的 Aspen Plus 与 Aspen Properties 显示结果。验收状态以主干原件目录及同 SHA-256 的逐件记录为依据。
 

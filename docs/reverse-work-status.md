@@ -1,5 +1,7 @@
 # 逐文件逆向当前状态
 
+2026-12-06 按本次逐件复验更新 2A。35 个原件中 6 件未通过、29 件待核、0 件计入通过。主干现有 1,261 个不同原件，已通过 834 个。[复验结果与归档](../reverse/02-incomplete/20261206-main-verifier-recheck/README.md)。
+
 日常工作从[2A 开发主账](../inventories/current/2A-需要逆向.csv)接续。[安装总清单](installed-baseline.md)用于查安装与迁移，[2B 许可证归档](../inventories/current/2B-许可证相关.csv)记录从 A 移出的许可证件。下列轮次计数据各自发布时点保留。
 
 2026-12-04，9 件通过独立逐件静态复验。累计通过 844 件、未通过 271 件。[本轮通过件索引](../reverse/01-completed/20261204-codex-main-control-31/README.md)。
