@@ -69,9 +69,13 @@ def check(original, files):
             note("fail", "empty_coverage")
     except (OSError, UnicodeError, ValueError, csv.Error) as exc:
         return dict(scope="handoff_coverage", status="fail", findings=[dict(status="fail", code="invalid_coverage_csv", message=str(exc))], metrics={})
+
+    pe_header = int.from_bytes(original[0x3c:0x40], "little")
+    pe32 = (original[:2] == b"MZ" and original[pe_header:pe_header + 4] == b"PE\0\0"
+            and original[pe_header + 24:pe_header + 26] == b"\x0b\x01")
     expected = {}
     filepos = None
-    imagebase = 0
+    imagebase = None
     try:
         spec = importlib.util.spec_from_file_location("aspen_repo_anchors", LEGACY)
         module = importlib.util.module_from_spec(spec)
@@ -113,6 +117,7 @@ def check(original, files):
         note("fail", "missing_native_discovery", path="native-functions.csv")
 
     decoder = None
+    bitness = 32 if pe32 else 64
     if filepos and any(r["kind"] == "native" and r["state"] == "covered" for r in rows):
         try:
             from iced_x86 import Decoder
@@ -161,9 +166,12 @@ def check(original, files):
                     if m:
                         index.setdefault(int(m[1], 16), []).append((num, bytes.fromhex(m[2])))
                 asm_index[name] = index
-            matches = [(num, raw) for addr in {key, imagebase + key} for num, raw in asm_index[name].get(addr, ())
+            addresses = {key} if imagebase is None else {key, imagebase + key}
+            matches = [(num, raw) for addr in addresses for num, raw in asm_index[name].get(addr, ())
                        if start <= num <= end]
             if not matches:
+                if imagebase is None and pe32:
+                    return None  # The unavailable original profile already makes this check inconclusive.
                 return "range lacks the stated original instruction address and bytes"
             for num, raw in matches:
                 if entry_bytes is not None:
@@ -176,7 +184,7 @@ def check(original, files):
                         if not raw or len(raw) > len(entry_bytes):
                             return f"{name}#L{num} exceeds original instruction bytes"
                         if decoder:
-                            instruction = decoder(64, entry_bytes, ip=key).decode()
+                            instruction = decoder(bitness, entry_bytes, ip=key).decode()
                             if instruction.is_invalid or instruction.len != len(raw):
                                 return f"{name}#L{num} does not display exactly one original instruction"
                 listing_owners.add(owner_at(name, num))

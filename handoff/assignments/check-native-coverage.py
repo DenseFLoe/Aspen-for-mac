@@ -94,10 +94,21 @@ def metadata(data, offset):
 def inspect(data):
     header = integer(data, 60)
     optional = header + 24
-    require(data[header:header + 4] == b"PE\0\0" and integer(data, header + 4, 2) == 0x8664, "Expected AMD64 PE")
-    require(integer(data, optional, 2) == 0x20b, "Expected PE32+")
+    machine = integer(data, header + 4, 2)
+    magic = integer(data, optional, 2)
+    require(data[header:header + 4] == b"PE\0\0" and machine in (0x8664, 0x14c),
+            "Expected AMD64 or i386 PE")
+    require(magic in (0x20b, 0x10b), "Expected PE32+ or PE32")
+    require((machine == 0x8664) == (magic == 0x20b), "Machine and optional-header magic disagree")
+    pe32 = magic == 0x10b
+    optional_size = integer(data, header + 20, 2)
+    directory_base = optional + (96 if pe32 else 112)
+    if pe32:
+        require(96 <= optional_size <= len(data) - optional, "Truncated PE32 optional header")
+        dir_count = integer(data, directory_base - 4)
+        require(dir_count <= (optional_size - 96) // 8, "PE32 data directories exceed optional header")
     sections = []
-    start = optional + integer(data, header + 20, 2)
+    start = optional + optional_size
     for i in range(integer(data, header + 6, 2)):
         pos = start + 40 * i
         rva, size, raw = struct.unpack_from("<III", data, pos + 12)
@@ -107,30 +118,67 @@ def inspect(data):
             if base <= rva < base + size and (not executable or is_code):
                 return raw + rva - base
         raise ValueError(f"RVA {rva:#x} is outside requested file-backed sections")
+    def file_span(rva, size):
+        spans = [(raw + rva - base, min(raw + length, len(data))) for base, length, raw, _ in sections
+                 if size > 0 and base <= rva and rva + size <= base + length]
+        require(len(spans) == 1 and spans[0][0] + size <= spans[0][1],
+                f"PE32 RVA {rva:#x} has no unique complete file-backed range")
+        return spans[0]
+    def export_string(start, end):
+        terminator = data.find(b"\0", start, end)
+        require(terminator > start, "Incomplete PE32 export string")
+        return data[start:terminator].decode("ascii")
     def directory(i):
-        return struct.unpack_from("<II", data, optional + 112 + i * 8)
+        if pe32 and i >= dir_count:
+            return 0, 0
+        return struct.unpack_from("<II", data, directory_base + i * 8)
     anchors = {}
     def mark(address, reason):
         filepos(address, True)
         anchors.setdefault(address, []).append(reason)
-    mark(integer(data, optional + 16), "PE entry")
-    unwind, size = directory(3)
-    require(size % 12 == 0, "AMD64 exception directory size")
-    pos = filepos(unwind)
-    for off in range(pos, pos + size, 12):
-        begin, end = struct.unpack_from("<II", data, off)
-        mark(begin, f".pdata end={end:#x}")
+    entry = integer(data, optional + 16)
+    if entry or not pe32:
+        mark(entry, "PE entry")
+    if not pe32:
+        unwind, size = directory(3)
+        require(size % 12 == 0, "AMD64 exception directory size")
+        pos = filepos(unwind)
+        for off in range(pos, pos + size, 12):
+            begin, end = struct.unpack_from("<II", data, off)
+            mark(begin, f".pdata end={end:#x}")
+    # An i386 image declares no RUNTIME_FUNCTION unwind table, so directory 3 is
+    # neither a 12-byte record array nor an anchor source here.  Counting 12-byte
+    # records would invent entries the original does not declare, and reading the
+    # range as 4-byte RVAs would assert an x86 SEH layout this reader cannot verify.
     export, size = directory(0)
+    if pe32 and (export or size):
+        require(export and size >= 40, "Incomplete PE32 export directory")
     if export:
-        pos = filepos(export)
+        pos = file_span(export, size)[0] if pe32 else filepos(export)
         ordinal, n, names, functions, strings, ordinals = struct.unpack_from("<IIIIII", data, pos + 16)
+        def export_table(address, count, width):
+            if count:
+                return file_span(address, count * width)[0] if pe32 else filepos(address)
+            return 0
+        functions_pos = export_table(functions, n, 4)
+        names_pos = export_table(strings, names, 4)
+        ordinals_pos = export_table(ordinals, names, 2)
         labels = {}
         for i in range(names):
-            idx = integer(data, filepos(ordinals) + i * 2, 2)
-            name = cstring(data, filepos(integer(data, filepos(strings) + i * 4)))
+            idx = integer(data, ordinals_pos + i * 2, 2)
+            if pe32:
+                require(idx < n, "PE32 export name ordinal outside address table")
+            name_rva = integer(data, names_pos + i * 4)
+            name = export_string(*file_span(name_rva, 1)) if pe32 else cstring(data, filepos(name_rva))
             labels.setdefault(idx, []).append(name)
         for i in range(n):
-            target = integer(data, filepos(functions) + 4 * i)
+            target = integer(data, functions_pos + 4 * i)
+            if pe32 and export <= target < export + size:
+                forwarder = export_string(pos + target - export, pos + size)
+                module, _, symbol = forwarder.rpartition(".")
+                require(module and symbol and forwarder.isprintable()
+                        and (not symbol.startswith("#") or symbol[1:].isdigit()), "Invalid PE32 export forwarder")
+                continue
             if any(base <= target < base + length and code for base, length, _, code in sections):
                 mark(target, "export " + "/".join(labels.get(i, [f"#{ordinal+i}"])))
     cli, _ = directory(14)
@@ -142,7 +190,8 @@ def inspect(data):
             if row.get("flavor") == "native" and row["rva"]:
                 mark(row["rva"], f"native MethodDef {row['key']:#010x}")
     records.extend(dict(kind="native", key=k, name="; ".join(v)) for k, v in sorted(anchors.items()))
-    return records, filepos, integer(data, optional + 24, 8)
+    return records, filepos, (integer(data, optional + 28, 4) if pe32
+                              else integer(data, optional + 24, 8))
 
 
 def table(folder, name, required):
