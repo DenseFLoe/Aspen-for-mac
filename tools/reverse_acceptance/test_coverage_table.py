@@ -52,6 +52,60 @@ class CoverageEvidenceTests(unittest.TestCase):
     def check(self):
         return coverage_table.check(self.data, verify.tree_files(self.unit))
 
+    def use_i386_fixture(self):
+        data = bytearray(tiny_pe(32)[0])
+        instruction = bytes.fromhex("a1 50 20 40 00")  # MOV with a 32-bit absolute address.
+        data[0x200:0x206] = instruction + b"\x90"
+        self.data = bytes(data)
+        self.listing.write_text(f"00401000 {instruction.hex(' ')} mov eax, [0x402050]\n"
+                                "00001006 c3 ret\n", encoding="utf-8")
+        for row, start in zip(self.rows, (0x200, 0x206)):
+            row[3] = self.data[start:start + 8].hex()
+        self.write_rows()
+        return data
+
+    @unittest.skipUnless(importlib.util.find_spec("iced_x86"), "iced-x86 required for instruction length")
+    def test_i386_virtual_address_and_instruction_width(self):
+        self.use_i386_fixture()
+        listing = self.listing.read_text(encoding="utf-8")
+        for address in ("00401000", "00001000"):
+            with self.subTest(address=address):
+                self.listing.write_text(listing.replace("00401000", address), encoding="utf-8")
+                result = self.check()
+                self.assertEqual((result["status"], result["metrics"]["original_anchors"]),
+                                 ("pass", 1), result["findings"])
+        self.listing.write_text(listing.replace("a1 50", "a1 51"), encoding="utf-8")
+        result = self.check()
+        self.assertEqual(result["status"], "fail")
+        self.assertIn("coverage_reference_invalid", {item["code"] for item in result["findings"]})
+
+    @unittest.skipUnless(importlib.util.find_spec("iced_x86"), "iced-x86 required for instruction length")
+    def test_i386_export_only_image_with_short_directory_table_and_forwarder(self):
+        data = self.use_i386_fixture()
+        optional = 0x98
+        struct.pack_into("<I", data, optional + 16, 0)  # This DLL has no entry point.
+        struct.pack_into("<I", data, optional + 92, 2)  # Export and import directories only.
+        struct.pack_into("<II", data, optional + 96, 0x1080, 0x50)
+        struct.pack_into("<IIIIII", data, 0x290, 1, 2, 0, 0x10a8, 0, 0)
+        struct.pack_into("<II", data, 0x2a8, 0x1000, 0x10b0)
+        data[0x2b0:0x2bc] = b"OTHER.Entry\x00"
+        self.data = bytes(data)
+        result = self.check()
+        self.assertEqual((result["status"], result["metrics"]["original_anchors"]),
+                         ("pass", 1), result["findings"])
+        invalid_forwarder = bytearray(data)
+        invalid_forwarder[0x2b0:0x2bc] = b"OTHER.#abc\x00\x00"
+        self.data = bytes(invalid_forwarder)
+        result = self.check()
+        self.assertEqual(result["status"], "inconclusive", result["findings"])
+        self.assertIn("Invalid PE32 export forwarder", result["findings"][0]["message"])
+        struct.pack_into("<I", data, optional + 100, 8)
+        self.data = bytes(data)
+        result = self.check()
+        self.assertEqual(result["status"], "inconclusive", result["findings"])
+        self.assertEqual({item["code"] for item in result["findings"]},
+                         {"original_anchor_profile_unavailable"})
+
     def add_section_tail(self, rva, prefix, display_length):
         offset = 0x200 + rva - 0x1000
         data = bytearray(self.data)

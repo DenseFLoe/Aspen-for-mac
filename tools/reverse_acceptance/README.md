@@ -23,6 +23,20 @@ python -B $tool item --original $original --sha256 $sha --delivery $delivery --p
 
 若原生导出回编报告 Zig `AccessDenied`、`Permission denied` 或 `FailedToEmit`，检查当前工作盘的写权限。在专用 PowerShell 会话内，将 `TEMP` 和 `TMP` 指向可写的临时目录，将 `LOCALAPPDATA` 指向可写的 Zig 缓存位置，再运行原命令。原生导出回编子进程会继承这三个变量，`ZIG_*CACHE_DIR` 不在其传递列表中。
 
+## 32 位原生覆盖专项
+
+送验 32 位 Windows 原生件时，使用同一 `verify.py item` 命令，传入 2A 中核对过的原件、完整 SHA-256、产品及原相对路径，以及本次交付目录。验收器根据原件文件头选择 32 位或 64 位的指令检查。报告中的 `handoff_coverage_keys_original_anchor_bytes_and_evidence_ranges` 给出覆盖清单、指令字节和证据引用的核对结果。
+
+```powershell
+py -3 -B -X utf8 tools/reverse_acceptance/verify.py item `
+  --original $original --sha256 $sha --delivery $delivery `
+  --product $product --original-path $logical > $report
+```
+
+将 `$report` 指向交付目录之外的本轮证据路径。
+
+32 位原件的覆盖锚点来自有效入口、指向原件代码节的导出和可读取的 CLR 原生方法。对未能建立的目标和整件证明，按报告继续核查。该专项的通过只确认上述覆盖证据。整件仍依据下节所列规则判定，32 位原生整件回编需要另有适用的验证证据。正式复验使用本轮从主干固定的版本，并在报告保留验收器指纹。
+
 ## 整件通过的依据
 
 1. **既有整件验收回放。** 验收器保管独立于交付的[受信档案指纹](accepted_archives.json)。两个初始条目均取自项目固定提交，逐件确认了通过说明、可编辑源码与依据。重算原件 SHA-256、全目录文件名和逐文件 SHA-256。全部相符才复用既有结论；交付发生变化时保留逐文件差异，重新判断。原路径或产品不符时也保留待核。回放继承原判定已记载的差异和适用范围。[受信提交](https://github.com/DenseFLoe/Aspen-for-mac/tree/773260c1033e524cebe000699409f5708bebfda0)

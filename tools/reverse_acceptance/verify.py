@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 APPROVALS = json.loads((HERE / "accepted_archives.json").read_text(encoding="utf-8"))
 EXIT = {"pass": 0, "fail": 1, "inconclusive": 2}
 VERSION = "1.0"
-IMPLEMENTATION = "1.9"
+IMPLEMENTATION = "1.10"
 ARCHIVE_REPLAY_BASIS = "previous_whole_item_static_acceptance_replayed"
 FRESH_BUILD_BASIS = "fresh_source_build_full_file_exact_and_item_evidence"
 CFB_MAGIC = bytes.fromhex("d0cf11e0a1b11ae1")
