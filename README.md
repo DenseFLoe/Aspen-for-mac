@@ -1,12 +1,12 @@
 # Aspen V15 源码研究
 
-[安装与迁移清单](docs/installed-baseline.md) · [2A 开发主账](inventories/current/2A-需要逆向.csv) · [2B 许可证归档](inventories/current/2B-许可证相关.csv) · [逆向成果](逆向成果/README.md)
+[安装与迁移清单](docs/installed-baseline.md) · [2A 开发主账](工程台账/current/2A-需要逆向.csv) · [2B 许可证归档](工程台账/current/2B-许可证相关.csv) · [逆向成果](逆向成果/README.md) · [逐件源码包](<逐文件逆向成果（2A）/00-README.md>)
 
-逐文件任务从[项目核心指令](AGENTS.md)、[精简执行规则](docs/reverse-execution-workflow.md)和[当前工作状态](docs/reverse-work-status.md)开始；总纲、详细规则和历史证据按需查阅，避免每轮全文重复读取。
+逐件工作从[项目导航](AGENTS.md)打开对应手册。Codex 见[Codex 操作流程](router/Codex总控任务指示.md)，DSH 和 Claude Code 见[子智能体逐件操作流程](<DSH 操作流程.md>)。
 
-开发基准为本机已安装的 **Aspen Plus 和 Aspen Properties V15**。两个产品合并盘点，按文件 SHA-256 去重并保留实际路径与产品归属。
+开发基准为本机已安装的 **Aspen Plus 和 Aspen Properties V15**。两个产品合并盘点，按文件 SHA-256 去重并保留实际路径与产品归属。[本机安装统一清单入口](docs/installed-baseline.md) · [2026-11-19 历史分类快照](工程台账/history/2026-11-19/README.md)
 
-从[本机统一清单](docs/installed-baseline.md)选取需要逆向的文件，按[逐文件逆向执行规则](docs/reverse-execution-workflow.md)逐件核验和归档。[静态验收通过](逆向成果/静态验收通过/) · [静态验收未通过](逆向成果/静态验收未通过/) · [待静态验收](逆向成果/待静态验收/) · [未成功](逆向成果/未成功/)
+当前工作按原版文件逐个核对逆向成果，从 2A 开发主账选件，收工后在对应的[逐件目录](<逐文件逆向成果（2A）/00-README.md>)留报告并更新 2A。未完成成果与原版二进制的发布范围按[项目指令](AGENTS.md#仓库工作流)执行。[归档和证据说明](docs/step-2-source-attribution.md#当前源码归档)
 
 当前分支已移除归入第三类的 45 个 Qt 应用源文件，Windows 和 macOS 的应用构建及 Qt 集成测试暂停。旧工程的功能、构建和测试记录仍可从清理前的提交查阅。 [旧 Qt 工程 README](https://github.com/DenseFLoe/Aspen-for-mac/blob/02c9f6f6aa75faf3efd39b217b00c39184c51678/README.md)
 
