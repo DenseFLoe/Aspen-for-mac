@@ -12,8 +12,12 @@
 $tool = 'tools/reverse_acceptance/verify.py'
 $original = Join-Path $env:ProgramFiles 'AspenTech/APrSystem V15.0/Engine/Lib/apdelayload.lib'
 $logical = '[ProgramFiles64Folder]/AspenTech/APrSystem V15.0/Engine/Lib/apdelayload.lib'
-$delivery = (Resolve-Path -LiteralPath "逆向成果/静态验收通过/Plus/$logical").Path
 $sha = 'd8c809c76f202e0df54bbc6315f0b16ce5840771099533988bdde0a5727b8afb'
+$row = Import-Csv -LiteralPath '工程台账/current/2A-需要逆向.csv' |
+    Where-Object { $_.原件SHA256 -eq $sha -and $_.产品 -eq 'Plus' -and $_.原路径 -eq $logical } |
+    Select-Object -First 1
+if (-not $row.文件夹) { throw '2A 中没有匹配原件的归档路径' }
+$delivery = (Resolve-Path -LiteralPath $row.文件夹).Path
 python -B $tool item --original $original --sha256 $sha --delivery $delivery --product Plus --original-path $logical
 ```
 

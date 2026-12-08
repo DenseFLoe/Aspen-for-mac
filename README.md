@@ -6,7 +6,7 @@
 
 开发基准为本机已安装的 **Aspen Plus 和 Aspen Properties V15**。两个产品合并盘点，按文件 SHA-256 去重并保留实际路径与产品归属。[本机安装统一清单入口](docs/installed-baseline.md) · [2026-11-19 历史分类快照](工程台账/history/2026-11-19/README.md)
 
-当前工作按原版文件逐个核对逆向成果，从 2A 开发主账选件，收工后在对应的[逐件目录](<逐文件逆向成果（2A）/00-README.md>)留报告并更新 2A。未完成成果与原版二进制的发布范围按[项目指令](AGENTS.md#仓库工作流)执行。[归档和证据说明](docs/step-2-source-attribution.md#当前源码归档)
+当前工作按原版文件逐个核对逆向成果，从 2A 开发主账选件，收工后在对应的[逐件目录](<逐文件逆向成果（2A）/00-README.md>)留报告并更新 2A。未完成成果与原版二进制的发布范围按[仓库工作流](docs/project-operating-rules.md#仓库工作流)执行。[归档和证据说明](docs/step-2-source-attribution.md#当前源码归档)
 
 当前分支已移除归入第三类的 45 个 Qt 应用源文件，Windows 和 macOS 的应用构建及 Qt 集成测试暂停。旧工程的功能、构建和测试记录仍可从清理前的提交查阅。 [旧 Qt 工程 README](https://github.com/DenseFLoe/Aspen-for-mac/blob/02c9f6f6aa75faf3efd39b217b00c39184c51678/README.md)
 
