@@ -78,7 +78,7 @@
 
 **发布**　本轮有新通过件时，主控在回写 2A 后、结案前，按仓库工作流核对目标分支、交付指纹、文件差异、发布范围和适用检查，通过已认证的 GitHub 连接器把本轮新增的通过件材料提交到 `codex/` 工作分支。相同交付已发布的，按完整指纹引用。提交后回读核对分支、提交 SHA 和成果清单，并在批次报告中记录。连接器失败时保留本地交付并报告具体阻塞。[仓库与发布规则](docs/project-operating-rules.md#仓库工作流)
 
-执行端支持 Codex 工具脚本时，主控可将核对后的文件和指纹写成清单，用发布脚本预览差异、创建提交并回读。[发布脚本](router/publish-pass-batch.js)
+**使用发布脚本**　主控制作发布清单，写明 `main` 基线提交、新的 `codex/` 工作分支，以及每个文件的本地路径、仓库路径、SHA-256 和基线 Git blob SHA。在具备 GitHub 连接器的 Codex 会话中，先用 `dryRun: true` 核对清单，再用 `dryRun: false` 提交并回读。DSH 或 Claude Code 也可按同一清单通过当前会话的已认证 GitHub 连接器办理。把分支、提交和文件清单写入批次报告。[清单格式和运行示例](逐文件逆向重建工具/GitHub发布/README.md)
 
 ```powershell
 & $python -B -X utf8 tools/dsh_update_2a.py `

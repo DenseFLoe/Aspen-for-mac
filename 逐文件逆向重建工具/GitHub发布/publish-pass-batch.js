@@ -7,7 +7,7 @@
  * main, or null for a new path. Use a fresh codex/ branch for each batch.
  * Example after setting workspace and manifestPath in functions.exec:
  * const { output } = await tools.exec_command({ workdir: workspace,
- *   cmd: "Get-Content -Raw -Encoding UTF8 -LiteralPath 'router/publish-pass-batch.js'" });
+ *   cmd: "Get-Content -Raw -Encoding UTF8 -LiteralPath '逐文件逆向重建工具/GitHub发布/publish-pass-batch.js'" });
  * text(await eval(output)({ tools, workspace, manifestPath, dryRun: true }));
  */
 (async function publishPassBatch({ tools, workspace, manifestPath, dryRun = true }) {
