@@ -6,7 +6,7 @@ DSH 从项目根用 `py -3 -B -X utf8 tools/dsh_pick_items.py 3` 一次选件并
 
 主控确认许可证分类后，从项目根运行 `tools/dsh_transfer_2b.py`，按[主控转入 2B](../../docs/project-operating-rules.md#主控转入-2b)预检、执行和回读。
 
-主控确认 2A 裁定后，从项目根运行 `tools/dsh_archive_item.py`。用归档 JSON 的正式报告与成果路径回写 2A。[运行逐件归档](../../docs/project-operating-rules.md#运行逐件归档)
+逐件执行用 `tools/aspen_item_report.py` 生成报告、同名说明和归档材料。交付是冻结 ZIP 时，`--receipt` 使用 `check` 留下的 `run.json`。主控确认状态及材料分类后，从批次验收清单生成裁定、预检并归档。归档回执直接用于 2A 回写和发布清单生成。[批次验收清单](../../逐文件逆向重建工具/工作进度与报告汇总/README.md) · [运行逐件归档](../../docs/project-operating-rules.md#运行逐件归档) · [GitHub 发布](../../逐文件逆向重建工具/GitHub发布/README.md)
 
 | 操作 | 输入 | 输出 |
 | --- | --- | --- |

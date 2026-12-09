@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import sys
 import tempfile
@@ -13,14 +14,17 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import dsh_archive_item as archive
+from aspen_batch_acceptance import write_checklist
+from aspen_item_report import generate, SECTIONS
 from dsh_transfer_2b import LEDGERS
+import dsh_update_2a
 from reverse_acceptance.verify import tree_id
 
 
 @unittest.skipUnless(os.name == "nt", "Windows archive publication")
 class ArchiveItemTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
+        temp = tempfile.TemporaryDirectory(dir=archive.long_path(Path(tempfile.gettempdir())))
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.original = self.write("install/sample.dll", b"original")
@@ -110,6 +114,108 @@ class ArchiveItemTests(unittest.TestCase):
         preview = self.cli("--dry-run")
         result = self.cli("--apply", preview["plan_sha256"])
         self.assertEqual(result["verification"], "passed")
+
+    def test_existing_delivery_with_revised_note_stays_bound_to_decision(self):
+        self.save_decision()
+        self.cli("--apply", self.cli("--dry-run")["plan_sha256"])
+        self.decision["batch"] = "revised"
+        note = self.decision["materials"][-1]["note"]
+        self.write(note["path"], b"revised")
+        note["sha256"] = self.hash(b"revised")
+        self.save_decision()
+        result = self.cli("--apply", self.cli("--dry-run")["plan_sha256"],
+                          "--receipt-output", "work/archive.json")
+        revision = next(item for item in result["materials"] if "/同名说明/" in item["path"])
+        self.assertEqual(revision["sha256"], note["sha256"])
+        receipt, _ = archive.read_archive_receipt(self.root, "work/archive.json")
+        self.assertEqual(receipt, result)
+        source = next(item for item in result["materials"] if item["role"] == "source")
+        source.update(path=source["path"] + "-alternate", sha256=self.hash(b"alternate"))
+        self.write("work/mismatched.json", archive.json_bytes(result))
+        with self.assertRaisesRegex(ValueError, "材料路径或指纹与正式裁定不符"):
+            archive.read_archive_receipt(self.root, "work/mismatched.json")
+
+    def linked_publication(self, *, zipped=False):
+        def write_json(path, data):
+            self.write(path, archive.json_bytes(data))
+
+        verifier = {"version": "fixture", "source_tree_sha256": self.hash(b"verifier"), "unavailable_files": []}
+        dispatch = {"round": "fixture-batch", "verifier_identity": verifier, "items": [{
+            "name": "sample.dll", "product": "Plus", "original_path": "install/sample.dll",
+            "sha256": self.original_sha, "workdir": "work", "independent_review": ["work/review.md"],
+        }]}
+        write_json("work/dispatch.json", dispatch)
+        self.write("work/review.md", b"independent review")
+        delivery = self.decision["materials"][-1]
+        delivery_path = delivery["path"]
+        if zipped:
+            delivery_path = "work/frozen.zip"
+            with ZipFile(self.root / delivery_path, "w") as package:
+                package.writestr("sub/example.c", b"source")
+        write_json("work/materials.json", {"materials": [{"role": "stage", "path": delivery_path}]})
+        write_json("work/narrative.json", {key: "fixture" for key in SECTIONS})
+        receipt_path = "work/run1/item.json" if zipped else "work/verified.json"
+        write_json(receipt_path, {
+            "scope": "whole_item_static", "status": "pass", "verifier": verifier,
+            "expected_sha256": self.original_sha, "observed_sha256": self.original_sha,
+            "delivery_sha256": delivery["sha256"], "delivery_files": 1,
+        })
+        input_receipt = receipt_path
+        if zipped:
+            input_receipt = "work/run1/run.json"
+            write_json(input_receipt, {
+                "action": "check", "state": "verifier_finished", "current_binding": "matches_declaration",
+                "runId": "run1", "receipt": input_receipt, "sha256": self.original_sha, "archive": delivery_path,
+                "archiveSha256": archive.file_digest(self.root / delivery_path), "report": receipt_path,
+                "reportSha256": archive.file_digest(self.root / receipt_path),
+                "summary": {"status": "pass"}, "verify_exit": 0,
+            })
+        report = generate(self.root, SimpleNamespace(
+            sha256=self.original_sha, dispatch="work/dispatch.json", manifest="work/materials.json",
+            narrative="work/narrative.json", receipt=[input_receipt],
+        ))
+        dispatch["items"][0]["latest_report"] = report["report"]
+        write_json("work/dispatch.json", dispatch)
+        write_checklist(self.root, "work/dispatch.json", "work/checklist.json")
+        self.cli("--prepare", "--checklist", "work/checklist.json", "--status", archive.PASSED,
+                 "--classify", "0=source")
+        plan = self.cli("--dry-run")
+        readback = self.cli("--apply", plan["plan_sha256"], "--receipt-output", "work/archive.json")
+        self.assertEqual(readback["verification"], "passed")
+        self.assertIn(self.hash(b"independent review"), {m["sha256"] for m in readback["materials"]})
+        indices = {item["role"]: index for index, item in enumerate(readback["materials"])}
+        source = indices["source"] if zipped else {"index": indices["source"], "files": ["sub/example.c"]}
+        scope = {"ledger": True, "archives": [{"receipt": "work/archive.json",
+                 "materials": [source, indices["note"], indices["report"]]}]}
+        with self.assertRaisesRegex(ValueError, "尚未回写"):
+            archive.publication_files(self.root, scope)
+        ledger = self.root / LEDGERS[0] / archive.A_CSV
+        with patch.object(dsh_update_2a, "ROOT", self.root.resolve()), patch.object(
+                sys, "argv", ["update", "--archive", "work/archive.json"]):
+            dsh_update_2a.main()
+        return readback, indices, scope, ledger, delivery_path
+
+    def test_checklist_drives_archive_writeback_and_publication(self):
+        readback, indices, scope, ledger, _ = self.linked_publication()
+        entries = archive.publication_files(self.root, scope)
+        self.assertEqual({entry["sha256"] for entry in entries}, {
+            self.hash(b"source"), readback["materials"][indices["note"]]["sha256"],
+            readback["materials"][indices["report"]]["sha256"], archive.file_digest(ledger),
+        })
+        file = next(entry["path"] for entry in entries if entry["path"].endswith("example.c"))
+        self.write(file, b"changed")
+        with self.assertRaisesRegex(ValueError, "材料指纹已变化"):
+            archive.publication_files(self.root, scope)
+
+    def test_dsh_zip_keeps_archive_and_delivery_identities(self):
+        readback, indices, scope, _, zip_path = self.linked_publication(zipped=True)
+        entries = archive.publication_files(self.root, scope)
+        source = readback["materials"][indices["source"]]
+        self.assertEqual(source["sha256"], archive.file_digest(self.root / zip_path))
+        self.assertIn(source["path"], {entry["path"] for entry in entries})
+        checklist = json.loads((self.root / "work/checklist.json").read_text(encoding="utf-8"))
+        self.assertNotEqual(checklist["items"][0]["delivery_sha256"], source["sha256"])
+        self.assertEqual(checklist["items"][0]["delivery_archive_sha256"], source["sha256"])
 
     def test_unfinished_routes_source_to_stage_and_conflict_stops_before_copy(self):
         self.decision["status"] = "静态验收未通过"

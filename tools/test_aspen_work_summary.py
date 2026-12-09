@@ -1,15 +1,18 @@
-"""Regression checks for the two live dispatch formats and scoped evidence lookup."""
+"""Regression checks for verified dispatches, scoped evidence, and rule excerpts."""
 
+from argparse import Namespace
 import csv
 import json
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
 import aspen_work_summary as summary
+import aspen_prepare_round as preparation
 import dsh_pick_items as picker
 
 
@@ -28,8 +31,6 @@ class TaskCardTests(unittest.TestCase):
         self.licenses = self.root / "2B.csv"
         self.index = self.archive / "源码包核对表.csv"
         self.original = self.write("install/sample.dll", self.contents.decode())
-        self.write("tools/verify.py")
-        self.write("python.exe")
         self.write("2B.csv", "SHA-256\n")
         self.record = {
             "原件SHA256": self.sha, "原文件名": "sample.dll", "产品": "Plus",
@@ -57,11 +58,29 @@ class TaskCardTests(unittest.TestCase):
             writer.writerows(rows)
 
     def card(self, **overrides):
-        config = {"items": [self.task], "python": "python.exe", "verifier": "tools/verify.py",
-                  "round": "dry-run", "verifierIdentity": self.verifier, "mainCommit": "main-codex"}
+        config = self.prepared_dispatch([self.task])
         config.update(overrides)
         self.write("dispatch.json", json.dumps(config))
         return summary.task_card(self.sha, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
+
+    def prepared_dispatch(self, items):
+        commit = "a" * 40
+        version = sys.version.split()[0]
+        snapshot = preparation.CACHE / commit
+        files = {}
+        for name in (preparation.ENTRY, preparation.HELPER, preparation.REQUIREMENTS, preparation.README):
+            contents = "## 运行\n固定版说明\n" if name == preparation.README else ""
+            data = self.write(snapshot / name, contents).read_bytes()
+            files[name] = summary.hashlib.sha256(data).hexdigest()
+        dispatch = {
+            "items": items, "python": sys.executable,
+            "verifier": (snapshot / preparation.ENTRY).as_posix(), "main_commit": commit,
+            "verifier_identity": {**self.verifier, "python": version},
+            "verifier_sha256": files[preparation.ENTRY],
+            "startup_preparation": {"status": "passed", "python_version": version, "files": files},
+        }
+        self.write("dispatch.json", json.dumps(dispatch))
+        return dispatch
 
     def test_codex_card_uses_current_row_and_latest_scoped_evidence(self):
         archive = "逐文件逆向成果（2A）/sample.dll"
@@ -84,7 +103,7 @@ class TaskCardTests(unittest.TestCase):
         self.assertEqual(card["evidence"]["report"], latest.relative_to(self.root).as_posix())
         self.assertEqual(card["evidence"]["delivery_sha256"], "e" * 64)
         self.assertEqual(card["evidence"]["receipt_sha256"], fingerprint)
-        self.assertEqual(card["verifier"]["main_commit"], "main-codex")
+        self.assertEqual(card["verifier"]["main_commit"], "a" * 40)
 
     def test_dsh_member_with_two_namesakes_uses_only_its_report_directory(self):
         host = self.root / "install/outer.apwz"
@@ -108,8 +127,7 @@ class TaskCardTests(unittest.TestCase):
             self.write(f"{archive}/回编产物/{branch}round/sample.dll")
         self.task["selected_location"] = {"original_path": "install/sample.dll", "product": "Plus"}
 
-        card = self.card(verifierIdentity=None, verifier_identity=self.verifier, mainCommit=None,
-                         main_commit="main-dsh", command_template="verify item")
+        card = self.card(command_template="verify item")
 
         self.assertIsNone(card["original"])
         self.assertEqual(card["original_identity"]["container_sha256"], host_sha)
@@ -157,8 +175,7 @@ class TaskCardTests(unittest.TestCase):
     def test_register_then_read_verified_card(self):
         from argparse import Namespace
 
-        self.card()
-        config = json.loads(self.dispatch.read_bytes())
+        config = self.prepared_dispatch([])
         config.update(items=[], work_root="work")
         self.dispatch.write_text(json.dumps(config), encoding="utf-8")
         args = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
@@ -167,6 +184,12 @@ class TaskCardTests(unittest.TestCase):
             self.assertEqual(picker.register(args)["items"], [{"sha256": self.sha, "name": "sample.dll"}])
             self.assertEqual(picker.register(args)["items"], [])
         card = summary.task_card(self.sha, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
+        self.assertEqual(card["verifier"]["startup_preparation"]["status"], "passed")
+        self.assertEqual(card["verifier"]["readme"],
+                         (preparation.CACHE / config["main_commit"] / preparation.README).as_posix())
+        self.write(preparation.README, "## 运行\n工作区说明\n")
+        self.assertEqual(summary.read_rule_section(f'{card["verifier"]["readme"]}#运行'), "## 运行\n固定版说明")
+        self.assertEqual(card["rules"], ["docs/project-operating-rules.md#逐件执行"])
         self.assertEqual(card["original_identity"]["sha256"], self.sha)
         self.assertEqual(card["workdir"], f"work/{self.sha}")
         self.assertEqual(card["gap"], args.gap)
@@ -180,9 +203,8 @@ class TaskCardTests(unittest.TestCase):
         other = {**self.record, "原件SHA256": self.other_sha, "状态": "尚无主干结论"}
         self.write_table(self.table, [self.record, other])
         self.write("work/old/dispatch.json", json.dumps({"state": "closed", "items": [self.task]}))
-        original = self.write("dispatch.json", json.dumps({
-            "items": [], "work_root": "work/new", "verifier": "tools/verify.py",
-        })).read_bytes()
+        self.prepared_dispatch([])
+        original = self.dispatch.read_bytes()
         args = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
                          gap=None, status=None, sha256=None, exclude=[], all=False, limit=2, count=2)
         with patch.object(picker, "ROOT", self.root):
@@ -195,6 +217,85 @@ class TaskCardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "当前仅有 0 件"):
                 picker.register(args)
 
+    def test_card_blocks_changed_pinned_files_before_reading_2a(self):
+        for name in (preparation.HELPER, preparation.README):
+            with self.subTest(name=name):
+                dispatch = self.prepared_dispatch([self.task])
+                self.write(preparation.CACHE / dispatch["main_commit"] / name, "changed")
+                with self.assertRaisesRegex(ValueError, f"SHA-256 不匹配.*{name}"):
+                    summary.task_card(self.sha, self.dispatch, table=self.root / "missing.csv", licenses=self.licenses)
+
+    def test_register_refuses_unprepared_dispatch(self):
+        from argparse import Namespace
+
+        original = self.write("dispatch.json", '{"items": []}').read_bytes()
+        with patch.object(picker, "ROOT", self.root):
+            with self.assertRaisesRegex(ValueError, "开工准备"):
+                picker.register(Namespace(dispatch=self.dispatch, ledger=self.table))
+        self.assertEqual(self.dispatch.read_bytes(), original)
+
+    def test_dispatch_binding_and_formal_receipt_preserve_registration(self):
+        config = self.prepared_dispatch([self.task, {"sha256": self.other_sha}])
+        report = self.write("work/one/result.md")
+        newer = self.write("work/one/retry.md")
+        args = Namespace(dispatch=self.dispatch, sha256=self.sha.upper(), thread_id="chat", host_id="local",
+                         outcome="completed", report=report, previous_report=None)
+        with patch.object(picker, "ROOT", self.root):
+            self.assertEqual(picker.dispatch_action("show", args)["state"], "reserved")
+            with self.assertRaisesRegex(ValueError, "聊天和主机标识"):
+                picker.dispatch_action("release", args)
+            self.assertEqual(picker.dispatch_action("bind", args)["state"], "bound")
+            saved = self.dispatch.read_bytes()
+            self.assertFalse(picker.dispatch_action("bind", args)["changed"])
+            with self.assertRaisesRegex(ValueError, "已有其他聊天"):
+                picker.dispatch_action("bind", Namespace(**{**vars(args), "thread_id": "different"}))
+            with self.assertRaisesRegex(ValueError, "其他派工条目"):
+                picker.dispatch_action("bind", Namespace(**{**vars(args), "sha256": self.other_sha}))
+            self.assertEqual(self.dispatch.read_bytes(), saved)
+            released = picker.dispatch_action("release", args)
+            self.assertEqual((released["state"], released["report"]), ("completed", "work/one/result.md"))
+            self.assertFalse(picker.dispatch_action("release", args)["changed"])
+            self.assertEqual(picker.dispatch_fingerprints(picker.load_dispatch(self.dispatch)),
+                             {self.sha, self.other_sha})
+            with self.assertRaisesRegex(ValueError, "已有正式收件"):
+                picker.dispatch_action("release", Namespace(**{**vars(args), "outcome": "preparation-only"}))
+            replacing = Namespace(**{**vars(args), "report": newer})
+            with self.assertRaisesRegex(ValueError, "previous-report"):
+                picker.dispatch_action("release", replacing)
+            replacing.previous_report = released["report"]
+            self.assertEqual(picker.dispatch_action("release", replacing)["report"], "work/one/retry.md")
+            with self.assertRaisesRegex(ValueError, "previous-report"):
+                picker.dispatch_action("release", args)
+        saved = picker.load_dispatch(self.dispatch)
+        self.assertEqual(saved["items"][1], config["items"][1])
+        self.assertEqual(saved["startup_preparation"], config["startup_preparation"])
+
+    def test_preparation_release_allows_reselection_and_blocks_stale_binding(self):
+        self.prepared_dispatch([self.task])
+        report = self.write("work/one/preparation.md")
+        args = Namespace(dispatch=self.dispatch, sha256=self.sha, thread_id="experiment", host_id="local",
+                         outcome="preparation-only", report=report, previous_report=None)
+        pick = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
+                         gap=None, status=None, sha256=self.sha, exclude=[], all=False, limit=1, count=1)
+        ledger, licenses = self.table.read_bytes(), self.licenses.read_bytes()
+        with patch.object(picker, "ROOT", self.root):
+            picker.dispatch_action("bind", args)
+            with self.assertRaisesRegex(ValueError, "当前仅有 0 件"):
+                picker.register(pick)
+            self.assertEqual(picker.dispatch_action("release", args)["state"], "preparation-only")
+            self.assertEqual(picker.dispatch_action("show", args)["report"], "work/one/preparation.md")
+            self.assertEqual(picker.registered_elsewhere(self.root / "work/next/dispatch.json"), set())
+            self.assertEqual(picker.register(pick)["items"][0]["sha256"], self.sha)
+            self.assertFalse(picker.dispatch_action("release", args)["changed"])
+            self.assertEqual(picker.dispatch_action("show", args)["state"], "reserved")
+            with self.assertRaisesRegex(ValueError, "占位已释放"):
+                picker.dispatch_action("bind", args)
+            args.thread_id = "formal"
+            self.assertEqual(picker.dispatch_action("bind", args)["state"], "bound")
+        self.assertEqual(self.table.read_bytes(), ledger)
+        self.assertEqual(self.licenses.read_bytes(), licenses)
+        self.assertTrue(report.is_file())
+
     def test_license_and_missing_gap_prevent_dispatch(self):
         self.write("2B.csv", f"SHA-256\n{self.sha}\n")
         with self.assertRaisesRegex(ValueError, "2B"):
@@ -204,17 +305,23 @@ class TaskCardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "本轮具体缺口"):
             self.card()
 
-    def test_legacy_card_still_verifies_the_original(self):
-        digest = summary.hashlib.sha256(self.original.read_bytes()).hexdigest()
-        self.write("dispatch.json", json.dumps({"items": [{"sha256": digest, "original": str(self.original)}]}))
-        self.assertEqual(summary.task_card(digest, self.dispatch, licenses=self.licenses)["original"], str(self.original))
-        report = "逐文件逆向成果（2A）/sample.dll/报告/20261209.md"
-        self.write(report)
-        card = summary.task_card(digest, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
-        self.assertEqual(card["evidence"]["report"], report)
-        self.original.write_text("changed", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-            summary.task_card(digest, self.dispatch, licenses=self.licenses)
+    def test_old_dispatch_requires_preparation_before_reading_2a(self):
+        for verifier in (None, "old/pinned/tools/reverse_acceptance/verify.py"):
+            with self.subTest(verifier=verifier):
+                dispatch = {"items": [self.task], "verifier": verifier}
+                self.write("dispatch.json", json.dumps(dispatch))
+                with self.assertRaisesRegex(ValueError, "缺少有效开工准备结果.*aspen_prepare_round.py --dispatch"):
+                    summary.task_card(self.sha, self.dispatch, table=self.root / "missing.csv", licenses=self.licenses)
+
+    def test_rule_excerpt_keeps_code_and_excludes_nested_and_peer_sections(self):
+        name = "docs/example.md"
+        self.write(name, "### 开工\n\n正文\n~~~powershell\n# 示例\n### 开工\n~~~\n"
+                         "#### 清理\n清理正文\n### 归档\n归档正文\n")
+        self.assertEqual(summary.read_rule_section(f"{name}#开工"),
+                         "### 开工\n\n正文\n~~~powershell\n# 示例\n### 开工\n~~~")
+        self.assertEqual(summary.read_rule_section(f"{name}#清理"), "#### 清理\n清理正文")
+        with self.assertRaisesRegex(ValueError, "找到 0 处"):
+            summary.read_rule_section(f"{name}#不存在")
 
 
 if __name__ == "__main__":

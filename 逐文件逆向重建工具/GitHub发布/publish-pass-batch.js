@@ -10,14 +10,18 @@
  *   cmd: "Get-Content -Raw -Encoding UTF8 -LiteralPath '逐文件逆向重建工具/GitHub发布/publish-pass-batch.js'" });
  * text(await eval(output)({ tools, workspace, manifestPath, dryRun: true }));
  */
-(async function publishPassBatch({ tools, workspace, manifestPath, dryRun = true }) {
+(async function publishPassBatch({ tools, workspace, manifestPath, scope, branch: requestedBranch,
+                                  message: requestedMessage, dryRun = true }) {
   const repo = "DenseFLoe/Aspen-for-mac";
   const api = `https://api.github.com/repos/${repo}`;
   const sha1 = /^[a-f0-9]{40}$/;
   const sha256 = /^[a-f0-9]{64}$/;
   const quote = value => "'" + value.replaceAll("'", "''") + "'";
   const utf8Output = async (cmd, max_output_tokens = 8000) => {
-    const result = await tools.exec_command({ cmd, workdir: workspace, max_output_tokens });
+    const result = await tools.exec_command({
+      cmd: "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)\n" + cmd,
+      workdir: workspace, max_output_tokens,
+    });
     if (result.exit_code !== 0) throw new Error(result.output);
     return result.output.trim();
   };
@@ -47,62 +51,20 @@
     }
   }
 
-  const input = await utf8Output(`Get-Content -Raw -Encoding UTF8 -LiteralPath ${quote(manifestPath)}`);
-  const manifest = JSON.parse(input);
-  const { base, branch, message, files } = manifest;
-  if (!sha1.test(base) || !/^codex\/[a-z0-9][a-z0-9-]*$/.test(branch) || !message?.trim() ||
-      !Array.isArray(files) || files.length === 0) {
-    throw new Error("The manifest needs a reviewed base, a codex/ branch, a message and files");
-  }
-
+  const python = "(Get-Command python -CommandType Application | Select-Object -First 1).Source";
+  const runPython = (program, args, limit) => utf8Output(
+    `@'\n${program}\n'@ | & ${python} -B -X utf8 - ${args.map(quote).join(" ")}`, limit,
+  );
+  const runJsonInput = (program, input, args = []) => utf8Output(
+    "$OutputEncoding = [System.Text.UTF8Encoding]::new($false)\n" +
+    "@'\n" + JSON.stringify(input) + "\n'@ | & " + python + " -B -X utf8 -c " +
+    quote(program) + " " + args.map(quote).join(" "), 100000,
+  );
   function relativePath(path) {
     return typeof path === "string" && !/[\\:\x00-\x1f]/.test(path) &&
       path.split("/").every(part => part && part !== "." && part !== "..");
   }
 
-  const unique = new Set();
-  for (const file of files) {
-    if (!relativePath(file.path) || !relativePath(file.source) || !sha256.test(file.sha256) ||
-        !(file.previousSha === null || sha1.test(file.previousSha)) ||
-        file.path.split("/").some(part => part === ".local" || part === ".git") ||
-        unique.has(file.path.toLowerCase())) {
-      throw new Error(`Invalid or duplicate manifest entry: ${file.path}`);
-    }
-    unique.add(file.path.toLowerCase());
-  }
-
-  const inspect = [
-    "import hashlib, json, sys",
-    "from pathlib import Path",
-    "root = Path.cwd().resolve()",
-    "manifest = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8-sig'))",
-    "for entry in manifest['files']:",
-    "    path = (root / entry['source']).resolve(strict=True)",
-    "    if not path.is_relative_to(root) or not path.is_file():",
-    "        raise ValueError(f\"Invalid source: {entry['source']!r}\")",
-    "    size = path.stat().st_size",
-    "    if size >= 100 * 1024 * 1024:",
-    "        raise ValueError(f'GitHub file too large: {path.name}')",
-    "    data = path.read_bytes()",
-    "    git_blob = hashlib.sha1(f'blob {len(data)}\\0'.encode() + data).hexdigest()",
-    "    print(json.dumps(dict(sha256=hashlib.sha256(data).hexdigest(), gitBlob=git_blob, size=len(data))))",
-  ].join("\n");
-  const python = "(Get-Command python -CommandType Application | Select-Object -First 1).Source";
-  const runPython = (program, args, limit) => utf8Output(
-    `@'\n${program}\n'@ | & ${python} -B -X utf8 - ${args.map(quote).join(" ")}`, limit,
-  );
-  const facts = (await runPython(inspect, [manifestPath]))
-    .split(/\r?\n/).map(line => JSON.parse(line));
-  if (facts.length !== files.length) throw new Error("Incomplete local fingerprint scan");
-  const entries = files.map((file, index) => {
-    if (file.sha256 !== facts[index].sha256) throw new Error(`Local fingerprint changed: ${file.source}`);
-    return { ...file, ...facts[index] };
-  });
-
-  const [main, existing, parent] = await Promise.all([
-    branchHead("main"), branchHead(branch), github(`/git/commits/${base}`),
-  ]);
-  if (!existing && main !== base) throw new Error(`main changed since review: ${main}`);
   const treeCache = new Map();
   function tree(treeSha) {
     if (!treeCache.has(treeSha)) {
@@ -125,6 +87,103 @@
     return entry;
   }
 
+
+  const branchPattern = /^codex\/[a-z0-9][a-z0-9-]*$/;
+  if (scope !== undefined) {
+    if (dryRun !== true) throw new Error("Manifest preparation requires dryRun: true");
+    const collect = [
+      "import hashlib, json, sys",
+      "from pathlib import Path",
+      "sys.path.insert(0, str(Path.cwd() / 'tools'))",
+      "from dsh_archive_item import publication_files",
+      "files = publication_files(Path.cwd(), json.load(sys.stdin))",
+      "key = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:12]",
+      "print(json.dumps({'files': files, 'key': key}, ensure_ascii=False))",
+    ].join("\n");
+    const { files, key } = JSON.parse(await runJsonInput(collect, scope));
+    const base = await branchHead("main");
+    if (!sha1.test(base)) throw new Error("Invalid main HEAD");
+    const parent = await github("/git/commits/" + base);
+    const branch = requestedBranch ?? "codex/pass-" + key;
+    const message = requestedMessage ?? "归档批次静态验收通过成果";
+    if (!branchPattern.test(branch) || typeof message !== "string" || !message.trim()) {
+      throw new Error("Invalid publication branch or message");
+    }
+    if (await branchHead(branch)) throw new Error("Publication branch already exists: " + branch);
+    await Promise.all(files.map(async file => {
+      if (!relativePath(file.path) || !relativePath(file.source)) throw new Error("Invalid publication path");
+      const previous = await pathInTree(parent.tree.sha, file.path);
+      if (previous && (previous.type !== "blob" || !["100644", "100755"].includes(previous.mode))) {
+        throw new Error("GitHub target is not a regular file: " + file.path);
+      }
+      file.previousSha = previous?.sha ?? null;
+    }));
+    if (await branchHead("main") !== base) throw new Error("main changed while preparing the manifest");
+    const write = [
+      "import json, sys",
+      "from pathlib import Path",
+      "root = Path.cwd()",
+      "sys.path.insert(0, str(root / 'tools'))",
+      "from dsh_archive_item import relative_path, source_path",
+      "from dsh_transfer_2b import long_path",
+      "path = long_path(source_path(root, relative_path(root, sys.argv[1])))",
+      "data = json.load(sys.stdin)",
+      "with path.open('x', encoding='utf-8', newline='\\n') as stream:",
+      "    stream.write(json.dumps(data, ensure_ascii=False, indent=2) + '\\n')",
+    ];
+    await runJsonInput(write.join("\n"), { base, branch, message, files }, [manifestPath]);
+    return { status: "prepared", manifestPath, base, branch, files: files.length };
+  }
+
+  const input = await utf8Output(`Get-Content -Raw -Encoding UTF8 -LiteralPath ${quote(manifestPath)}`);
+  const manifest = JSON.parse(input);
+  const { base, branch, message, files } = manifest;
+  if (!sha1.test(base) || !branchPattern.test(branch) || !message?.trim() ||
+      !Array.isArray(files) || files.length === 0) {
+    throw new Error("The manifest needs a reviewed base, a codex/ branch, a message and files");
+  }
+
+  const unique = new Set();
+  for (const file of files) {
+    if (!relativePath(file.path) || !relativePath(file.source) || !sha256.test(file.sha256) ||
+        !(file.previousSha === null || sha1.test(file.previousSha)) ||
+        file.path.split("/").some(part => part === ".local" || part === ".git") ||
+        unique.has(file.path.toLowerCase())) {
+      throw new Error(`Invalid or duplicate manifest entry: ${file.path}`);
+    }
+    unique.add(file.path.toLowerCase());
+  }
+
+  const inspect = [
+    "import hashlib, json, sys",
+    "from pathlib import Path",
+    "root = Path.cwd().resolve()",
+    "sys.path.insert(0, str(root / 'tools'))",
+    "from aspen_batch_acceptance import native_path, ordinary_path",
+    "manifest = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8-sig'))",
+    "for entry in manifest['files']:",
+    "    path = native_path(native_path(root / entry['source']).resolve(strict=True))",
+    "    if not ordinary_path(path).is_relative_to(root) or not path.is_file():",
+    "        raise ValueError(f\"Invalid source: {entry['source']!r}\")",
+    "    size = path.stat().st_size",
+    "    if size >= 100 * 1024 * 1024:",
+    "        raise ValueError(f'GitHub file too large: {path.name}')",
+    "    data = path.read_bytes()",
+    "    git_blob = hashlib.sha1(f'blob {len(data)}\\0'.encode() + data).hexdigest()",
+    "    print(json.dumps(dict(sha256=hashlib.sha256(data).hexdigest(), gitBlob=git_blob, size=len(data))))",
+  ].join("\n");
+  const facts = (await runPython(inspect, [manifestPath]))
+    .split(/\r?\n/).map(line => JSON.parse(line));
+  if (facts.length !== files.length) throw new Error("Incomplete local fingerprint scan");
+  const entries = files.map((file, index) => {
+    if (file.sha256 !== facts[index].sha256) throw new Error(`Local fingerprint changed: ${file.source}`);
+    return { ...file, ...facts[index] };
+  });
+
+  const [main, existing, parent] = await Promise.all([
+    branchHead("main"), branchHead(branch), github(`/git/commits/${base}`),
+  ]);
+  if (!existing && main !== base) throw new Error(`main changed since review: ${main}`);
   await Promise.all(entries.map(async file => {
     const previous = await pathInTree(parent.tree.sha, file.path);
     if ((previous?.sha ?? null) !== file.previousSha || (previous && previous.type !== "blob")) {
@@ -177,7 +236,10 @@
   async function encodeBlob(file) {
     const encode = [
       "import base64, sys",
-      "with open(sys.argv[1], 'rb') as source:",
+      "from pathlib import Path",
+      "sys.path.insert(0, str(Path.cwd() / 'tools'))",
+      "from aspen_batch_acceptance import native_path",
+      "with native_path(Path(sys.argv[1]).absolute()).open('rb') as source:",
       "    source.seek(int(sys.argv[2]))",
       "    data = source.read(int(sys.argv[3]))",
       "    sys.stdout.write(base64.b64encode(data).decode('ascii'))",

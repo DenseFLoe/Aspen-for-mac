@@ -1,4 +1,4 @@
-"""从当前 Aspen 2A 随机选件并登记派工。"""
+"""从当前 Aspen 2A 选件，并管理逐件派工登记。"""
 
 import argparse
 from contextlib import ExitStack
@@ -17,7 +17,6 @@ if ROOT.name == "逐文件逆向重建工具":
 INVENTORIES = ROOT / "inventories" / "current"
 ROUTER = Path(".local/codex-router")
 DEFAULT_DISPATCH = ROUTER / "dispatch.json"
-LOCAL_VERIFIER = "tools/reverse_acceptance/verify.py"
 DEFAULT_GAP = "按当前 2A 状态及已有证据核对静态验收缺口，补齐适用交付与回执。"
 UNFINISHED = (
     "待静态验收",
@@ -160,30 +159,14 @@ def selection(args, dispatch, *, reserved=(), register=False):
     return {"status_filter": args.status, "available": len(available), "items": items}
 
 
-def local_verifier_identity():
-    import importlib.util
-
-    entry = ROOT / LOCAL_VERIFIER
-    spec = importlib.util.spec_from_file_location("aspen_dispatch_verifier", entry)
-    verifier = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(verifier)
-    identity = verifier.verifier_identity()
-    if identity["unavailable_files"]:
-        raise ValueError("本机静态验收器缺少文件：" + ", ".join(identity["unavailable_files"]))
-    return identity
-
-
 def dispatch_work_root(path):
     if path.parent == ROOT / ROUTER or path.parent == ROOT:
         return path.parent / "work"
     return path.parent
 
 
-def register(args):
-    from dsh_transfer_2b import pending_transactions
-    from dsh_update_2a import lock_writer, replace_ledger
-
-    path = (ROOT / (args.dispatch or DEFAULT_DISPATCH)).resolve()
+def dispatch_path(value=None):
+    path = (ROOT / (value or DEFAULT_DISPATCH)).resolve()
     try:
         relative = path.relative_to(ROOT)
     except ValueError as error:
@@ -200,11 +183,26 @@ def register(args):
         (".local", "extraction-archives-20261117"),
     }:
         raise ValueError("派工表不得写入受保护资产目录")
+    return path
 
+
+def require_open_dispatch(path, dispatch):
+    if (dispatch.get("closeout_only") or dispatch.get("new_dispatch_allowed") is False
+            or dispatch.get("endedAt") or dispatch.get("state") == "closed"):
+        raise ValueError(f"{path} 已结案或仅限结案，请指定本轮派工表")
+
+
+def register(args):
+    from aspen_prepare_round import prepared
+    from dsh_transfer_2b import pending_transactions
+    from dsh_update_2a import lock_writer, replace_ledger
+
+    path = dispatch_path(args.dispatch)
+    if not path.is_file():
+        raise ValueError(f"{path} 尚未准备，请主控运行 tools/aspen_prepare_round.py")
     ledger = args.ledger.resolve(strict=True)
     global_lock = ROOT / ".local/.dispatch-pick.lock"
     global_lock.parent.mkdir(exist_ok=True)
-    path.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as locks:
         for lock_path, label in (
             (global_lock, "跨执行端选件"),
@@ -212,13 +210,10 @@ def register(args):
             (path.with_name(f".{path.name}.pick.lock"), "派工表"),
         ):
             lock_writer(locks.enter_context(lock_path.open("a+b")), label=label)
-        try:
-            original = path.read_bytes()
-        except FileNotFoundError:
-            original = None
-        dispatch = load_dispatch(path, original) if original is not None else {"items": []}
-        if dispatch.get("closeout_only") or dispatch.get("new_dispatch_allowed") is False:
-            raise ValueError(f"{path} 已登记为仅结案，请指定本轮派工表")
+        original = path.read_bytes()
+        dispatch = load_dispatch(path, original)
+        require_open_dispatch(path, dispatch)
+        prepared(dispatch)
         reserved = registered_elsewhere(path)
         reserved.update(journal.parent.name for journal in pending_transactions(ROOT))
         items = selection(args, dispatch, reserved=reserved, register=True)["items"]
@@ -231,20 +226,7 @@ def register(args):
         work_root = (ROOT / work_root).resolve()
         if not work_root.is_relative_to(ROOT) or work_root == ROOT:
             raise ValueError("派工表工作目录必须位于项目内")
-        if original is None:
-            dispatch.update(round=path.parent.name, work_root=work_root.relative_to(ROOT).as_posix())
-        if not dispatch.get("verifier"):
-            identity = local_verifier_identity()
-            fixed = dispatch.get("verifierIdentity") or dispatch.get("verifier_identity")
-            if fixed and fixed.get("source_tree_sha256") != identity["source_tree_sha256"]:
-                raise ValueError("本机验收器与本轮固定指纹不一致，请在派工表登记固定入口 verifier")
-            dispatch.setdefault("python", sys.executable)
-            dispatch["verifier"] = LOCAL_VERIFIER
-            dispatch.setdefault("verifier_identity", identity)
-        elif isinstance(dispatch["verifier"], dict) and not dispatch.get("verifier_entry"):
-            if dispatch["verifier"].get("source_tree_sha256") != local_verifier_identity()["source_tree_sha256"]:
-                raise ValueError("本机验收器与本轮固定指纹不一致，请在派工表登记固定入口 verifier_entry")
-            dispatch["verifier_entry"] = LOCAL_VERIFIER
+        dispatch.setdefault("work_root", work_root.relative_to(ROOT).as_posix())
 
         gap = (args.gap or "").strip() or str(dispatch.get("gap") or "").strip() or DEFAULT_GAP
         for item in items:
@@ -257,8 +239,118 @@ def register(args):
                 "items": [{"sha256": item["sha256"], "name": item["name"]} for item in items]}
 
 
+def dispatch_item_state(item):
+    if item.get("dispatch_outcome"):
+        return item["dispatch_outcome"]
+    return "bound" if item.get("threadId") and item.get("hostId") else "reserved"
+
+
+def report_reference(value):
+    path = (ROOT / value).resolve(strict=True)
+    if not path.is_relative_to(ROOT) or not path.is_file() or path.suffix.lower() not in {".md", ".json"}:
+        raise ValueError("报告须为项目内已落盘的 Markdown 或 JSON 文件")
+    return path.relative_to(ROOT).as_posix()
+
+
+def dispatch_action(action, args):
+    from dsh_update_2a import lock_writer, replace_ledger
+
+    path = dispatch_path(args.dispatch)
+    sha = fingerprint(args.sha256, "原件")
+    if not path.is_file():
+        raise ValueError(f"{path} 不存在，请核对选件返回的派工表路径")
+    with ExitStack() as locks:
+        if action != "show":
+            for lock_path, label in (
+                (ROOT / ROUTER / "controller.lock", "主控交接"),
+                (ROOT / ".local/.dispatch-pick.lock", "跨执行端选件"),
+                (path.with_name(f".{path.name}.pick.lock"), "派工表"),
+            ):
+                lock_path.parent.mkdir(parents=True, exist_ok=True)
+                lock_writer(locks.enter_context(lock_path.open("a+b")), label=label)
+        original = path.read_bytes()
+        dispatch = load_dispatch(path, original)
+        history = dispatch.get("released_items", [])
+        validate_dispatch(path, {"items": history})
+        active = [item for item in dispatch["items"] if item["sha256"].strip().lower() == sha]
+        past = [item for item in history if item["sha256"].strip().lower() == sha]
+        if len(active) > 1 or not (active or past):
+            raise ValueError(f"{path} 未找到唯一派工条目：{sha}")
+        item = (active or past)[-1]
+        changed = False
+        if action != "show":
+            thread, host = args.thread_id.strip(), args.host_id.strip()
+            if not thread or not host:
+                raise ValueError("聊天和主机标识不能为空")
+            owner = (item.get("threadId"), item.get("hostId"))
+            previous = next((row for row in reversed(past)
+                             if (row.get("threadId"), row.get("hostId")) == (thread, host)), None)
+            if action == "bind":
+                if not active or previous is not None:
+                    raise ValueError("该聊天的占位已释放，请核对本轮新派工")
+                if any(old and old != new for old, new in zip(owner, (thread, host))):
+                    raise ValueError("派工条目已有其他聊天或主机标识，请核对原聊天")
+                if any(row is not item and (row.get("threadId"), row.get("hostId")) == (thread, host)
+                       for row in [*dispatch["items"], *history]):
+                    raise ValueError("该聊天已登记到其他派工条目")
+                if owner != (thread, host):
+                    item.update(threadId=thread, hostId=host)
+                    changed = True
+            else:
+                report = report_reference(args.report)
+                if previous is not None:
+                    if args.outcome != "preparation-only" or previous.get("preparation_report") != report:
+                        raise ValueError("该聊天的占位已释放，结案类型或准备报告与既有记录不一致")
+                    item = previous
+                elif not active or owner != (thread, host):
+                    raise ValueError("释放须匹配本件已登记的聊天和主机标识")
+                elif args.outcome == "preparation-only":
+                    if any(item.get(key) for key in ("dispatch_outcome", "latest_report", "finalReport",
+                                                     "report", "implementation_report", "latest_delivery",
+                                                     "latest_receipt")):
+                        raise ValueError("已有正式收件记录，不能作为准备实验释放")
+                    item.update(dispatch_outcome=args.outcome, preparation_report=report)
+                    dispatch["items"].remove(item)
+                    dispatch.setdefault("released_items", history).append(item)
+                    changed = True
+                elif item.get("dispatch_outcome") != args.outcome or item.get("latest_report") != report:
+                    if item.get("dispatch_outcome") == args.outcome and item.get("latest_report") != args.previous_report:
+                        raise ValueError("已收件，替换报告前用 show 核对并传入 --previous-report 原值")
+                    item.update(dispatch_outcome=args.outcome, latest_report=report)
+                    changed = True
+
+        if changed:
+            updated = (json.dumps(dispatch, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+            replace_ledger(path, original, updated, label="派工表")
+            if path.read_bytes() != updated:
+                raise ValueError("派工表写入后回读不一致，请用 show 核对后再继续")
+        return {"dispatch": str(path), "sha256": sha, "name": item.get("name"),
+                "state": dispatch_item_state(item), "threadId": item.get("threadId"), "hostId": item.get("hostId"),
+                "report": item.get("preparation_report") or item.get("latest_report"), "changed": changed}
+
+
+def action_args(action, argv):
+    parser = argparse.ArgumentParser(prog=f"dsh_pick_items.py {action}")
+    parser.add_argument("sha256", help="已登记的完整原件 SHA-256")
+    parser.add_argument("--dispatch", type=Path, default=DEFAULT_DISPATCH, help="本轮派工表")
+    if action != "show":
+        parser.add_argument("--thread-id", required=True, help="已核对的聊天标识")
+        parser.add_argument("--host-id", required=True, help="已核对的主机标识")
+    if action == "release":
+        parser.add_argument("--outcome", choices=("completed", "preparation-only"), required=True)
+        parser.add_argument("--report", type=Path, required=True, help="已核对的正式报告或准备实验报告")
+        parser.add_argument("--previous-report", help="同聊天再次交件时 show 返回的 report 原值")
+    try:
+        return dispatch_action(action, parser.parse_args(argv))
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if len(sys.argv) > 1 and sys.argv[1] in {"show", "bind", "release"}:
+        emit(action_args(sys.argv[1], sys.argv[2:]))
+        return
+    parser = argparse.ArgumentParser(description=__doc__, epilog="派工命令：show、bind、release，可分别加 --help。")
     parser.add_argument("count", nargs="?", type=positive_count, help="选件并登记的件数")
     parser.add_argument("--status", choices=UNFINISHED, help="只选该状态，登记时默认从所有未通过状态随机抽取")
     size = parser.add_mutually_exclusive_group()
@@ -289,6 +381,10 @@ def main():
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
 
+    emit(result)
+
+
+def emit(result):
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
 
 

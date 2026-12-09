@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack
 import csv
+import io
 import json
 import os
 from pathlib import Path, PureWindowsPath
@@ -14,11 +15,12 @@ import zipfile
 
 from aspen_work_summary import check_original
 from aspen_task_cleanup import SCRATCH, open_task
+from aspen_batch_acceptance import parse_json
 from dsh_pick_items import STATUSES, fingerprint, read_candidates, read_license_fingerprints
 from dsh_transfer_2b import (A, A_CSV, B, B_CSV, ROOT, digest, entry_type, file_digest,
                              json_bytes, ledger_directories, long_path, manifest, pending_transactions,
                              project_path, require)
-from dsh_update_2a import lock_writer
+from dsh_update_2a import lock_writer, matching_rows
 
 
 PASSED = "静态验收通过"
@@ -100,23 +102,119 @@ def material_identity(path):
     return entries, digest(tree.encode("utf-8"))
 
 
+def archive_sections(folder, sha, batch, verdict):
+    reports = folder / "报告" / sha
+    sources = folder / "逆向成果" / sha
+    return {"source": sources if verdict == PASSED else sources / "阶段成果",
+            "stage": sources / "阶段成果", "rebuilt": folder / "回编产物" / sha,
+            "report": reports, "evidence": reports / "证据" / batch}
+
+
+def material_target(sections, role, batch, name, expected):
+    section = sections[role]
+    if role in {"source", "stage", "rebuilt"}:
+        section /= f"sha256-{expected}"
+    return section / (f"{batch}-{name}" if role == "report" else name)
+
+
+def note_revision_target(sections, role, target, canonical_note):
+    return sections["evidence"] / "同名说明" / role / target.parent.name / canonical_note.name
+
+
+def prepare_decision(root, sha, checklist, status, changes, destination):
+    checklist_path = source_path(root, relative_path(root, checklist))
+    raw = checklist_path.read_bytes()
+    batch = parse_json(raw.decode("utf-8-sig"))
+    require(isinstance(batch, dict) and batch.get("schema") == "aspen-batch-acceptance-v1"
+            and isinstance(batch.get("items"), list), "无效的批次验收清单")
+    matches = [item for item in batch["items"] if isinstance(item, dict) and item.get("original_sha256") == sha]
+    require(len(matches) == 1, "批次清单须包含唯一的完整原件 SHA-256")
+    item = matches[0]
+    draft_path = source_path(root, relative_path(root, item.get("archive_materials")))
+    draft_raw = draft_path.read_bytes()
+    require(digest(draft_raw) == item.get("archive_materials_sha256"), "归档材料清单已变化")
+    draft = parse_json(draft_raw.decode("utf-8-sig"))
+    require(isinstance(draft, dict) and draft.get("original_sha256") == sha
+            and isinstance(draft.get("materials"), list), "归档材料清单未绑定本件")
+    materials = draft["materials"]
+    positions = {}
+    for index, entry in enumerate(materials):
+        require(isinstance(entry, dict) and entry.get("role") in ROLES, "归档材料角色无效")
+        rel = relative_path(root, entry.get("path"))
+        key = PureWindowsPath(rel)
+        require(key not in positions, f"归档材料重复：{rel}")
+        positions[key] = index
+        entry["path"] = rel.as_posix()
+
+    seen = set()
+    for change in changes:
+        index, _, role = change.partition("=")
+        require(index.isascii() and index.isdecimal() and role in {"source", "stage", "rebuilt"},
+                "材料分类使用从 0 起的 INDEX=source|stage|rebuilt")
+        index = int(index)
+        require(index < len(materials) and index not in seen, f"材料编号越界或重复：{index}")
+        entry = materials[index]
+        require(entry["role"] in {"source", "stage", "rebuilt"}, "报告和证据的归档角色固定")
+        entry["role"] = role
+        if role == "rebuilt":
+            entry.pop("note", None)
+        seen.add(index)
+
+    reports = [entry for entry in materials if entry["role"] == "report"]
+    require(len(reports) == 1 and reports[0]["path"] == item.get("report")
+            and reports[0]["sha256"] == item.get("report_sha256"), "逐件报告与批次清单不符")
+    delivery_key = PureWindowsPath(relative_path(root, item.get("delivery")))
+    delivery = materials[positions[delivery_key]] if delivery_key in positions else {}
+    require(delivery.get("role") in {"source", "stage"}
+            and delivery.get("sha256") == item.get("delivery_archive_sha256", item.get("delivery_sha256")),
+            "冻结送验交付与批次清单不符")
+    evidence = item.get("evidence_sha256")
+    require(isinstance(evidence, dict) and evidence.get(item.get("receipt")) == item.get("receipt_sha256")
+            and item.get("receipt") in evidence, "批次清单缺少绑定的验收回执")
+    for path, expected in evidence.items():
+        rel = relative_path(root, path)
+        expected = fingerprint(expected, f"证据 {rel}")
+        key = PureWindowsPath(rel)
+        if key in positions:
+            entry = materials[positions[key]]
+            require(entry["role"] == "evidence" and entry["sha256"] == expected, f"证据冲突：{rel}")
+        else:
+            materials.append({"role": "evidence", "path": rel.as_posix(), "sha256": expected})
+            positions[key] = len(materials) - 1
+
+    output_rel = relative_path(root, destination)
+    output = source_path(root, output_rel)
+    require(not any(PureWindowsPath(output_rel).is_relative_to(path) for path in positions),
+            "裁定文件不能写入冻结材料")
+    decision = draft | {"status": status, "acceptance": {
+        "batch": component(batch.get("batch")), "checklist_sha256": digest(raw),
+        "receipt_sha256": item["receipt_sha256"],
+    }}
+    with output.open("xb") as stream:
+        stream.write(json_bytes(decision))
+    return {"status": "prepared", "decision": output_rel.as_posix(), "sha256": sha}
+
+
 def plan_item(root, sha, decision_rel, original):
     decision_path = source_path(root, decision_rel)
     raw = decision_path.read_bytes()
-    decision = json.loads(raw.decode("utf-8-sig"))
+    decision = parse_json(raw.decode("utf-8-sig"))
     require(isinstance(decision, dict) and set(decision) <= {
-        "original_sha256", "status", "batch", "materials", "location"}, "无效的主控裁定 JSON")
+        "original_sha256", "status", "batch", "materials", "location", "acceptance"}, "无效的主控裁定 JSON")
     require(fingerprint(decision.get("original_sha256"), "主控裁定") == sha, "裁定原件指纹不符")
     verdict = decision.get("status")
     require(isinstance(verdict, str) and verdict in STATUSES, "裁定状态无效；许可件走转入 2B 脚本")
     batch = component(decision.get("batch"))
+    acceptance = decision.get("acceptance")
+    if acceptance is not None:
+        require(isinstance(acceptance, dict) and set(acceptance) == {
+            "batch", "checklist_sha256", "receipt_sha256"}, "裁定的验收清单引用无效")
+        component(acceptance["batch"])
+        for key in ("checklist_sha256", "receipt_sha256"):
+            fingerprint(acceptance[key], key)
     name, identity = identify(root, sha, decision.get("location"), original)
     folder = Path(A) / name
-    reports = folder / "报告" / sha
-    sources = folder / "逆向成果" / sha
-    sections = {"source": sources if verdict == PASSED else sources / "阶段成果",
-                "stage": sources / "阶段成果", "rebuilt": folder / "回编产物" / sha,
-                "report": reports, "evidence": reports / "证据" / batch}
+    sections = archive_sections(folder, sha, batch, verdict)
     materials = decision.get("materials")
     require(isinstance(materials, list), "materials 必须为数组")
     operations = {}
@@ -128,10 +226,7 @@ def plan_item(root, sha, decision_rel, original):
         archive_name = component(spec.get("name", rel.name))
         expected = fingerprint(spec.get("sha256"), f"材料 {rel}")
         if target is None:
-            section = sections[role]
-            if role in {"source", "stage", "rebuilt"}:
-                section /= f"sha256-{expected}"
-            target = section / (f"{batch}-{archive_name}" if role == "report" else archive_name)
+            target = material_target(sections, role, batch, archive_name, expected)
         source = source_path(root, rel, target)
         entries, actual = material_identity(source)
         require(actual == expected, f"材料指纹不符：{rel}，预期 {expected}，实读 {actual}")
@@ -161,7 +256,7 @@ def plan_item(root, sha, decision_rel, original):
                 current_note_sha = file_digest(previous_note)
                 if isinstance(note, dict) and fingerprint(note.get("sha256"), "本次同名说明") != current_note_sha:
                     add({"path": canonical_note.as_posix(), "sha256": current_note_sha}, "note", canonical_note)
-                    note_revision = sections["evidence"] / "同名说明" / role / target.parent.name / canonical_note.name
+                    note_revision = note_revision_target(sections, role, target, canonical_note)
                     add(note, "note", note_revision)
                     continue
             add(note, "note", canonical_note)
@@ -169,7 +264,11 @@ def plan_item(root, sha, decision_rel, original):
     require(sum(entry["role"] == "report" for entry in operations.values()) == 1, "每次归档须有一份逐件报告")
     require(verdict != PASSED or any(entry["role"] == "source" for entry in operations.values()),
             "通过裁定须列出正式源码交付")
-    add({"path": decision_rel.as_posix(), "sha256": digest(raw)}, "decision", reports / f"{batch}-主控归档裁定.json")
+    if acceptance is not None:
+        require(any(entry["role"] == "evidence" and entry["sha256"] == acceptance["receipt_sha256"]
+                    for entry in operations.values()), "归档计划缺少批次验收回执")
+    add({"path": decision_rel.as_posix(), "sha256": digest(raw)}, "decision",
+        sections["report"] / f"{batch}-主控归档裁定.json")
     require(not any(parent in operations for path in operations for parent in path.parents),
             "本批材料的目标路径相互包含")
     return {"sha256": sha, "decision": verdict, "batch": batch, "original_identity": identity,
@@ -243,6 +342,10 @@ def run(root, args, sha):
             plan["cleanup_plan_sha256"] = cleanup_plan["plan_sha256"]
         token = digest(json_bytes(plan))
         operations = plan.pop("operations")
+        if getattr(args, "receipt_output", None):
+            output = PureWindowsPath(relative_path(root, args.receipt_output))
+            require(not any(output.is_relative_to(PureWindowsPath(operation["source"])) for operation in operations),
+                    "回执文件不能写入冻结材料")
         missing = check_targets(root, operations)
         summary = plan | {"plan_sha256": token,
                           "materials": [{k: operation[k] for k in ("role", "path", "sha256")}
@@ -260,6 +363,153 @@ def run(root, args, sha):
                           "copied": len(missing), "reused": len(operations) - len(missing)}
 
 
+def archived_materials(root, decision, folder, sha, decision_sha, observed):
+    batch = decision["batch"]
+    sections = archive_sections(folder, sha, batch, decision["status"])
+    result = {}
+
+    def record(role, rel, expected):
+        key = PureWindowsPath(rel)
+        item = {"role": role, "path": rel.as_posix(), "sha256": expected}
+        require(key not in result or result[key] == item, f"正式裁定的材料目标冲突：{rel}")
+        result[key] = item
+
+    materials = decision.get("materials")
+    require(isinstance(materials, list), "正式裁定缺少材料列表")
+    for item in materials:
+        require(isinstance(item, dict) and item.get("role") in ROLES, "正式裁定含未知材料角色")
+        role = item["role"]
+        name = component(item.get("name", relative_path(root, item.get("path")).name))
+        expected = fingerprint(item.get("sha256"), "正式裁定材料")
+        rel = material_target(sections, role, batch, name, expected)
+        record(role, rel, expected)
+        note = item.get("note")
+        if note is not None:
+            require(role in {"source", "stage"} and isinstance(note, dict), "正式裁定的同名说明无效")
+            canonical = rel.with_name(f"{rel.name}.md")
+            note_sha = fingerprint(note.get("sha256"), "本次同名说明")
+            prior = project_path(root, canonical)
+            require(entry_type(prior) == "file", f"归档缺少同名说明：{canonical}")
+            prior_sha = file_digest(prior)
+            record("note", canonical, prior_sha)
+            if prior_sha != note_sha:
+                revision = note_revision_target(sections, role, rel, canonical)
+                legacy = sections["evidence"] / "同名说明" / rel.parent.name / canonical.name
+                if PureWindowsPath(revision) not in observed and PureWindowsPath(legacy) in observed:
+                    revision = legacy
+                record("note", revision, note_sha)
+    record("decision", sections["report"] / f"{batch}-主控归档裁定.json", decision_sha)
+    return result
+
+
+def read_archive_receipt(root, reference):
+    root = long_path(root)
+    path = source_path(root, relative_path(root, reference))
+    receipt = parse_json(path.read_text(encoding="utf-8-sig"))
+    require(isinstance(receipt, dict) and receipt.get("status") == "archived"
+            and receipt.get("verification") == "passed", "须使用归档执行并回读成功的 JSON")
+    sha = fingerprint(receipt.get("sha256"), "归档回执原件")
+    batch = component(receipt.get("batch"))
+    folder = relative_path(root, receipt.get("folder"))
+    require(len(folder.parts) == 2 and folder.parts[0] == A, "归档回执的原件目录无效")
+    materials = receipt.get("materials")
+    require(isinstance(materials, list), "归档回执缺少正式材料")
+    decision_rel = folder / "报告" / sha / f"{batch}-主控归档裁定.json"
+    decision_path = project_path(root, decision_rel)
+    require(entry_type(decision_path) == "file", f"归档缺少正式裁定：{decision_rel}")
+    raw = decision_path.read_bytes()
+    decision = parse_json(raw.decode("utf-8-sig"))
+    require(isinstance(decision, dict) and decision.get("original_sha256") == sha
+            and decision.get("batch") == batch and decision.get("status") == receipt.get("decision")
+            and receipt.get("decision") in STATUSES, "归档回执与正式裁定不符")
+    by_role = {}
+    observed = {}
+    for item in materials:
+        require(isinstance(item, dict) and item.get("role") in ROLES | {"note", "decision"},
+                "归档回执含未知材料角色")
+        role = item["role"]
+        rel = relative_path(root, item.get("path"))
+        key = PureWindowsPath(rel)
+        require(key not in observed, f"归档回执含重复材料路径：{rel}")
+        observed[key] = item
+        by_role.setdefault(role, []).append(item)
+    expected = archived_materials(root, decision, folder, sha, digest(raw), observed)
+    require(observed == expected, "归档回执的材料路径或指纹与正式裁定不符")
+    require(len(by_role.get("report", [])) == 1, "归档回执须有唯一的 report")
+    item = by_role["report"][0]
+    path = project_path(root, item["path"])
+    require(entry_type(path) == "file" and file_digest(path) == item["sha256"],
+            f"正式归档已变化：{item['path']}")
+    return receipt, item["path"]
+
+
+def publication_files(root, scope):
+    """Resolve reviewed archive material numbers to the exact files to publish."""
+    root = long_path(root)
+    require(isinstance(scope, dict) and set(scope) <= {"archives", "ledger"}
+            and isinstance(scope.get("archives"), list) and scope["archives"]
+            and type(scope.get("ledger", False)) is bool, "发布范围须列归档回执和明确选中的材料")
+    ledgers = ledger_directories(root)
+    ledger_rel = Path(ledgers[0]) / A_CSV
+    ledger = project_path(root, ledger_rel).read_bytes()
+    licensed = set()
+    for directory in ledgers:
+        licensed.update(read_license_fingerprints(project_path(root, Path(directory) / B_CSV)))
+    files = {}
+    originals = set()
+
+    def add(rel, sha):
+        key = PureWindowsPath(rel)
+        require(not {part.casefold() for part in rel.parts} & {".local", ".git"},
+                f"发布路径含本地保留目录：{rel}")
+        path = project_path(root, rel)
+        require(entry_type(path) == "file" and path.stat().st_size < 100 * 1024 * 1024,
+                f"发布文件缺失或达到 GitHub 的大小上限：{rel}")
+        ref = rel.as_posix()
+        current = {"source": ref, "path": ref, "sha256": sha}
+        require(key not in files or files[key] == current, f"发布范围内有冲突路径：{rel}")
+        files[key] = current
+
+    for selection in scope["archives"]:
+        require(isinstance(selection, dict) and set(selection) == {"receipt", "materials"}
+                and isinstance(selection["materials"], list) and selection["materials"], "归档发布范围无效")
+        archive, report = read_archive_receipt(root, selection["receipt"])
+        original = archive["sha256"]
+        require(original not in originals and original not in licensed, "发布范围含重复原件或 2B 原件")
+        originals.add(original)
+        require(archive["decision"] == PASSED, "批次发布只接受通过裁定")
+        rows = list(matching_rows(io.StringIO(ledger.decode("utf-8-sig"), newline=""), original))
+        require(rows and all(row["状态"] == PASSED and row["文件夹"] == archive["folder"]
+                             and row["状态来源"] == f"DSH 主控裁定·{report}" for _, _, row in rows),
+                f"2A 尚未回写本次归档裁定：{original}")
+        seen = set()
+        for choice in selection["materials"]:
+            subset = None
+            if isinstance(choice, dict):
+                require(set(choice) == {"index", "files"} and isinstance(choice["files"], list)
+                        and choice["files"], "目录发布范围须列明非空 files 数组")
+                subset = choice["files"]
+                choice = choice["index"]
+            require(type(choice) is int and 0 <= choice < len(archive["materials"]) and choice not in seen,
+                    f"发布材料编号重复或越界：{choice!r}")
+            seen.add(choice)
+            item = archive["materials"][choice]
+            rel = relative_path(root, item["path"])
+            entries, actual = material_identity(project_path(root, rel))
+            require(actual == item["sha256"], f"归档材料指纹已变化：{rel}")
+            if entries["."] is not None:
+                require(subset is None, f"单文件材料不能指定 files：{rel}")
+                add(rel, actual)
+            else:
+                safe_files = {name: sha for name, sha in entries.items() if sha is not None}
+                for name in safe_files if subset is None else subset:
+                    require(isinstance(name, str) and name in safe_files, f"所选文件不在归档目录中：{name!r}")
+                    add(rel / name, safe_files[name])
+    if scope.get("ledger"):
+        add(ledger_rel, digest(ledger))
+    return sorted(files.values(), key=lambda entry: entry["path"])
+
+
 def emit(result):
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
 
@@ -271,14 +521,34 @@ def main():
     parser.add_argument("--decision", required=True, help="项目内的主控裁定 JSON")
     parser.add_argument("--original", type=Path, help="备份原件或按登记位置提取的容器成员")
     parser.add_argument("--cleanup-task", help="归档回读成功后清理该任务登记的 archive 文件")
+    parser.add_argument("--checklist", help="生成裁定时引用批次验收清单")
+    parser.add_argument("--status", choices=sorted(STATUSES), help="主控确认的 2A 裁定")
+    parser.add_argument("--classify", action="append", default=[], metavar="INDEX=ROLE",
+                        help="按归档材料清单的序号调整分类，可重复")
+    parser.add_argument("--receipt-output", help="保存执行回读 JSON，便于回写和发布")
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--prepare", action="store_true", help="从批次清单生成裁定 JSON")
     mode.add_argument("--dry-run", action="store_true", help="预检归属、材料和目标冲突")
     mode.add_argument("--apply", metavar="PLAN_SHA256", help="执行指定预检计划并回读归档")
     args = parser.parse_args()
     try:
         sha = fingerprint(args.sha256, "--sha256")
         root = args.root.absolute() if args.cleanup_task else args.root.resolve(strict=True)
+        if args.prepare:
+            require(args.checklist and args.status and not (args.original or args.cleanup_task or args.receipt_output),
+                    "--prepare 须提供 --checklist 和 --status")
+            emit(prepare_decision(root, sha, args.checklist, args.status, args.classify, args.decision))
+            return 0
+        require(not (args.checklist or args.status or args.classify), "裁定生成参数仅用于 --prepare")
+        require(not args.receipt_output or args.apply, "--receipt-output 仅用于正式归档")
+        receipt_path = None
+        if args.receipt_output:
+            receipt_path = source_path(root, relative_path(root, args.receipt_output))
+            require(not receipt_path.exists() and receipt_path.parent.is_dir(), "回执输出须为现有目录下的新文件")
         result = run(root, args, sha)
+        if receipt_path:
+            with receipt_path.open("xb") as stream:
+                stream.write(json_bytes(result))
         emit(result)
         return int(result.get("cleanup", {}).get("status") == "failed")
     except (OSError, ValueError, csv.Error, zipfile.BadZipFile) as error:

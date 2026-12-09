@@ -2,15 +2,13 @@
 
 主控在本轮新通过件回写 2A 后使用 `publish-pass-batch.js`。脚本读取已核对的发布清单，检查本地文件和 GitHub 基线，提交到本轮的 `codex/` 工作分支，再回读整次提交的变更路径与指纹。运行需要 Codex 的 `functions.exec`、可用的 Python 和已认证的 GitHub 连接器。[发布脚本](publish-pass-batch.js) · [仓库工作流](../../docs/project-operating-rules.md#仓库工作流)
 
-## 制作清单
+## 生成清单
 
-将清单保存在本轮工作目录。`base` 是核对过的 `main` 完整提交 SHA，`branch` 是本轮使用的 `codex/` 工作分支，`message` 是提交说明。`files` 填入新通过件的源码包、同名说明、验收报告、核验证据，以及本轮要同步的台账文件。按完整原件和交付指纹核对历史归档，复用已发布的相同交付位置。
+先用归档回执回写 2A。按回执的 `materials` 审核可公开的源码包、说明、报告和证据。用从零起算的材料序号批准整项，或用 `{ index, files }` 批准目录中的指定文件，文件名从该目录起算。审核本轮主账后可加 `ledger: true` 一并发布。按完整原件和交付指纹复用已发布的相同交付位置。发布范围遵循[仓库规则](../../docs/project-operating-rules.md#仓库工作流)。
 
-每个文件对象用 `source` 指向本地文件，用 `path` 指定 GitHub 上的位置。两者都从项目根目录起算并用 `/` 分隔。`sha256` 填本地文件的完整 SHA-256。`previousSha` 填相同仓库路径在 `base` 上的 Git blob SHA，新路径填 `null`。范围核对和材料审阅完成后再运行提交。
+在 Codex 的 `functions.exec` 加载脚本。示例中的序号按实际回执替换，`manifestPath` 使用本轮工作目录里的新文件。脚本复用正式归档路径，核对归档材料指纹及 2A 回写，从 GitHub 读取 `main` 提交和基线 blob SHA。可用 `branch`、`message` 参数指定工作分支和提交说明，省略时自动生成。
 
-## 预检和提交
-
-在 Codex 的 `functions.exec` 中用下例加载脚本，填入实际项目根目录和清单位置。
+## 生成、预检和提交
 
 ```javascript
 const workspace = "<Aspen 项目根目录的绝对路径>";
@@ -21,7 +19,14 @@ const result = await tools.exec_command({
 });
 if (result.exit_code !== 0) throw new Error(result.output);
 const publish = eval(result.output);
-text(await publish({ tools, workspace, manifestPath, dryRun: true }));
+const scope = {
+  archives: [{
+    receipt: "work/本轮/逐件归档回执.json",
+    materials: [0, 1, { index: 2, files: ["src/example.c"] }],
+  }],
+  ledger: true,
+};
+text(await publish({ tools, workspace, manifestPath, scope }));
 ```
 
-预检返回 `plan` 时核对新增、更新和已有文件，再将 `dryRun` 改为 `false` 运行。发布结果 `published` 含工作分支、提交 SHA 和回读的清单，写入本轮批次报告。再次运行同一清单时，脚本核对已有提交并返回 `verified-existing`。基线或文件内容变化后，重新核对清单再提交。
+返回 `prepared` 后，去掉 `scope`，运行 `publish({ tools, workspace, manifestPath, dryRun: true })` 读取本地及 GitHub 预检。核对 `plan` 中新增、更新和已有文件，再用同一清单以 `dryRun: false` 提交。发布结果 `published` 含工作分支、提交 SHA 和回读的清单，写入本轮批次报告。再次运行同一清单时，脚本核对已有提交并返回 `verified-existing`。基线或文件变化后，重新审核范围并生成清单。历史发布清单可直接预检或复核。
