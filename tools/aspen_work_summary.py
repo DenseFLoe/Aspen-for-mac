@@ -25,6 +25,9 @@ ARCHIVE = ROOT / "逐文件逆向成果（2A）"
 REPORT_DATE = re.compile(r"(?<!\d)(20\d{2})-?(\d{2})-?(\d{2})(?!\d)")
 SHA_DIRECTORY = re.compile(r"[0-9a-fA-F]{64}")
 ROLE_SECTIONS = {"controller": "主控派工", "item": "逐件执行", "review": "独立复核", "archive": "验收归档"}
+OPERATING_RULES = "docs/project-operating-rules.md"
+MARKDOWN_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)\s*$")
+MARKDOWN_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
 def sha_arg(value):
@@ -90,12 +93,6 @@ def check_digest(path, expected, label, digest_file=None):
         actual = digest_file(path)
     if actual != expected:
         raise ValueError(f"{label} SHA-256 mismatch: {path}，预期 {expected}，实际 {actual}")
-
-
-def legacy_card(row):
-    keys = ("name", "product", "version", "original", "relative_path", "sha256",
-            "main_status", "work_dir", "gap", "historical_archive", "result_path")
-    return {key: row[key] for key in keys if key in row}
 
 
 def check_original(digest, location, original, digest_file):
@@ -314,6 +311,7 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
 
 def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, licenses=LICENSES,
               index=ARCHIVE / "源码包核对表.csv", gap=None, original=None):
+    from aspen_prepare_round import CACHE, README, RECEIPT, self_check
     from dsh_pick_items import fingerprint, load_dispatch, read_candidates, read_license_fingerprints
 
     dispatch = load_dispatch(dispatch_path)
@@ -323,17 +321,10 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
     row = matches[0]
     if digest in read_license_fingerprints(licenses):
         raise ValueError("原件在 2B，停止逐件派工")
-    from aspen_prepare_round import RECEIPT, self_check, uses_preparation
-
-    startup = self_check(dispatch, ROOT) if uses_preparation(dispatch) else None
-    legacy = row.get("original") and not row.get("locations") and not dispatch.get("verifier")
-    candidates = list(read_candidates(table, include_evidence=True)) if not legacy or table.is_file() else []
+    startup = self_check(dispatch, ROOT)
+    candidates = list(read_candidates(table, include_evidence=True))
     candidate = next((item for item in candidates if item["sha256"] == digest), None)
     if candidate is None:
-        if legacy:
-            original = original or row["original"]
-            check_digest(ROOT / original, digest, "原件", digest_file)
-            return legacy_card({**row, "original": original})
         raise ValueError("原件不在当前 2A")
     locations = candidate["locations"]
     selected = row.get("selected_location") or {}
@@ -372,10 +363,6 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
         archive_dirs.insert(0, ledger_archive)
     evidence = archive_evidence(digest, archive_dirs, row, index, location, namesakes)
     archive_dir = project_reference(next((path for path in archive_dirs if path.is_dir()), archive))
-    if legacy:
-        result = legacy_card({**row, "original": original})
-        return {**result, "archive_dir": archive_dir, "evidence": evidence}
-
     receipt_index = first_existing(dispatch.get("receiptIndex"), dispatch.get("receipt_index"))
     if evidence.get("receipt") and receipt_index and receipt_index.is_file():
         entries = json.loads(receipt_index.read_text(encoding="utf-8-sig"))
@@ -389,34 +376,25 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
     gap = gap or row.get("gap")
     if not workdir or not isinstance(gap, str) or not gap.strip():
         raise ValueError("登记逐件工作目录和本轮具体缺口（可通过 --gap 提供）")
-    verifier = dispatch.get("verifier")
-    embedded = verifier if isinstance(verifier, dict) else {}
-    identity = dispatch.get("verifier_identity") or dispatch.get("verifierIdentity") or embedded
-    tree_sha = fingerprint(identity.get("source_tree_sha256"), "固定验收器源码树")
-    verifier = dispatch.get("verifier_entry") if embedded else verifier
-    python = dispatch.get("python") or embedded.get("python")
-    if not (verifier and python and Path(ROOT / verifier).is_file() and Path(ROOT / python).is_file()):
-        raise ValueError("固定验收器入口或 Python 不可用，请主控核对派工表")
-    if identity.get("unavailable_files"):
-        raise ValueError("派工表的固定验收器报告缺少文件")
+    identity = dispatch["verifier_identity"]
+    commit = dispatch["main_commit"]
     verification = {
-        "python": python, "entry": verifier, "source_tree_sha256": tree_sha,
-        "version": identity.get("version"), "main_commit": dispatch.get("main_commit") or dispatch.get("mainCommit"),
-        "entry_sha256": dispatch.get("verifier_sha256") or dispatch.get("verifierSha256") or embedded.get("verify_py_sha256"),
+        "python": dispatch["python"], "entry": dispatch["verifier"],
+        "source_tree_sha256": identity["source_tree_sha256"],
+        "version": identity.get("version"), "main_commit": commit,
+        "entry_sha256": dispatch["verifier_sha256"],
+        "readme": (CACHE / commit / README).as_posix(), RECEIPT: startup,
     }
     command = dispatch.get("command_template") or dispatch.get("commandTemplate")
     if command:
         verification["command_template"] = command
-    if startup:
-        verification[RECEIPT] = startup
     return {
         "round": dispatch.get("round"), "dispatch": str(dispatch_path),
         "sha256": digest, "ledger": {"table": str(table), "status": candidate["status"], **location},
         "original": original, "original_identity": original_identity,
         "archive_dir": archive_dir, "evidence": evidence,
         "gap": gap.strip(), "workdir": project_reference(workdir), "verifier": verification,
-        "rules": ["docs/project-operating-rules.md#逐件执行", "docs/static-acceptance.md#一件怎么验",
-                  "tools/reverse_acceptance/README.md#运行"],
+        "rules": [f"{OPERATING_RULES}#逐件执行"],
     }
 
 
@@ -425,14 +403,41 @@ def card(args):
                    index=args.index, gap=args.gap, original=args.original))
 
 
+def read_rule_section(reference, *, include_subsections=False):
+    filename, separator, title = reference.partition("#")
+    path = project_path(filename)
+    if not separator or not title or not path or path.suffix.lower() != ".md":
+        raise ValueError("规则章节请使用项目内 Markdown 路径#完整标题")
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    headings = []
+    fence = ""
+    for index, line in enumerate(lines):
+        marker = MARKDOWN_FENCE.match(line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+            continue
+        if marker:
+            fence = marker[1]
+        elif heading := MARKDOWN_HEADING.match(line):
+            headings.append((index, len(heading[1]), re.sub(r"\s+#+$", "", heading[2])))
+
+    matches = [index for index, (_, _, name) in enumerate(headings) if name == title]
+    if len(matches) != 1:
+        raise ValueError(f"规则标题须唯一匹配，找到 {len(matches)} 处：{reference}")
+    match = matches[0]
+    start, level, _ = headings[match]
+    end = next((line for line, depth, _ in headings[match + 1:]
+                if not include_subsections or depth <= level), len(lines))
+    return "\n".join(lines[start:end]).rstrip()
+
+
 def show_role(args):
-    heading = ROLE_SECTIONS[args.role]
-    source = (ROOT / "docs/project-operating-rules.md").read_text(encoding="utf-8-sig")
-    sections = re.split(r"(?m)(?=^#{1,3} )", source)
-    section = next((part for part in sections if part.startswith(f"### {heading}\n")), None)
-    if section is None:
-        raise ValueError(f"共享流程缺少角色段落 {heading}")
-    print(section.rstrip())
+    if args.section:
+        print(read_rule_section(args.section))
+    else:
+        reference = f"{OPERATING_RULES}#{ROLE_SECTIONS[args.role]}"
+        print(read_rule_section(reference, include_subsections=args.role != "item"))
 
 
 def summarize_report(data, report, limit):
@@ -504,8 +509,10 @@ def main():
     task.add_argument("--gap", help="本轮缺口，覆盖派工记录中的 gap")
     task.add_argument("--original", help="改用已定位的本件原件或按所列位置提取的成员")
     task.set_defaults(run=card)
-    role = commands.add_parser("role", help="show only the requested workflow section")
-    role.add_argument("role", choices=ROLE_SECTIONS)
+    role = commands.add_parser("role", help="show a role or one exact Markdown section")
+    target = role.add_mutually_exclusive_group(required=True)
+    target.add_argument("role", nargs="?", choices=ROLE_SECTIONS)
+    target.add_argument("--section", metavar="路径#完整标题", help="只输出指定章节的正文")
     role.set_defaults(run=show_role)
     report = commands.add_parser("show", help="summarize an existing item or managed diff report")
     report.add_argument("report", type=Path)

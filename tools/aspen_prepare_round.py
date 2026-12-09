@@ -22,6 +22,7 @@ API = f"https://api.github.com/repos/{REPO}"
 FAMILY = "tools/reverse_acceptance"
 ENTRY = f"{FAMILY}/verify.py"
 REQUIREMENTS = f"{FAMILY}/requirements.txt"
+README = f"{FAMILY}/README.md"
 HELPER = "handoff/assignments/check-native-coverage.py"
 CACHE = Path(".local/aspen-verifier")
 RECEIPT = "startup_preparation"
@@ -78,8 +79,8 @@ def main_files(commit):
         if (item["type"] != "blob" or item["mode"] not in {"100644", "100755"}
                 or not GIT_SHA.fullmatch(item["sha"]) or not safe_name(name)):
             raise ValueError(f"主干验收器清单含不支持的文件：{name}")
-    if len({name.casefold() for name in files}) != len(files) or not {ENTRY, REQUIREMENTS} <= files.keys():
-        raise ValueError("主干验收器清单存在路径冲突或缺少入口、依赖清单")
+    if len({name.casefold() for name in files}) != len(files) or not {ENTRY, REQUIREMENTS, README} <= files.keys():
+        raise ValueError("主干验收器清单存在路径冲突或缺少入口、依赖清单、版本说明")
     return files
 
 
@@ -211,7 +212,7 @@ def prepared(dispatch):
             or not isinstance(commit, str) or not GIT_SHA.fullmatch(commit)
             or dispatch.get("verifier") != (CACHE / commit / ENTRY).as_posix()
             or not isinstance(receipt.get("files"), dict)
-            or not {ENTRY, REQUIREMENTS, HELPER} <= receipt["files"].keys()
+            or not {ENTRY, REQUIREMENTS, README, HELPER} <= receipt["files"].keys()
             or dispatch.get("verifier_sha256") != receipt["files"][ENTRY]
             or not isinstance(identity, dict) or identity.get("unavailable_files") != []
             or not FILE_SHA.fullmatch(str(identity.get("source_tree_sha256")))
@@ -219,7 +220,9 @@ def prepared(dispatch):
             or not isinstance(receipt.get("python_version"), str)
             or not all(safe_name(name) and isinstance(digest, str) and FILE_SHA.fullmatch(digest)
                        for name, digest in receipt["files"].items())):
-        raise ValueError("本轮派工表缺少有效开工准备结果，请主控运行 tools/aspen_prepare_round.py")
+        raise ValueError("本轮派工表缺少有效开工准备结果。请主控对仍开放的旧派工运行 "
+                         "tools/aspen_prepare_round.py --dispatch <派工表> 后重试；"
+                         "已结案轮次需通过已准备的开放轮次重新派工。")
     return receipt
 
 
@@ -230,11 +233,6 @@ def self_check(dispatch, root):
     if probe(dispatch.get("python"), snapshot)["python"] != receipt.get("python_version"):
         raise ValueError("Python 版本已变化，请主控重新运行开工准备")
     return {"status": "passed"}
-
-
-def uses_preparation(dispatch):
-    entry = dispatch.get("verifier")
-    return RECEIPT in dispatch or isinstance(entry, str) and Path(entry).is_relative_to(CACHE)
 
 
 def prepare(path, python):

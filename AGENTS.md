@@ -11,7 +11,7 @@
 | 逐件执行、独立复核、验收归档 | 按任务卡读取相应的[角色章节](docs/project-operating-rules.md#逐件派工与交接)和适用判据 |
 | DSH 工具 Issue | [工具 Issue 派工](docs/dsh-tool-issue-workflow.md) |
 
-逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch`，取得本件身份核对、成果目录和已有缺口。用同一脚本的 `role item` 只取逐件段落，主控、复核、归档分别用 `controller`、`review`、`archive`。需要解释缺口时再打开对应报告或回执。
+逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch` 领卡并自动自检。开工读本件卡、同一脚本 `role item` 输出的逐件段落和 `evidence.report` 指向的已有报告。其他角色用 `controller`、`review`、`archive`。按实际工作阶段用 `role --section '路径#完整标题'` 取适用章节。需要选择验收路线时，依项目判据和任务卡 `verifier.readme` 指向的固定版说明处理。
 
 ### 不可省略的约束
 

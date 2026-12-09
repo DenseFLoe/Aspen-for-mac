@@ -8,20 +8,15 @@
 
 需要 Python 3.11 或更新版本。PE 的指令、资源和 Office 的 VBA 核对使用 [requirements.txt](../../tools/reverse_acceptance/requirements.txt) 中的固定依赖。CLR 方法比较要求 PowerShell 7.2（.NET 6）或更新版本，并使用 .NET 元数据读取器。需要重新编译的专项在临时目录工作。待验目录里的构建脚本和待验程序均不执行。
 
-以下 PowerShell 命令在仓库根目录运行。示例核验 Aspen V15 安装目录里的 `apdelayload.lib` 和仓库中该件的归档。安装位置有变化时调整 `$original`。
+主控在选件前用[开工准备脚本](../../docs/project-operating-rules.md#主控派工)固定入口和 Python，执行方领卡时自动自检。从项目根运行以下示例。将任务卡 JSON 转换为 PowerShell 对象 `$card`，并将 `$delivery` 设为本次核验的冻结交付路径。包内件的 `original` 为空时，按任务卡登记的外层原件和成员位置提取待验成员，再用 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch --original $member` 核对并重新领卡，其中 `$member` 是提取件的路径。若复验历史归档且本机没有副本，先按报告记录的版本取回交付并核对指纹。
 
 ```powershell
-$tool = 'tools/reverse_acceptance/verify.py'
-$original = Join-Path $env:ProgramFiles 'AspenTech/APrSystem V15.0/Engine/Lib/apdelayload.lib'
-$logical = '[ProgramFiles64Folder]/AspenTech/APrSystem V15.0/Engine/Lib/apdelayload.lib'
-$delivery = (Resolve-Path -LiteralPath "逆向成果/静态验收通过/Plus/$logical").Path
-$sha = 'd8c809c76f202e0df54bbc6315f0b16ce5840771099533988bdde0a5727b8afb'
-python -B $tool item --original $original --sha256 $sha --delivery $delivery --product Plus --original-path $logical
+& $card.verifier.python -B -X utf8 $card.verifier.entry item `
+  --original $card.original --sha256 $card.sha256 --delivery $delivery `
+  --product $card.ledger.product --original-path $card.ledger.original_path
 ```
 
-新环境可用 `python -m pip install -r tools/reverse_acceptance/requirements.txt` 安装 Python 依赖。`--rebuilt` 接受已有 CLR 回编件。`--assembler` 接受 COFF 和原生 PE 回编使用的受信 Windows Zig 0.13.0。需要核对导入提供方的导出节时，同时传入 `--provider <原版 DLL> --provider-sha256 <清单指纹>`。未提供时，使用方可见的槽读取、跳板和调用证据仍会列出。
-
-在 Windows 上使用嵌入式 Python 时，先用实际执行验收器的解释器运行 `python -B -c "import iced_x86"` 检查依赖。若模块已安装但无法导入，检查该解释器的 `sys.path` 和嵌入式配置。若该配置允许读取 `PYTHONPATH`，可在当前 PowerShell 会话把它指向现有依赖目录。否则使用能导入这些依赖的项目解释器。
+开工准备报告依赖缺失或版本不符时，由主控用实际解释器和本轮快照内的 `requirements.txt` 修复，再重跑准备。`--rebuilt` 接受已有 CLR 回编件。`--assembler` 接受 COFF 和原生 PE 回编使用的受信 Windows Zig 0.13.0。需要核对导入提供方的导出节时，同时传入 `--provider <原版 DLL> --provider-sha256 <清单指纹>`。未提供时，使用方可见的槽读取、跳板和调用证据仍会列出。
 
 若原生导出回编报告 Zig `AccessDenied`、`Permission denied` 或 `FailedToEmit`，检查当前工作盘的写权限。在专用 PowerShell 会话内，将 `TEMP` 和 `TMP` 指向可写的临时目录，将 `LOCALAPPDATA` 指向可写的 Zig 缓存位置，再运行原命令。原生导出回编子进程会继承这三个变量，`ZIG_*CACHE_DIR` 不在其传递列表中。
 
