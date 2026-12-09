@@ -1,0 +1,35 @@
+# 20261209-dsh-0900 DevExpress.Pdf.v23.2.Core.dll 门槛实测记录（固定验收器 1.11）
+
+原件 C:\Program Files\AspenTech\AprSystem V15.0\GUI\Xeq\DevExpress.Pdf.v23.2.Core.dll
+SHA-256 665edb93a772a69d2773927b92e0628cb43c0918bf21bb6226acffc11d7c7e77  5,148,264 bytes
+
+ildasm 6.0.0 (work/20261208-dsh-2200/item-net-amosnl-7cad/tools/runtimes/native/ildasm.exe, SHA-256 56718d92dccd935dc01f690e93402eb62f16ee6797dd97444a1ca96ef919cdd9)
+ 命令: ildasm /OUT=orig.il <原件>
+ 结果: orig.il 36,279,548 bytes  675,377 行  SHA-256 30ccd972d4c0e662ecd8a4ef7902388fd65045f731bf7ba60a32093353c08de7
+ 统计: 20,157 个 cil managed 方法 / 2,581 个 .class / 3,619 处 .custom / 2,274 处 .try / 211 处 ldtoken / 171 处 switch /
+       23,458 处 valuetype / 5,045 行嵌套类型 '/' / 46,990 行含泛型 '<' / 4 条 .module extern / 4 个 .mresource
+ 资源导出: DevExpress.Pdf.LocalizationRes.resources 20,762 / DevExpress.Pdf.Text.bidiData.bin 65,536 /
+           ...CompositeFonts.charsets.bin 157,463 / ...CompositeFonts.encodings.bin 1,744,896
+
+managed_il.check() 门槛顺序实测（直接调用验收器模块）:
+  name=DevExpress.Pdf.v23.2.Core.dll -> inconclusive  reason="unsupported original DLL name"
+  name=DevExpress.Pdf.dll            -> inconclusive  reason="build input size limit"   (MAX_SOURCE=1,048,576 < 36,279,548)
+
+managed_il._source() 方言实测:
+  全量 IL / 前 3000 行 -> Unsupported "unsupported string, escape or comment"
+  首个触发行 470: "      IL_0002:  ldfld      uint8[] DevExpress.Office.Tsp.TsaClient/'<>c__DisplayClass10_0'::requestBytes"（嵌套类型分隔符 '/'）
+
+ilasm 自测（固定 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\ilasm.exe 4.8.4161.0，SHA-256 486be223bcf745332cb86a2b0bb3399e5bc89fc2c31c4b3ac6a9ea13cf82fb3f）:
+  需把 4 个资源文件放到与 source.il 同一工作目录；命令 ilasm /quiet /dll /output:rt-check.dll source.il
+  结果 exit 0，rt-check.dll 5,179,904 bytes（> 原件 5,148,264；长度不同即 _compare_images 判 "different PE layout"）
+  该次产物 SHA-256 c9a2cc9efb35142ebaff987c174ffb300e394ca3e3cb0b7bd034fce187eaaa46（含构建时间戳，逐次不同）
+
+managed.check(原件, 回编件) 复核（不经 managed-il 门槛）:
+  status inconclusive; identical_file false; normalized_metadata_equal false
+  methods 20,209/20,209；method_comparisons = {matching_projection_metadata_unverified: 1667, method_difference: 18542}
+  findings: metadata_differences_require_review / execution_context_changed(cli_flags 9 vs 1) /
+            managed_resource_directory_changed(1,988,688 vs 1,988,673) / managed_field_initializers_changed / method_difference x18542
+  例: 06004a3e -> 06002c1b（MethodDef token 重编号）, locals 签名 070115128095020E02 vs 0701151280D1020E02
+
+强名称: 原件签名经 mscoree StrongNameSignatureVerificationEx 强制验证 True；
+        公钥 SHA-256 a9d094282c5885cf6afbe4a79d7318318880e57f8cb9262d4d29391528308e1c（原件与回编件一致）

@@ -1,0 +1,1239 @@
+--- a/tools/reverse_acceptance/ManagedEvidence.cs
++++ b/tools/reverse_acceptance/ManagedEvidence.cs
+@@ -256,8 +256,9 @@
+         }
+     }
+ 
+-    static string MetadataDigest(PEReader pe, MetadataReader r)
+-    {
++    static string MetadataDigest(PEReader pe, MetadataReader r, out int mvidFileOffset)
++    {
++        mvidFileOffset = -1;
+         byte[] bytes = pe.GetMetadata().GetContent().ToArray();
+         // RVA is a physical locator. Every MethodDef body is checked separately.
+         int start = r.GetTableMetadataOffset(TableIndex.MethodDef);
+@@ -273,6 +274,13 @@
+             int index = MetadataTokens.GetHeapOffset(mod.Mvid);
+             int offset = checked(r.GetHeapMetadataOffset(HeapIndex.Guid) + 16*(index-1));
+             Array.Clear(bytes,offset,16);
++            // The whole-PE proof accepts only a complete one-GUID heap in an
++            // ordinary, non-EnC module. Other layouts keep the component digest
++            // above but do not supply a byte-normalization range.
++            if (index == 1 && r.GetHeapSize(HeapIndex.Guid) == 16 && mod.Generation == 0 &&
++                mod.GenerationId.IsNil && mod.BaseGenerationId.IsNil &&
++                r.GetTableRowCount(TableIndex.EncLog) == 0 && r.GetTableRowCount(TableIndex.EncMap) == 0)
++                mvidFileOffset = checked(pe.PEHeaders.MetadataStartOffset + offset);
+         }
+         return Hash(bytes);
+     }
+@@ -607,8 +615,21 @@
+             catch(Exception e) { row["kind"]="invalid"; row["reason"]=e.GetType().Name + ": " + e.Message; }
+         }
+         var ch=pe.PEHeaders.CorHeader;
++        string metadata = MetadataDigest(pe,r,out int mvidFileOffset);
++        string assemblyVersion = null, publicKeyDigest = null;
++        try {
++            if (r.IsAssembly) {
++                var assembly = r.GetAssemblyDefinition();
++                assemblyVersion = assembly.Version.ToString();
++                if ((assembly.Flags & AssemblyFlags.PublicKey) != 0 && !assembly.PublicKey.IsNil)
++                    publicKeyDigest = Hash(r.GetBlobBytes(assembly.PublicKey));
++            }
++        }
++        catch (BadImageFormatException) { /* Unavailable observation for the whole-image profile. */ }
+         return new {
+-            sha256=hash, metadata=MetadataDigest(pe,r), methods=rows, types=r.TypeDefinitions.Count,
++            sha256=hash, metadata, mvid_file_offset=mvidFileOffset,
++            assembly_version=assemblyVersion, assembly_public_key_sha256=publicKeyDigest,
++            methods=rows, types=r.TypeDefinitions.Count,
+             cli_flags=(int)ch.Flags, machine=(int)pe.PEHeaders.CoffHeader.Machine, pe_magic=(int)pe.PEHeaders.PEHeader.Magic,
+             managed_entry=ch.EntryPointTokenOrRelativeVirtualAddress, native_header=ch.ManagedNativeHeaderDirectory.Size,
+             vtable_fixups=ch.VtableFixupsDirectory.Size, code_manager=ch.CodeManagerTableDirectory.Size,
+--- a/tools/reverse_acceptance/README.md
++++ b/tools/reverse_acceptance/README.md
+@@ -21,7 +21,7 @@
+ python -B $tool item --original $original --sha256 $sha --delivery $delivery --product Plus --original-path $logical
+ ```
+ 
+-新环境可用 `python -m pip install -r tools/reverse_acceptance/requirements.txt` 安装 Python 依赖。`--rebuilt` 接受已有 CLR 回编件。`--assembler` 接受 COFF 及原生导出回编使用的受信 Windows Zig 0.13.0。需要核对导入提供方的导出节时，同时传入 `--provider <原版 DLL> --provider-sha256 <清单指纹>`。未提供时，使用方可见的槽读取、跳板和调用证据仍会列出。
++新环境可用 `python -m pip install -r tools/reverse_acceptance/requirements.txt` 安装 Python 依赖。`--rebuilt` 接受已有 CLR 回编件。`--assembler` 接受 COFF 和原生 PE 回编使用的受信 Windows Zig 0.13.0。需要核对导入提供方的导出节时，同时传入 `--provider <原版 DLL> --provider-sha256 <清单指纹>`。未提供时，使用方可见的槽读取、跳板和调用证据仍会列出。
+ 
+ 在 Windows 上使用嵌入式 Python 时，先用实际执行验收器的解释器运行 `python -B -c "import iced_x86"` 检查依赖。若模块已安装但无法导入，检查该解释器的 `sys.path` 和嵌入式配置。若该配置允许读取 `PYTHONPATH`，可在当前 PowerShell 会话把它指向现有依赖目录。否则使用能导入这些依赖的项目解释器。
+ 
+@@ -45,6 +45,8 @@
+ 
+ 1. **既有整件验收回放。** 验收器保管独立于交付的[受信档案指纹](accepted_archives.json)。两个初始条目均取自项目固定提交，逐件确认了通过说明、可编辑源码与依据。重算原件 SHA-256、全目录文件名和逐文件 SHA-256。全部相符才复用既有结论；交付发生变化时保留逐文件差异，重新判断。原路径或产品不符时也保留待核。回放继承原判定已记载的差异和适用范围。[受信提交](https://github.com/DenseFLoe/Aspen-for-mac/tree/773260c1033e524cebe000699409f5708bebfda0)
+ 2. **从此次交付的 C# 源码独立回编。** 适用于固定 Roslyn 和 .NET Framework 引用即可编出的 DLL。只接收 `fresh-cs/` 目录第一层的 C# 源码，用固定参数、引用和编译工具在新目录生成 DLL，再比较整份 PE 的每个字节。以 `--product` 和 `--original-path` 指定原件的受信身份。确认源码指纹、说明、程序集版本和全目录范围后可给出新交付的整件通过。不同编译器、依赖、签名或构建布局可能导致同等行为的源码无法通过此路线，此时返回待核。本机未安装已核对的编译器或引用版本时也返回待核。编译参数和限额见 [fresh_cs.py](fresh_cs.py)。
++3. **从 IL 独立回编并核对纯托管 DLL。** 使用 `managed-il/` 交付。验收器调用固定的 Windows .NET Framework ILAsm，在独立目录编译交付源码，再对同一次实际生成的 DLL 核对方法 IL、异常处理、字段初始值、元数据和资源。按字段位置核实并记录允许的构建差异。对当前布局或工具不能证明的差异保留待核。
++4. **从指令汇编独立回编原生 PE。** 使用 `native-asm/` 交付，将重新汇编的代码填入交付镜像的预留区。分别核对原件的可执行区指令边界、可达范围以及全文件字节。每条可执行指令都来自经过语法检查的可编辑汇编。只包含覆盖表、历史回执或以 `.byte` 等伪指令回放机器码的交付无法取得这项整件依据。
+ 
+ 新 C# 交付中，根目录放 `<原文件名>.md`，例如 `Example.dll.md`。以下为新格式的具名字段，值应来自受信清单和实际源码。字段逐行书写，值完整匹配。可在其他行补充版本说明、操作与代码说明。
+ 
+@@ -65,6 +67,16 @@
+ Source: fresh-cs/Example.cs
+ Source SHA-256: <这份源码的小写 SHA-256>
+ ```
++
++### IL 和原生汇编的交付说明
++
++这两条路径需要使用 `--product`、`--original-path` 和根目录 `<原文件名>.md`。采用上面的具名字段，`Evidence` 分别写 `managed_il_equivalent_rebuild` 或 `native_pe_instruction_reassembly_and_coverage`。`Verification profile` 使用各路径规定的值。IL 交付写 `Assembly version`，原生汇编交付可以省略。每个参加重编的输入，包括数据文件，附随 `原文件名.扩展名.md`，记录交付内相对路径和 SHA-256。验收范围按这份目录的全部文件计算，工作日志和无关文件放在交付目录之外。
++
++IL 配置为 `framework48-ilasm-pe32-managed-dll-same-layout-v1`。交付受限的文本 IL 到 `managed-il/source.il`，`.module` 使用实际 DLL 文件名。嵌入资源用 `.mresource public 名称.bin {}` 或 `.mresource private 名称.resources {}` 声明，文件来自 `managed-il/resources/`，支持普通 ASCII 文件名。验收器使用固定版本的 Windows Framework ILAsm 和同目录工具文件。普通构建允许的字节差异为 COFF 时间戳及独占单槽的模块版本标识。工具版本变化、混合程序集或布局差异需要其他证据。
++
++签有受支持 RSA 强名称的原件可用单行 `.publickey = (十六进制字节)` 从同一公钥生成延迟签名回编件。验收器强制验证原签名，核对公钥、签名槽的边界、校验和和 CLR 标志，并只允许这些签名相关字段与上面的构建字段发生实测差异。回执保留原件、回编件及比较所用派生内容的指纹，以及每处归一字段。延迟签名只用于整件静态等价，运行和发行仍需有效签名。
++
++原生汇编配置为 `native-pe-zig-att-v1`。按 PE 节表中从 1 开始的索引，为每个可执行节提供 `native-asm/section-<索引>.s`，源文件使用 AT&T 指令与 `.L` 本地标签。交付同时附 `native-asm/image-without-code.bin`，保持 PE 的完整文件大小，将这些节在文件中对应的 `VirtualSize` 范围清零，保留头、数据、资源和节末填充。验收器从 PE 节表重算范围，并只接受可识别的节末填充。提供已核对的 `zig.exe` 给 `--assembler`。受支持的普通 x86/x64 PE 从入口、代码导出及 x64 运行时函数入口检查直接控制流。包含待核间接转移、TLS 回调、CLR 或未归属代码的布局保留待核。
+ 
+ ## 已有交付的专项
+ 
+--- a/tools/reverse_acceptance/coff.py
++++ b/tools/reverse_acceptance/coff.py
+@@ -92,12 +92,12 @@
+     return data[start:start + length]
+ 
+ 
+-def _parse(data):
+-    """Decode ordinary AMD64 COFF with short section names and simple auxiliary records."""
++def _parse(data, expected_machine=0x8664):
++    """Decode ordinary COFF with short section names and simple auxiliary records."""
+     if len(data) > MAX_OBJECT:
+         raise ValueError("COFF exceeds the object size limit")
+     machine, count, _, symoff, nsyms, optional, flags = struct.unpack_from("<HHIIIHH", data)
+-    if (machine, optional, flags) != (0x8664, 0, 0) or not 0 < count <= 96:
++    if (machine, optional, flags) != (expected_machine, 0, 0) or not 0 < count <= 96:
+         raise ValueError("unexpected COFF architecture, optional header, flags or section count")
+     symend = symoff + nsyms * 18
+     if nsyms > 65536:
+--- a/tools/reverse_acceptance/managed.py
++++ b/tools/reverse_acceptance/managed.py
+@@ -211,6 +211,9 @@
+     families = []
+     for side, sample in (("original", a), ("rebuilt", b)):
+         index = defaultdict(list)
++        metrics[side + "_mvid_file_offset"] = sample.get("mvid_file_offset")
++        metrics[side + "_assembly_version"] = sample.get("assembly_version")
++        metrics[side + "_public_key_sha256"] = sample.get("assembly_public_key_sha256")
+         family = Counter()
+         kinds = Counter()
+         for row in sample["methods"]:
+--- /dev/null
++++ b/tools/reverse_acceptance/managed_il.py
+@@ -0,0 +1,363 @@
++"""Reassemble managed-il/source.il and compare the entire resulting PE.
++
++The input grammar below admits ordinary Framework IL declarations and symbolic
++instructions. Each directive/instruction occupies a line (braces can share it).
++The only file input in the language is an empty embedded manifest-resource
++declaration, with its plain basename supplied in managed-il/resources/.
++"""
++from __future__ import annotations
++
++import hashlib
++import ctypes
++import os
++from pathlib import Path, PureWindowsPath
++import re
++import stat
++import struct
++import subprocess
++import tempfile
++
++try:
++    from . import managed
++except ImportError:
++    import managed
++
++
++PROFILE = "framework48-ilasm-pe32-managed-dll-same-layout-v1"
++SCOPE = "fresh editable IL, managed definitions and entire same-layout PE"
++FRAMEWORK = Path("C:/Windows/Microsoft.NET/Framework64/v4.0.30319")
++PINNED = {
++    "ilasm.exe": "486be223bcf745332cb86a2b0bb3399e5bc89fc2c31c4b3ac6a9ea13cf82fb3f",
++    "ilasm.exe.config": "d1e116f59c6cf832090da36f95725827a7f5edb3173cbce13ffedc4fb6b61d2e",
++    "mscorpe.dll": "440513cb33b8763d31ab8be7de70ee5e6b7804c151bf11c9d5b5ffd348751a32",
++    "mscorpehost.dll": "7cb6695245bb4c5e12b6ff1e6b7b8d0bfa5a5e01a6baa7d90b8df0b0939e7dea",
++}
++MAX_SOURCE = 1 << 20
++MAX_RESOURCES = 16 << 20
++MAX_IMAGE = 32 << 20
++ID = r"[A-Za-z_][A-Za-z_0-9]*"
++NAME = rf"{ID}(?:\.{ID})*"
++MEMBER = rf"(?:{ID}|\.c?ctor)"
++TYPE = rf"(?:\[{NAME}\])?{NAME}(?:\[\])?&?"
++ARG = rf"{TYPE}(?: +{ID})?"
++ARGS = rf"(?:{ARG}(?: *, *{ARG})*)?"
++METHOD = rf"{MEMBER} *\( *{ARGS} *\)"
++NUM = r"-?(?:0[xX][0-9A-Fa-f]{1,16}|[0-9]{1,19})"
++RESOURCE = re.compile(rf"\.mresource +(public|private) +({NAME}\.(?:resources|bin))")
++HEADER = re.compile("|".join((
++    rf"\.assembly +(?:extern +)?{NAME}",
++    r"\.ver +[0-9]{1,5}(?::[0-9]{1,5}){3}",
++    r"\.hash +algorithm +0[xX][0-9A-Fa-f]{1,8}",
++    r"\.publickeytoken *= *\( *(?:[0-9A-Fa-f]{2} +){7}[0-9A-Fa-f]{2} *\)",
++    rf"\.class +(?:(?:public|private|auto|ansi|abstract|sealed|beforefieldinit|interface|sequential|serializable) +)*{NAME}(?: +extends +{TYPE})?",
++    rf"\.method +(?:(?:public|private|assembly|family|static|instance|hidebysig|specialname|rtspecialname|virtual|newslot|abstract|final) +)*{TYPE} +{METHOD} +cil +managed",
++    rf"\.field +(?:(?:public|private|assembly|family|static|initonly) +)*{TYPE} +{ID}",
++    rf"\.locals +(?:init +)?\( *{ARGS} *\)",
++    r"\.maxstack +[0-9]{1,5}",
++    rf"{ID}:",
++)))
++NO_OPERAND = re.compile(
++    r"(?:nop|break|ret|pop|dup|throw|rethrow|endfinally|endfilter|ldnull|ldlen|"
++    r"add|sub|mul|div(?:\.un)?|rem(?:\.un)?|neg|not|and|or|xor|shl|shr(?:\.un)?|"
++    r"ceq|c(?:gt|lt)(?:\.un)?|ldarg\.[0-3]|ldloc\.[0-3]|stloc\.[0-3]|ldc\.i4\.(?:m1|[0-8])|"
++    r"conv\.(?:i[1248]?|u[1248]?|r[48]|r\.un))"
++)
++INSTRUCTION = re.compile("|".join((
++    rf"(?:ldc\.i[48](?:\.s)?|ldarga?(?:\.s)?|starg(?:\.s)?|ldloca?(?:\.s)?|stloc(?:\.s)?) +{NUM}",
++    rf"(?:br|brtrue|brfalse|beq|b(?:ne|ge|gt|le|lt)(?:\.un)?|leave)(?:\.s)? +{ID}",
++    rf"(?:call|callvirt|newobj) +(?:instance +)?{TYPE} +{TYPE}::{METHOD}",
++    rf"(?:ldfld|stfld|ldsfld|stsfld) +{TYPE} +{TYPE}::{ID}",
++    rf"(?:box|unbox\.any|castclass|isinst|newarr|ldobj|stobj|initobj) +{TYPE}",
++    r'ldstr +"[^"\\\r\n]*"',
++)))
++
++
++class Unsupported(ValueError):
++    """The evidence is outside the available build profile."""
++
++
++def _source(data, name):
++    # Lex once using an intentionally small ASCII dialect. The compiler gets
++    # the validated statements, separated by newlines. No preprocessor,
++    # escapes, file directives, raw bytecode, debug files or linker options.
++    source = data.decode("ascii")
++    if re.search(r"[^\x20-\x7e\t\r\n]", source):
++        raise Unsupported("source contains unsupported control characters")
++    tokens = []
++    for line in source.splitlines():
++        if len(line) > 4096:
++            raise Unsupported("source line too long")
++        parts = []
++        for hit in re.finditer(r'//.*|"[^"\\]*"|[{}]|[^"{}\/]+|.', line):
++            value = hit.group()
++            if value.startswith("//"):
++                break
++            if value in {'"', "/", "\\"}:
++                raise Unsupported("unsupported string, escape or comment")
++            if value in {"{", "}"}:
++                if parts and (text := "".join(parts).strip()):
++                    tokens.append(text)
++                parts = []
++                tokens.append(value)
++            else:
++                parts.append(value if value.startswith('"') else value.replace("\t", " "))
++        if parts and (text := "".join(parts).strip()):
++            tokens.append(text)
++
++    resources = set()
++    public_key = None
++    module_count = 0
++    for i, line in enumerate(tokens):
++        if line in {"{", "}"} or HEADER.fullmatch(line):
++            continue
++        if re.fullmatch(r"\.module +" + re.escape(name), line):
++            module_count += 1
++            continue
++        if match := re.fullmatch(r"\.publickey *= *\( *((?:[0-9A-Fa-f]{2} +)*[0-9A-Fa-f]{2}) *\)", line):
++            if public_key is not None:
++                raise Unsupported("multiple public key declarations")
++            public_key = bytes.fromhex(match[1])
++            _rsa_signature_size(public_key)
++            continue
++        if match := RESOURCE.fullmatch(line):
++            member = match[2]
++            if (len(member) > 120 or PureWindowsPath(member).is_reserved() or
++                    member.casefold() in {entry.casefold() for entry in resources} or
++                    tokens[i+1:i+3] != ["{", "}"] or len(resources) >= 64):
++                raise Unsupported("unsupported or duplicate embedded resource")
++            resources.add(member)
++            continue
++        # A leading label may share an instruction. No other directive or
++        # operand can follow an instruction unless it is itself operand-free.
++        body = re.sub(rf"^{ID}: +", "", line)
++        if INSTRUCTION.fullmatch(body) or all(NO_OPERAND.fullmatch(op) for op in body.split()):
++            continue
++        raise Unsupported(f"unsupported IL statement {i+1}")
++    if module_count != 1:
++        raise Unsupported("expected one module declaration matching the original filename")
++    return ("\n".join(tokens) + "\n").encode("ascii"), resources, public_key
++
++
++def _sha(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def _rsa_signature_size(key):
++    # Strong-name public-key header, CAPI PUBLICKEYSTRUC, RSAPUBKEY, modulus.
++    if len(key) < 32:
++        raise Unsupported("short strong-name public key")
++    algorithm, digest, size, kind, ver, reserved, key_alg, magic, bits, exponent = struct.unpack_from(
++        "<IIIBBHIIII", key)
++    if ((algorithm, digest, size, kind, ver, reserved, key_alg, magic) !=
++            (0x2400, 0x8004, len(key)-12, 6, 2, 0, 0x2400, 0x31415352)
++            or bits not in {1024, 2048, 3072, 4096} or len(key) != 32 + bits//8
++            or exponent < 3 or exponent % 2 != 1 or not key[32] & 1 or not key[-1] & 128):
++        raise Unsupported("unsupported RSA strong-name public key")
++    return bits // 8
++
++
++def _verified_signature(path):
++    # Both BOOLEANs are one byte. Force verification even when CLR registry
++    # policy would otherwise skip it; require confirmation that it took place.
++    verify = ctypes.WinDLL(str(FRAMEWORK.parents[2] / "System32/mscoree.dll")).StrongNameSignatureVerificationEx
++    verify.argtypes = [ctypes.c_wchar_p, ctypes.c_ubyte, ctypes.POINTER(ctypes.c_ubyte)]
++    verify.restype = ctypes.c_ubyte
++    was_verified = ctypes.c_ubyte()
++    return bool(verify(str(path), 1, ctypes.byref(was_verified)) and was_verified.value == 1)
++
++
++def _signing_fields(data, signature_size, signed):
++    import pefile
++    with pefile.PE(data=data, fast_load=True) as pe:
++        header = pe.OPTIONAL_HEADER
++        if (header.Magic != 0x10b or len(header.DATA_DIRECTORY) != 16 or
++                header.DATA_DIRECTORY[4].VirtualAddress or header.DATA_DIRECTORY[4].Size):
++            raise Unsupported("unsupported signed PE or Authenticode directory")
++
++        def offset(rva, size):
++            matches = [s.PointerToRawData + rva - s.VirtualAddress for s in pe.sections
++                       if s.VirtualAddress <= rva and rva + size <=
++                       s.VirtualAddress + min(s.Misc_VirtualSize, s.SizeOfRawData)]
++            if len(matches) != 1 or not header.SizeOfHeaders <= matches[0] <= len(data) - size:
++                raise Unsupported("ambiguous or unmapped CLR file range")
++            return matches[0]
++
++        cli = header.DATA_DIRECTORY[14]
++        if cli.Size != 72:
++            raise Unsupported("unsupported CLR header")
++        cor = offset(cli.VirtualAddress, 72)
++        flags, = struct.unpack_from("<I", data, cor + 16)
++        rva, size = struct.unpack_from("<II", data, cor + 32)
++        if flags != (9 if signed else 1) or size != signature_size:
++            raise Unsupported("expected matching full/delay-signature slot and ordinary IL-only flags")
++        sn = offset(rva, size)
++        if any(data[sn:sn+size]) != signed:
++            raise Unsupported("strong-name slot contents disagree with flags")
++        checksum = header.get_field_absolute_offset("CheckSum")
++        if header.CheckSum and header.CheckSum != pe.generate_checksum():
++            raise Unsupported("PE checksum is neither zero nor the computed checksum")
++        return {"pe_checksum": (checksum, 4), "clr_strong_name_bit": (cor + 16, 1),
++                "strong_name_signature": (sn, size)}
++
++
++def _regular(path, directory=False):
++    info = path.lstat()
++    return (not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT and
++            (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode)))
++
++
++def _read(path, limit):
++    if not _regular(path):
++        raise Unsupported("linked or special input")
++    with path.open("rb") as stream:
++        data = stream.read(limit + 1)
++    if len(data) > limit:
++        raise Unsupported("build input size limit")
++    return data
++
++
++def _inputs(delivery, name):
++    root = delivery / "managed-il"
++    if not _regular(delivery, True) or not _regular(root, True):
++        raise Unsupported("linked or special build directory")
++    for path in root.iterdir():
++        if path.name == "resources" and _regular(path, True):
++            continue
++        if _regular(path) and (path.name == "source.il" or path.suffix == ".md"):
++            continue
++        raise Unsupported("unexpected managed-il entry")
++    raw = _read(root / "source.il", MAX_SOURCE)
++    code, expected, public_key = _source(raw, name)
++    resources = {}
++    budget = MAX_RESOURCES
++    folder = root / "resources"
++    if folder.exists():
++        for path in folder.iterdir():
++            if not _regular(path):
++                raise Unsupported("linked or special resource entry")
++            if path.suffix == ".md":
++                continue
++            if path.name not in expected:
++                raise Unsupported("undeclared embedded resource")
++            resources[path.name] = _read(path, budget)
++            budget -= len(resources[path.name])
++    if resources.keys() != expected:
++        raise Unsupported("missing embedded resource")
++    return raw, code, resources, public_key
++
++
++def _ranges(data, metrics, side):
++    # Bound both locations independently for each PE. All other bytes,
++    # including the checksum, signatures, tables and heap descriptors, match.
++    if len(data) < 64 or data[:2] != b"MZ":
++        raise Unsupported("invalid PE header")
++    pe, = struct.unpack_from("<I", data, 60)
++    if pe < 64 or data[pe:pe+4] != b"PE\0\0" or pe + 24 > len(data):
++        raise Unsupported("invalid COFF header")
++    mvid = metrics.get(side + "_mvid_file_offset")
++    if type(mvid) is not int or not pe + 24 <= mvid <= len(data) - 16:
++        raise Unsupported("ordinary uniquely-owned MVID unavailable")
++    return {"coff_timestamp": (pe+8, 4), "module_mvid": (mvid, 16)}
++
++
++def _compare_images(original, rebuilt, observed, key, metrics):
++    ranges = _ranges(original, observed, "original")
++    right = _ranges(rebuilt, observed, "rebuilt")
++    if key is not None:
++        signature_size = _rsa_signature_size(key)
++        ranges.update(_signing_fields(original, signature_size, True))
++        right.update(_signing_fields(rebuilt, signature_size, False))
++    if ranges != right or len(original) != len(rebuilt):
++        raise Unsupported("different PE layout")
++    cursor = 0
++    fields = []
++    normalized = bytearray(original)
++    for field, (start, size) in sorted(ranges.items(), key=lambda item: item[1]):
++        if start < cursor or start + size > len(original):
++            raise Unsupported("overlapping or invalid normalization fields")
++        if original[cursor:start] != rebuilt[cursor:start]:
++            raise Unsupported("PE bytes differ outside build fields")
++        fields.append({"name": field, "offset": start, "size": size, "original": original[start:start+size].hex(),
++                       "rebuilt": rebuilt[start:start+size].hex()})
++        normalized[start:start+size] = rebuilt[start:start+size]
++        cursor = start + size
++    if normalized != rebuilt:
++        raise Unsupported("PE bytes differ outside build fields")
++    metrics["normalization_fields"] = fields
++    metrics["normalized_original_sha256"] = _sha(normalized)
++    return bytes(normalized)
++
++
++def check(original: bytes, delivery: Path, name: str) -> dict:
++    metrics = {"profile": PROFILE, "original_sha256": _sha(original)}
++    result = {"status": "inconclusive", "scope": SCOPE, "metrics": metrics, "findings": []}
++    try:
++        if not isinstance(name, str) or not re.fullmatch(NAME + r"\.dll", name) or len(name) > 160:
++            raise Unsupported("unsupported original DLL name")
++        if not original.startswith(b"MZ") or len(original) > MAX_IMAGE:
++            raise Unsupported("unsupported original image")
++        raw, code, resources, key = _inputs(Path(delivery), name)
++        hashes = {"managed-il/source.il": _sha(raw)}
++        hashes.update({"managed-il/resources/" + k: _sha(v) for k, v in resources.items()})
++        metrics.update(inputs_sha256=hashes, source_sha256={"source.il": _sha(raw)}, compiler_input_sha256=_sha(code))
++        if os.name != "nt" or not all((FRAMEWORK / k).is_file() and _sha((FRAMEWORK / k).read_bytes()) == v
++                                      for k, v in PINNED.items()):
++            raise Unsupported("pinned Windows Framework ILAsm unavailable")
++        metrics["compiler_sha256"] = PINNED["ilasm.exe"]
++        with tempfile.TemporaryDirectory(prefix="aspen-il-proof-") as tmp:
++            scratch = Path(tmp)
++            (scratch / "source.il").write_bytes(code)
++            for member, contents in resources.items():
++                (scratch / member).write_bytes(contents)
++            env = {"SystemDrive": FRAMEWORK.drive, "SystemRoot": str(FRAMEWORK.parents[2]), "WINDIR": str(FRAMEWORK.parents[2]),
++                   "TEMP": tmp, "TMP": tmp}
++            proc = subprocess.run([str(FRAMEWORK / "ilasm.exe"), "/quiet", "/dll", "/output:result.dll", "source.il"],
++                                  env=env, cwd=scratch, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
++                                  stderr=subprocess.DEVNULL, timeout=60)
++            if proc.returncode:
++                raise Unsupported(f"ILAsm rejected this build ({proc.returncode})")
++            output = scratch / "result.dll"
++            rebuilt = _read(output, MAX_IMAGE)
++            metrics.update(rebuilt_sha256=_sha(rebuilt), rebuilt_bytes=len(rebuilt), original_bytes=len(original))
++            comparison = managed.check(original, output)
++            result["managed_comparison"] = comparison
++            # Only the verified signed -> delay-signed pair may resolve this
++            # one diagnostic. Preserve every unrelated finding from both runs.
++            expected = [{"code": "execution_context_changed", "status": "inconclusive", "field": "cli_flags",
++                         "original": 9, "rebuilt": 1}]
++            signed_pair = key is not None and comparison["findings"] == expected and comparison["status"] == "inconclusive"
++            if comparison["status"] != "pass" and not signed_pair:
++                result["status"] = comparison["status"]
++                result["findings"].append({"code": "managed_il_definition_check", "status": comparison["status"]})
++                return result
++            observed = comparison["metrics"]
++            if (observed.get("original_sha256") != metrics["original_sha256"] or
++                    observed.get("rebuilt_sha256") != metrics["rebuilt_sha256"]):
++                raise Unsupported("reader input changed")
++            if key is not None:
++                if not signed_pair or not all(observed.get(side + "_public_key_sha256") == _sha(key)
++                                              for side in ("original", "rebuilt")):
++                    raise Unsupported("expected a signed original and a same-public-key delay-signed build")
++                signed = scratch / "signed-original.dll"
++                signed.write_bytes(original)
++                verified = _verified_signature(signed)
++                metrics["signing"] = {"original_signature_force_verified": verified, "public_key_sha256": _sha(key),
++                                      "rebuilt_signature": "delay-signed, zero signature slot",
++                                      "scope": "static equivalence only"}
++                if not verified:
++                    raise Unsupported("original strong-name signature did not verify")
++            version = observed.get("rebuilt_assembly_version")
++            if not version or observed.get("original_assembly_version") != version:
++                raise Unsupported("assembly version unavailable or different")
++            metrics["assembly_version"] = version
++            normalized = _compare_images(original, rebuilt, observed, key, metrics)
++            if signed_pair:
++                final = managed.check(normalized, output)
++                result["normalized_managed_comparison"] = final
++                if (final["status"] != "pass" or final["metrics"].get("original_sha256") != _sha(normalized)
++                        or final["metrics"].get("rebuilt_sha256") != metrics["rebuilt_sha256"]):
++                    raise Unsupported("normalized signed-pair managed comparison unverified")
++        result["status"] = "pass"
++    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
++        result["findings"].append({"code": "managed_il_proof_unavailable", "reason": str(exc)})
++    return result
+--- /dev/null
++++ b/tools/reverse_acceptance/native_asm.py
+@@ -0,0 +1,261 @@
++"""Rebuild ordinary native x86/x64 PE code from restricted, editable assembly."""
++
++import hashlib
++import os
++import re
++import struct
++import subprocess
++import tempfile
++from pathlib import Path
++
++import pefile
++from iced_x86 import Decoder, FlowControl, OpKind
++
++import coff
++
++
++SCOPE = "native PE instruction reassembly and executable coverage"
++PROFILE = "native-pe-zig-att-v1"
++FOLDER = "native-asm"
++TEMPLATE = f"{FOLDER}/image-without-code.bin"
++MAX_IMAGE = 64 << 20
++MAX_CODE = 2 << 20
++MAX_SECTIONS = 8
++MAX_LINES = 65536
++MACHINES = {0x14C: (32, 0x10B, "x86-windows-gnu"), 0x8664: (64, 0x20B, "x86_64-windows-gnu")}
++LABEL = r"\.L[A-Za-z0-9_]{1,64}"
++MNEMONICS = coff.MNEMONICS | set("""
++    int3 calll jmpq jmpl jnb jnae jbe jnbe jnle jnl js jns jo jno jnp jpe jpo jc jnc
++    pushl popl leave leaveq movzbl movzwl movzbq movzwq movslq subss addss cmpq
++    shlb shlw shll shrl shrq sarb sarw sarl sall salq imull imulq
++""".split())
++BRANCH = re.compile(r"(?:call[lq]?|j[a-z]+)")
++STATEMENT = re.compile(r"([a-z][a-z0-9]{0,15})(?:[ \t]+(.+))?")
++
++
++def _layout(original):
++    if len(original) > MAX_IMAGE:
++        raise ValueError("PE exceeds the image limit")
++    with pefile.PE(data=original, fast_load=True) as pe:
++        machine = pe.FILE_HEADER.Machine
++        bits, magic, target = MACHINES[machine]
++        header = pe.OPTIONAL_HEADER
++        if (header.Magic != magic or not 0 < pe.FILE_HEADER.NumberOfSections == len(pe.sections)
++                or len(header.DATA_DIRECTORY) < 15 or not 0 < header.SizeOfHeaders <= len(original)):
++            raise ValueError("unsupported PE headers")
++        if any(header.DATA_DIRECTORY[i].VirtualAddress or header.DATA_DIRECTORY[i].Size for i in (9, 14)):
++            raise ValueError("TLS callbacks and CLR payloads require separate whole-item evidence")
++
++        stored, mapped, code = [], [], []
++        for index, sec in enumerate(pe.sections, 1):
++            start, size = sec.PointerToRawData, sec.SizeOfRawData
++            rva, virtual = sec.VirtualAddress, sec.Misc_VirtualSize
++            span = max(size, virtual)
++            if span:
++                if rva < header.SizeOfHeaders or not rva + span <= header.SizeOfImage:
++                    raise ValueError("section's virtual bounds exceed the image")
++                mapped.append((rva, rva + span))
++            if size:
++                if start < header.SizeOfHeaders or start + size > len(original):
++                    raise ValueError("section's file bounds exceed the image")
++                stored.append((start, start + size))
++            if not sec.Characteristics & (0x20000000 | 0x20):
++                continue
++            if not sec.Characteristics & 0x20000000 or not 0 < virtual <= size:
++                raise ValueError("code section is not entirely backed by stored executable bytes")
++            if any(value not in (0, 0xCC) for value in original[start + virtual:start + size]):
++                raise ValueError("executable section has unclassified data after its virtual end")
++            code.append((index, start, virtual, rva))
++
++        for ranges in (stored, mapped):
++            ranges.sort()
++            if any(end > next_start for (_, end), (next_start, _) in zip(ranges, ranges[1:])):
++                raise ValueError("overlapping PE sections")
++        if not 0 < len(code) <= MAX_SECTIONS or sum(size for _, _, size, _ in code) > MAX_CODE:
++            raise ValueError("executable layout is empty or exceeds the profile limit")
++
++        def bytes_at(rva, size):
++            for sec in pe.sections:
++                delta = rva - sec.VirtualAddress
++                if 0 <= delta and delta + size <= min(sec.SizeOfRawData, sec.Misc_VirtualSize):
++                    off = sec.PointerToRawData + delta
++                    return original[off:off + size]
++            raise ValueError("PE directory refers to data outside mapped section contents")
++
++        roots = {header.AddressOfEntryPoint} - {0}
++        export = header.DATA_DIRECTORY[0]
++        if export.VirtualAddress or export.Size:
++            if not export.VirtualAddress or export.Size < 40:
++                raise ValueError("incomplete export directory")
++            directory = bytes_at(export.VirtualAddress, export.Size)
++            count, _, address = struct.unpack_from("<III", directory, 20)
++            if count > 65536:
++                raise ValueError("export table exceeds the limit")
++            for (rva,) in struct.iter_unpack("<I", bytes_at(address, count * 4) if count else b""):
++                if not rva or export.VirtualAddress <= rva < export.VirtualAddress + export.Size:
++                    continue
++                if any(start <= rva < start + size for _, _, size, start in code):
++                    roots.add(rva)
++                elif not any(start <= rva < end for start, end in mapped):
++                    raise ValueError("export does not refer to mapped data or code")
++
++        functions = []
++        exception = header.DATA_DIRECTORY[3]
++        if exception.VirtualAddress or exception.Size:
++            if bits != 64 or not exception.VirtualAddress or not 0 < exception.Size <= 12 * 65536 or exception.Size % 12:
++                raise ValueError("unsupported exception directory")
++            records = bytes_at(exception.VirtualAddress, exception.Size)
++            for start, end, _ in struct.iter_unpack("<III", records):
++                if not any(rva <= start < end <= rva + size for _, _, size, rva in code):
++                    raise ValueError("runtime function lies outside reconstructed code")
++                functions.append((start, end))
++                roots.add(start)
++
++    return machine, bits, target, code, roots, functions
++
++
++def _source(data):
++    instructions, vetted = 0, []
++    for line_number, raw in enumerate(data.split(b"\n"), 1):
++        if line_number > MAX_LINES or len(raw) > 512:
++            raise ValueError("assembly exceeds the line limit")
++        code = raw.partition(b"#")[0].strip(b" \t\r").decode("ascii")
++        if not code:
++            continue
++        if re.fullmatch(LABEL + ":", code):
++            vetted.append(code)
++            continue
++        row = STATEMENT.fullmatch(code)
++        if not row or row[1] not in MNEMONICS:
++            raise ValueError(f"line {line_number}: expected a single supported instruction, not a directive")
++        operands = row[2]
++        if BRANCH.fullmatch(row[1]):
++            if not operands or not re.fullmatch(LABEL, operands):
++                raise ValueError(f"line {line_number}: expected a direct branch to a local label")
++        elif operands and not coff.ARGUMENTS.fullmatch(operands):
++            raise ValueError(f"line {line_number}: operands are outside the supported syntax")
++        instructions += 1
++        vetted.append(code)
++    if not instructions:
++        raise ValueError("no editable instructions were supplied")
++    return (".text\n" + "\n".join(vetted) + "\n").encode("ascii"), instructions
++
++
++def _assemble(source, compiler, machine, target, scratch):
++    (scratch / "code.s").write_bytes(source)
++    output = scratch / "code.obj"
++    env = {k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "LOCALAPPDATA", "USERPROFILE", "TEMP", "TMP"}}
++    run = subprocess.run([str(compiler), "cc", f"--target={target}", "-x", "assembler", "-g0", "-c", "code.s", "-o", "code.obj"],
++                         cwd=scratch, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
++    if run.returncode:
++        raise ValueError("Zig could not assemble the instruction source: " + run.stderr[-1000:].decode("utf-8", "replace"))
++    with output.open("rb") as stream:
++        sections, _, _, relocations = coff._parse(stream.read(coff.MAX_OBJECT + 1), machine)
++    if any(relocations.values()) or any(payload[0] for name, payload in sections.items() if name != ".text"):
++        raise ValueError("assembly emitted residual relocations or non-code sections")
++    return sections[".text"][2]
++
++
++def _coverage(instructions, roots):
++    if not roots:
++        raise ValueError("no independently identified PE entry point, export or unwind function")
++    reached = set()
++    pending = list(roots)
++    while pending:
++        start = pending.pop()
++        if start in reached:
++            continue
++        if start not in instructions:
++            raise ValueError(f"control transfer to unverified code at RVA 0x{start:x}")
++        reached.add(start)
++        instruction = instructions[start]
++        flow = instruction.flow_control
++        if flow in (FlowControl.CALL, FlowControl.CONDITIONAL_BRANCH, FlowControl.UNCONDITIONAL_BRANCH):
++            if instruction.op0_kind not in (OpKind.NEAR_BRANCH32, OpKind.NEAR_BRANCH64):
++                raise ValueError(f"unresolved transfer at RVA 0x{start:x}")
++            pending.append(instruction.near_branch_target)
++        elif flow not in (FlowControl.NEXT, FlowControl.RETURN):
++            raise ValueError(f"unsupported control transfer at RVA 0x{start:x}")
++        if flow in (FlowControl.NEXT, FlowControl.CALL, FlowControl.CONDITIONAL_BRANCH):
++            pending.append(instruction.next_ip)
++    return reached
++
++
++def check(original, files, assembler, delivery):
++    metrics = {"profile": PROFILE, "artifact_sha256": {}}
++
++    def result(status, code=None, **detail):
++        findings = [{"code": code, **detail}] if code else []
++        return {"scope": SCOPE, "status": status, "findings": findings, "metrics": metrics}
++
++    try:
++        machine, bits, target, sections, roots, functions = _layout(original)
++    except (OSError, ValueError, KeyError, struct.error, pefile.PEFormatError) as exc:
++        return result("inconclusive", "native_asm_unsupported_layout", reason=str(exc))
++
++    required = [TEMPLATE, *(f"{FOLDER}/section-{index}.s" for index, *_ in sections)]
++    missing = sorted(set(required) - files.keys())
++    if missing:
++        return result("inconclusive", "native_asm_missing_evidence", paths=missing)
++
++    def read(name, limit):
++        with files[name].open("rb") as stream:
++            data = stream.read(limit + 1)
++        if len(data) > limit:
++            raise ValueError(f"{name} exceeds the profile limit")
++        metrics["artifact_sha256"][name] = hashlib.sha256(data).hexdigest()
++        return data
++
++    try:
++        rebuilt = bytearray(read(TEMPLATE, MAX_IMAGE))
++        if len(rebuilt) != len(original):
++            return result("inconclusive", "native_asm_template_size")
++        sources = []
++        for index, start, size, rva in sections:
++            if any(rebuilt[start:start + size]):
++                return result("inconclusive", "native_asm_template_contains_code", section=index)
++            vetted, count = _source(read(f"{FOLDER}/section-{index}.s", coff.MAX_SOURCE))
++            sources.append((start, size, rva, vetted, count))
++
++        if assembler is None:
++            return result("inconclusive", "native_asm_pinned_assembler_required")
++        compiler = Path(assembler).resolve(strict=True)
++        if compiler.name.casefold() != "zig.exe" or compiler.is_relative_to(delivery.resolve()):
++            return result("inconclusive", "native_asm_pinned_assembler_required")
++        with compiler.open("rb") as stream:
++            metrics["assembler_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
++        if metrics["assembler_sha256"] != coff.ZIG_SHA256:
++            return result("inconclusive", "native_asm_pinned_assembler_required")
++
++        instructions, pad = {}, set()
++        with tempfile.TemporaryDirectory(prefix="aspen-native-asm-") as temp:
++            for start, size, rva, vetted, count in sources:
++                scratch = Path(temp, f"section-{rva:x}")
++                scratch.mkdir()
++                encoded = _assemble(vetted, compiler, machine, target, scratch)
++                expected = original[start:start + size]
++                if expected != encoded:
++                    return result("inconclusive", "native_asm_code_differs", rva=rva)
++                decoded = list(Decoder(bits, expected, ip=rva))
++                if len(decoded) != count or any(i.is_invalid for i in decoded):
++                    return result("inconclusive", "native_asm_instruction_boundaries_unverified", rva=rva)
++                instructions.update((i.ip, i) for i in decoded)
++                pad.update(i.ip for i in decoded if expected[i.ip-rva:i.next_ip-rva] in (b"\x90", b"\xcc"))
++                rebuilt[start:start + size] = encoded
++
++        ends = {i.next_ip for i in instructions.values()}
++        if any(end not in ends for _, end in functions):
++            return result("inconclusive", "native_asm_unwind_boundary_unverified")
++        reached = _coverage(instructions, roots)
++        unreachable = instructions.keys() - reached - pad
++        if unreachable:
++            return result("inconclusive", "native_asm_code_coverage_incomplete", first_rva=min(unreachable), count=len(unreachable))
++        if rebuilt != original:
++            return result("inconclusive", "native_asm_noncode_image_differs")
++    except (OSError, ValueError, KeyError, struct.error, subprocess.TimeoutExpired) as exc:
++        return result("inconclusive", "native_asm_evidence_unverified", reason=str(exc))
++
++    metrics.update(executable_sections=len(sections), reassembled_bytes=sum(size for _, _, size, _ in sections),
++                   coverage_roots=len(roots), reachable_instructions=len(reached), padding_instructions=len(pad - reached),
++                   reassembled_sha256=hashlib.sha256(rebuilt).hexdigest())
++    return result("pass")
+--- /dev/null
++++ b/tools/reverse_acceptance/test_managed_il.py
+@@ -0,0 +1,227 @@
++"""Real ILAsm end-to-end controls for the managed whole-image proof."""
++from pathlib import Path
++import hashlib
++import os
++import shutil
++import struct
++import subprocess
++import tempfile
++import unittest
++from unittest.mock import patch
++
++try:
++    from . import managed_il
++except ImportError:
++    import managed_il
++
++
++IL = """.assembly extern mscorlib {}
++.assembly Birch { .ver 2:5:0:7 }
++.module Birch.dll
++.mresource private Descriptions.bin {}
++.class public auto ansi Thermo extends [mscorlib]System.Object {
++    .method public static int32 AddOffset(int32 x) cil managed {
++        .maxstack 2
++        ldarg.0
++        ldc.i4.s 27
++        add
++        ret
++    }
++}
++"""
++PAYLOAD = b"This independently supplied resource belongs to the test."
++RESOURCE = "Descriptions.bin"
++
++
++class ManagedILInputTests(unittest.TestCase):
++    def test_unsafe_or_unsupported_inputs_never_invoke_ilasm(self):
++        for clause in (
++            '#include "aux.il"', '.file auxiliary.netmodule', '.mresource public ../other.bin {}',
++            '.mresource public CON.bin {}', '.mresource public OTHER.BIN {}',
++            '.mresource public Local.bin { .file Other.bin at 0 }', '.line 1 "aux.il"',
++            '.emitbyte 0', '/* alternate syntax */', '.module extern Aux.dll',
++            '.mresource public Data.bin {}\n.mresource public DATA.bin {}',
++        ):
++            with self.subTest(clause=clause):
++                with self.assertRaises(managed_il.Unsupported):
++                    managed_il._source((IL + clause + "\n").encode(), "Birch.dll")
++        with tempfile.TemporaryDirectory() as tmp, patch.object(managed_il.subprocess, "run") as spawn:
++            root = Path(tmp, "managed-il")
++            root.mkdir()
++            (root / "source.il").write_text(IL + '#include "aux.il"\n', encoding="ascii")
++            report = managed_il.check(b"MZ", Path(tmp), "Birch.dll")
++            self.assertEqual(report["status"], "inconclusive")
++            spawn.assert_not_called()
++
++    def test_missing_or_undeclared_resource_and_unexpected_script(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp, "managed-il")
++            root.mkdir()
++            (root / "source.il").write_text(IL, encoding="ascii")
++            resources = root / "resources"
++            resources.mkdir()
++            with self.assertRaisesRegex(managed_il.Unsupported, "missing embedded"):
++                managed_il._inputs(Path(tmp), "Birch.dll")
++            (resources / RESOURCE).write_bytes(PAYLOAD)
++            extra = resources / "Unreferenced.bin"
++            extra.write_bytes(b"extra")
++            with self.assertRaisesRegex(managed_il.Unsupported, "undeclared"):
++                managed_il._inputs(Path(tmp), "Birch.dll")
++            extra.unlink()
++            (root / "build.ps1").write_text("", encoding="ascii")
++            with self.assertRaisesRegex(managed_il.Unsupported, "unexpected"):
++                managed_il._inputs(Path(tmp), "Birch.dll")
++
++
++@unittest.skipUnless(os.name == "nt" and (managed_il.FRAMEWORK / "ilasm.exe").is_file()
++                     and shutil.which("pwsh"), "requires Windows Framework ILAsm and PowerShell 7")
++class ManagedILEndToEndTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmp = tempfile.TemporaryDirectory()
++        cls.addClassCleanup(cls.tmp.cleanup)
++        root = Path(cls.tmp.name)
++        (root / "original.il").write_text(IL, encoding="ascii")
++        (root / RESOURCE).write_bytes(PAYLOAD)
++        subprocess.run([str(managed_il.FRAMEWORK / "ilasm.exe"), "/dll", "/output:Birch.dll", "original.il"],
++                       check=True, cwd=root, capture_output=True)
++        cls.original = (root / "Birch.dll").read_bytes()
++        cls.delivery = root / "delivery"
++        cls.code = cls.delivery / "managed-il/source.il"
++        cls.resource = cls.delivery / "managed-il/resources" / RESOURCE
++        cls.resource.parent.mkdir(parents=True)
++
++    def setUp(self):
++        self.code.write_text(IL, encoding="ascii")
++        self.resource.write_bytes(PAYLOAD)
++
++    def examine(self, original=None):
++        return managed_il.check(self.original if original is None else original, self.delivery, "Birch.dll")
++
++    def test_independent_build_equivalent_and_bound(self):
++        # COFF timestamps have one-second resolution. Pick an explicit distinct
++        # value to exercise that range without a timing-dependent test.
++        changed = bytearray(self.original)
++        offset, = struct.unpack_from("<I", changed, 60)
++        struct.pack_into("<I", changed, offset + 8, 123456)
++        out = self.examine(bytes(changed))
++        self.assertEqual(out["status"], "pass", out)
++        self.assertEqual(out["metrics"]["assembly_version"], "2.5.0.7")
++        self.assertEqual(out["metrics"]["inputs_sha256"]["managed-il/resources/" + RESOURCE],
++                         hashlib.sha256(PAYLOAD).hexdigest())
++        self.assertEqual(out["metrics"]["inputs_sha256"]["managed-il/source.il"],
++                         hashlib.sha256(self.code.read_bytes()).hexdigest())
++        fields = out["metrics"]["normalization_fields"]
++        self.assertEqual([field["name"] for field in fields], ["coff_timestamp", "module_mvid"])
++        for field in fields:
++            self.assertNotEqual(field["original"], field["rebuilt"])
++
++    def test_changed_method(self):
++        self.code.write_text(IL.replace("ldc.i4.s 27", "ldc.i4.s 28"), encoding="ascii")
++        report = self.examine()
++        self.assertNotEqual(report["status"], "pass", report)
++        self.assertIn("method_difference", [f["code"] for f in report["managed_comparison"]["findings"]])
++
++    def test_item_binds_source_resource_and_original_note(self):
++        import verify
++        original = Path(self.tmp.name, "Birch.dll")
++        digest = hashlib.sha256(self.original).hexdigest()
++        note = self.delivery / "Birch.dll.md"
++        note.write_text(f"Product: Plus\nOriginal path: Bin/Birch.dll\nOriginal SHA-256: {digest}\n"
++                        f"Assembly version: 2.5.0.7\nVerification profile: {managed_il.PROFILE}\n"
++                        "Scope: whole-pe-static\nEvidence: managed_il_equivalent_rebuild\nStatic gaps: none")
++        self.addCleanup(note.unlink)
++        for path in (self.code, self.resource):
++            relative = path.relative_to(self.delivery).as_posix()
++            doc = path.with_suffix(path.suffix + ".md")
++            doc.write_text(f"Source: {relative}\nSource SHA-256: {hashlib.sha256(path.read_bytes()).hexdigest()}")
++            self.addCleanup(doc.unlink)
++
++        def evaluate():
++            return verify.item(original, digest, self.delivery, product="Plus", original_path="Bin/Birch.dll")
++
++        result = evaluate()
++        self.assertEqual(result.get("basis"), "managed_il_equivalent_rebuild", result)
++        note.write_text(note.read_text().replace("Static gaps: none", "Static gaps: resource undocumented"))
++        self.assertEqual(evaluate()["status"], "inconclusive")
++
++    def test_changed_resource(self):
++        self.resource.write_bytes(PAYLOAD[:-1] + b"?")
++        report = self.examine()
++        self.assertNotEqual(report["status"], "pass", report)
++        self.assertIn("managed_resource_directory_changed",
++                      [f["code"] for f in report["managed_comparison"]["findings"]])
++
++    def test_signed_original_to_public_key_only_with_controls(self):
++        import pefile
++        # Generate a throwaway CAPI key pair on the verifier host. Only the
++        # public-key blob appears in the editable IL delivery.
++        with tempfile.TemporaryDirectory() as td:
++            work = Path(td)
++            make_key = """
++$ErrorActionPreference = 'Stop'
++$p = [System.Security.Cryptography.CspParameters]::new()
++$p.KeyNumber = [System.Security.Cryptography.KeyNumber]::Signature
++$p.Flags = [System.Security.Cryptography.CspProviderFlags]::CreateEphemeralKey
++$r = [System.Security.Cryptography.RSACryptoServiceProvider]::new(1024, $p)
++[IO.File]::WriteAllBytes('priv.snk', $r.ExportCspBlob($true))
++[IO.File]::WriteAllBytes('pub.blob', $r.ExportCspBlob($false))
++$r.Dispose()
++"""
++            def generate():
++                subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", make_key],
++                               check=True, cwd=work, capture_output=True)
++                public = (work / "pub.blob").read_bytes()
++                return struct.pack("<III", 0x2400, 0x8004, len(public)) + public
++
++            def with_key(public):
++                return IL.replace(".ver 2:5:0:7", f".publickey = ({public.hex(' ')})\n.ver 2:5:0:7")
++
++            public = generate()
++            (work / "original.il").write_text(IL, encoding="ascii")
++            (work / RESOURCE).write_bytes(PAYLOAD)
++            subprocess.run([str(managed_il.FRAMEWORK / "ilasm.exe"), "/dll", "/output:Birch.dll",
++                            "/key:priv.snk", "original.il"], check=True, cwd=work, capture_output=True)
++            signed = (work / "Birch.dll").read_bytes()
++            self.code.write_text(with_key(public), encoding="ascii")
++            positive = self.examine(signed)
++            self.assertEqual(positive["status"], "pass", positive)
++            metrics = positive["metrics"]
++            self.assertTrue(metrics["signing"]["original_signature_force_verified"])
++            self.assertEqual(metrics["normalized_original_sha256"], metrics["rebuilt_sha256"])
++            self.assertEqual(positive["normalized_managed_comparison"]["status"], "pass")
++            self.assertEqual({f["name"] for f in metrics["normalization_fields"]},
++                             {"coff_timestamp", "pe_checksum", "module_mvid", "clr_strong_name_bit", "strong_name_signature"})
++
++            # Find the signature independently through the CLR data directory.
++            with pefile.PE(data=signed, fast_load=True) as pe:
++                cor = pe.get_offset_from_rva(pe.OPTIONAL_HEADER.DATA_DIRECTORY[14].VirtualAddress)
++                sn_rva, = struct.unpack_from("<I", signed, cor + 32)
++                signature = pe.get_offset_from_rva(sn_rva)
++            damaged = bytearray(signed)
++            damaged[signature] ^= 1
++            rejected = self.examine(bytes(damaged))
++            self.assertEqual(rejected["status"], "inconclusive", rejected)
++            self.assertFalse(rejected["metrics"]["signing"]["original_signature_force_verified"])
++            self.code.write_text(with_key(generate()), encoding="ascii")
++            rejected = self.examine(signed)
++            self.assertNotEqual(rejected["status"], "pass", rejected)
++            self.assertFalse(rejected["managed_comparison"]["metrics"]["normalized_metadata_equal"])
++
++    def test_changed_native_entry_point_and_optional_header_checksum(self):
++        import pefile
++        pe = pefile.PE(data=self.original, fast_load=True)
++        offsets = [pe.get_offset_from_rva(pe.OPTIONAL_HEADER.AddressOfEntryPoint),
++                   pe.OPTIONAL_HEADER.get_field_absolute_offset("CheckSum")]
++        for offset in offsets:
++            with self.subTest(offset=offset):
++                changed = bytearray(self.original)
++                changed[offset] ^= 1
++                report = self.examine(bytes(changed))
++                self.assertEqual(report["managed_comparison"]["status"], "pass")
++                self.assertEqual(report["status"], "inconclusive")
++                self.assertIn("PE bytes differ", report["findings"][0]["reason"])
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- /dev/null
++++ b/tools/reverse_acceptance/test_native_asm.py
+@@ -0,0 +1,94 @@
++import hashlib
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import tempfile
++import unittest
++
++import native_asm
++import verify
++
++
++ZIG = Path(os.environ.get("ASPEN_TEST_ZIG", "C:/zig_ascii/zig.exe"))
++SOURCE = b"movl $1, %eax\ncmpl $1, %eax\nje .Lreturn\nxorl %eax, %eax\n.Lreturn:\nret\n"
++
++
++@unittest.skipUnless(shutil.which(str(ZIG)), "Windows Zig required for the real PE fixtures")
++class NativeProofTest(unittest.TestCase):
++    def setUp(self):
++        temp = tempfile.TemporaryDirectory()
++        self.addCleanup(temp.cleanup)
++        self.root = Path(temp.name)
++        self.original = self.root / "Widget.dll"
++        self.delivery = self.root / "delivery"
++        self.delivery.mkdir()
++        (self.delivery / native_asm.FOLDER).mkdir()
++
++    def fixture(self, bits):
++        target = "x86_64-windows-gnu" if bits == 64 else "x86-windows-gnu"
++        entry = b"entry" if bits == 64 else b"_entry"
++        (self.root / "fixture.s").write_bytes(b".text\n.globl " + entry + b"\n" + entry + b":\n" + SOURCE)
++        subprocess.run([str(ZIG), "cc", f"--target={target}", "-x", "assembler", "-c", "fixture.s", "-o", "fixture.obj"],
++                       cwd=self.root, check=True, capture_output=True)
++        subprocess.run([str(ZIG), "lld-link", "/dll", "/entry:entry", "/nodefaultlib", "/safeseh:no",
++                        "/out:Widget.dll", "fixture.obj"], cwd=self.root, check=True, capture_output=True)
++        data = self.original.read_bytes()
++        _, _, _, [(index, offset, size, _)], _, _ = native_asm._layout(data)
++        self.original_code = data[offset:offset + size]
++        template = bytearray(data)
++        template[offset:offset + size] = bytes(size)
++        (self.delivery / native_asm.TEMPLATE).write_bytes(template)
++        self.sha = hashlib.sha256(data).hexdigest()
++        self.source = f"native-asm/section-{index}.s"
++        (self.delivery / "Widget.dll.md").write_text(
++            f"Product: Plus\nOriginal path: Bin/Widget.dll\nOriginal SHA-256: {self.sha}\n"
++            f"Verification profile: {native_asm.PROFILE}\nScope: whole-pe-static\n"
++            f"Evidence: {verify.NATIVE_ASM_BASIS}\nStatic gaps: none\n", encoding="utf-8")
++
++    def artifact(self, name, data=None):
++        path = self.delivery / name
++        if data is not None:
++            path.write_bytes(data)
++        digest = hashlib.sha256(path.read_bytes()).hexdigest()
++        path.with_name(path.name + ".md").write_text(f"Source: {name}\nSource SHA-256: {digest}\n", encoding="utf-8")
++
++    def evaluate(self):
++        return verify.item(self.original, self.sha, self.delivery, assembler=ZIG,
++                           product="Plus", original_path="Bin/Widget.dll")
++
++    def test_real_x64_reassembly_and_flips(self):
++        self.fixture(64)
++        self.artifact(native_asm.TEMPLATE)
++        self.artifact(self.source, SOURCE)
++        report = self.evaluate()
++        self.assertEqual(report["status"], "pass", report["checks"])
++        self.assertEqual(report["basis"], verify.NATIVE_ASM_BASIS)
++
++        self.artifact(self.source, SOURCE.replace(b"movl $1", b"movl $2"))
++        report = self.evaluate()
++        self.assertEqual(report["status"], "inconclusive")
++        self.assertEqual(report["checks"][0]["findings"][0]["code"], "native_asm_code_differs")
++
++        self.artifact(self.source, b".byte " + b", ".join(str(i).encode() for i in self.original_code))
++        report = self.evaluate()
++        self.assertEqual(report["status"], "inconclusive")
++        self.assertIn("not a directive", report["checks"][0]["findings"][0]["reason"])
++
++        self.artifact(self.source, SOURCE)
++        self.artifact(native_asm.TEMPLATE, self.original.read_bytes())
++        report = self.evaluate()
++        self.assertEqual(report["status"], "inconclusive")
++        self.assertEqual(report["checks"][0]["findings"][0]["code"], "native_asm_template_contains_code")
++
++    def test_real_x86_reassembly_and_missing_note(self):
++        self.fixture(32)
++        self.artifact(native_asm.TEMPLATE)
++        self.artifact(self.source, SOURCE)
++        report = self.evaluate()
++        self.assertEqual(report["status"], "pass", report["checks"])
++        self.assertEqual(report["basis"], verify.NATIVE_ASM_BASIS)
++        (self.delivery / (self.source + ".md")).unlink()
++        report = self.evaluate()
++        self.assertEqual(report["status"], "inconclusive")
++        self.assertEqual(report["checks"][-1]["findings"][0]["code"], "missing_note")
+--- a/tools/reverse_acceptance/verify.py
++++ b/tools/reverse_acceptance/verify.py
+@@ -18,9 +18,11 @@
+ APPROVALS = json.loads((HERE / "accepted_archives.json").read_text(encoding="utf-8"))
+ EXIT = {"pass": 0, "fail": 1, "inconclusive": 2}
+ VERSION = "1.0"
+-IMPLEMENTATION = "1.10"
++IMPLEMENTATION = "1.11"
+ ARCHIVE_REPLAY_BASIS = "previous_whole_item_static_acceptance_replayed"
+ FRESH_BUILD_BASIS = "fresh_source_build_full_file_exact_and_item_evidence"
++MANAGED_IL_BASIS = "managed_il_equivalent_rebuild"
++NATIVE_ASM_BASIS = "native_pe_instruction_reassembly_and_coverage"
+ CFB_MAGIC = bytes.fromhex("d0cf11e0a1b11ae1")
+ HEX = re.compile(r"[0-9a-fA-F]{64}")
+ REGION_DELTA = re.compile(r"s[1-9][0-9]*/reassembly-delta\.json")
+@@ -145,7 +147,7 @@
+              "com_call_sites.py", "bounded_switches.py",
+              "historical_listing.py", "fh4.py", "mixed_baseline.py", "callback_paths.py",
+              "pe_resources.py", "version_resource.py", "fresh_cs.py", "compile_fresh_cs.ps1", "managed.py",
+-             "ManagedEvidence.cs", "coff.py", "office_vba.py", "office_forms.py", "biff_workbook.py",
++             "ManagedEvidence.cs", "managed_il.py", "native_asm.py", "coff.py", "office_vba.py", "office_forms.py", "biff_workbook.py",
+              "office_project.py", "office_pcode.py")
+     paths = {name: HERE / name for name in names}
+     helper = "handoff/assignments/check-native-coverage.py"
+@@ -195,6 +197,24 @@
+     return fields
+ 
+ 
++def match_note(files, issues, path, contract, snapshot=None):
++    if path not in files:
++        issues.append(finding("missing_note", path=path))
++        return
++    try:
++        contents = files[path].read_bytes()
++        if snapshot is not None and sha(contents) != snapshot[path]:
++            issues.append(finding("documentation_changed_during_verification", path=path))
++            return
++        fields = fields_in(contents.decode("utf-8-sig"))
++    except (UnicodeError, ValueError) as exc:
++        issues.append(finding("invalid_note_fields", path=path, message=str(exc)))
++        return
++    for field, required in contract.items():
++        if required is None or fields.get(field) != required:
++            issues.append(finding("note_field_not_verified", field=field, path=path))
++
++
+ def file_notes(files, expected, product, original_path, build):
+     """Verify the accompanying records for the fresh-C# whole-item route."""
+     issues = []
+@@ -203,23 +223,10 @@
+                        [finding("trusted_product_and_original_path_required")])
+     name = original_path.replace("\\", "/").rsplit("/", 1)[-1]
+     main_note = name + ".md"
+-    def match_note(path, contract):
+-        if path not in files:
+-            issues.append(finding("missing_note", path=path))
+-            return
+-        try:
+-            fields = fields_in(files[path].read_text(encoding="utf-8-sig"))
+-        except (UnicodeError, ValueError) as exc:
+-            issues.append(finding("invalid_note_fields", path=path, message=str(exc)))
+-            return
+-        for field, required in contract.items():
+-            if required is None or fields.get(field) != required:
+-                issues.append(finding("note_field_not_verified", field=field, path=path))
+-
+-    match_note(main_note, {"product": product, "original path": original_path,
+-                           "original sha-256": expected, "assembly version": build.get("assembly_version"),
+-                           "verification profile": build.get("profile"), "scope": "whole-pe-static",
+-                           "evidence": "fresh-source-build", "static gaps": "none"})
++    match_note(files, issues, main_note, {"product": product, "original path": original_path,
++                                         "original sha-256": expected, "assembly version": build.get("assembly_version"),
++                                         "verification profile": build.get("profile"), "scope": "whole-pe-static",
++                                         "evidence": "fresh-source-build", "static gaps": "none"})
+     sources = sorted(p for p in files if p.startswith("fresh-cs/") and p.lower().endswith(".cs"))
+     allowed = {main_note, *sources}
+     for source in sources:
+@@ -231,11 +238,40 @@
+         if compiled_hash != digest_file(files[source]):
+             issues.append(finding("source_not_bound_to_compilation", path=source))
+         for p in existing or [short]:
+-            match_note(p, {"source": source, "source sha-256": compiled_hash})
++            match_note(files, issues, p, {"source": source, "source sha-256": compiled_hash})
+     for path in sorted(files.keys() - allowed):
+         issues.append(finding("extra_artifact_outside_fresh_proof", path=path))
+     return section("item_provenance_and_documentation", "inconclusive" if issues else "pass",
+                    issues, sources=len(sources), product=product, original_path=original_path)
++
++
++def reassembly_notes(files, snapshot, expected, product, original_path, build, basis):
++    scope = "item_provenance_and_documentation"
++    if not product or not original_path:
++        return section(scope, "inconclusive", [finding("trusted_product_and_original_path_required")])
++    metrics = build["metrics"]
++    artifacts = metrics.get("inputs_sha256" if basis == MANAGED_IL_BASIS else "artifact_sha256")
++    if not artifacts:
++        return section(scope, "inconclusive", [finding("no_bound_reassembly_artifacts")])
++    issues = []
++    name = original_path.replace("\\", "/").rsplit("/", 1)[-1] + ".md"
++    contract = {"product": product, "original path": original_path, "original sha-256": expected,
++                "verification profile": metrics.get("profile"), "scope": "whole-pe-static",
++                "evidence": basis, "static gaps": "none"}
++    if basis == MANAGED_IL_BASIS:
++        contract["assembly version"] = metrics.get("assembly_version")
++    match_note(files, issues, name, contract, snapshot)
++    allowed = {name, *artifacts}
++    for path, digest in sorted(artifacts.items()):
++        note = path + ".md"
++        allowed.add(note)
++        if snapshot.get(path) != digest:
++            issues.append(finding("artifact_not_bound_to_reassembly", path=path))
++        match_note(files, issues, note, {"source": path, "source sha-256": digest}, snapshot)
++    for path in sorted(files.keys() - allowed):
++        issues.append(finding("extra_artifact_outside_reassembly_proof", path=path))
++    return section(scope, "inconclusive" if issues else "pass", issues,
++                   sources=len(artifacts), product=product, original_path=original_path)
+ 
+ 
+ def provider_binding(path, expected):
+@@ -418,13 +454,30 @@
+             "/" not in name and name.casefold().endswith(".s") for name in files):
+         checks.append(component("coff", data, delivery, assembler))
+ 
+-    fresh_pass = False
++    new_basis = None
+     if (delivery / "fresh-cs").is_dir():
+         filename = (original_path or original.name).replace("\\", "/").rsplit("/", 1)[-1]
+         built = component("fresh_cs", data, delivery, filename)
+         notes_check = file_notes(files, expected, product, original_path, built["metrics"])
+         checks.extend((built, notes_check))
+-        fresh_pass = built["status"] == notes_check["status"] == "pass"
++        if built["status"] == notes_check["status"] == "pass":
++            new_basis = FRESH_BUILD_BASIS
++
++    if data.startswith(b"MZ"):
++        filename = (original_path or original.name).replace("\\", "/").rsplit("/", 1)[-1]
++        reassemblies = (
++            ("managed-il/", "managed_il", (data, delivery, filename), MANAGED_IL_BASIS),
++            ("native-asm/", "native_asm", (data, files, assembler, delivery), NATIVE_ASM_BASIS),
++        )
++        for prefix, module, args, basis in reassemblies:
++            if any(path.startswith(prefix) for path in files):
++                built = component(module, *args)
++                checks.append(built)
++                if built["status"] == "pass":
++                    notes_check = reassembly_notes(files, first_snapshot, expected, product, original_path, built, basis)
++                    checks.append(notes_check)
++                    if notes_check["status"] == "pass":
++                        new_basis = basis
+ 
+     # A component pass can never authorize a whole-item pass. An actual contradiction takes precedence.
+     if any(c["status"] == "fail" for c in checks):
+@@ -432,9 +485,9 @@
+     elif approved_match and all(c["status"] == "pass" for c in checks):
+         result["status"] = "pass"
+         result["basis"] = ARCHIVE_REPLAY_BASIS
+-    elif fresh_pass and all(c["status"] == "pass" or c["scope"] == "unchanged_previously_accepted_archive" for c in checks):
++    elif new_basis and all(c["status"] == "pass" or c["scope"] == "unchanged_previously_accepted_archive" for c in checks):
+         result["status"] = "pass"
+-        result["basis"] = FRESH_BUILD_BASIS
++        result["basis"] = new_basis
+     else:
+         notes.append(finding("whole_item_proof_outstanding",
+                              required="original-derived coverage, editable implementation, logic/data/resources and reviewable per-file evidence"))
