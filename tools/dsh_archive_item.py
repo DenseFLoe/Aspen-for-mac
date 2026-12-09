@@ -155,7 +155,16 @@ def plan_item(root, sha, decision_rel, original):
         require(note is None or role in {"source", "stage"}, "同名说明仅随源码或阶段交付")
         require(role != "source" or note is not None, "源码交付须附同名说明 note")
         if note is not None:
-            add(note, "note", target.with_name(f"{target.name}.md"))
+            canonical_note = target.with_name(f"{target.name}.md")
+            previous_note = project_path(root, canonical_note)
+            if entry_type(previous_note) == "file" and entry_type(project_path(root, target)) is not None:
+                current_note_sha = file_digest(previous_note)
+                if isinstance(note, dict) and fingerprint(note.get("sha256"), "本次同名说明") != current_note_sha:
+                    add({"path": canonical_note.as_posix(), "sha256": current_note_sha}, "note", canonical_note)
+                    note_revision = sections["evidence"] / "同名说明" / role / target.parent.name / canonical_note.name
+                    add(note, "note", note_revision)
+                    continue
+            add(note, "note", canonical_note)
 
     require(sum(entry["role"] == "report" for entry in operations.values()) == 1, "每次归档须有一份逐件报告")
     require(verdict != PASSED or any(entry["role"] == "source" for entry in operations.values()),
