@@ -136,18 +136,31 @@ def replace_ledger(path, original, updated, *, label="2A"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sha256", required=True, help="原件完整 SHA-256")
-    parser.add_argument("--status", choices=sorted(STATUSES), required=True, help="主控确认的目标状态")
-    parser.add_argument("--report", type=Path, required=True, help="支持本次裁定的本地报告文件")
+    parser.add_argument("--archive", help="从归档执行回执读取原件、裁定和正式报告")
+    parser.add_argument("--sha256", help="原件完整 SHA-256")
+    parser.add_argument("--status", choices=sorted(STATUSES), help="主控确认的目标状态")
+    parser.add_argument("--report", type=Path, help="支持本次裁定的本地报告文件")
     parser.add_argument("--folder", type=Path, help="成果归档目录，仅在需要更新文件夹栏时指定")
     parser.add_argument("--expect-status", choices=sorted(STATUSES), help="仅当目前仍是指定状态时更新")
-    parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER, help="2A 主账 CSV，默认使用本机正式 2A")
+    parser.add_argument("--ledger", type=Path, help="2A 主账 CSV，默认使用本机正式 2A")
     parser.add_argument("--dry-run", action="store_true", help="预览匹配行和拟写状态")
     args = parser.parse_args()
 
     try:
+        if args.archive:
+            from dsh_archive_item import A_CSV, ledger_directories, read_archive_receipt
+
+            if args.sha256 or args.status or args.report or args.folder:
+                raise ValueError("--archive 与手动原件及裁定参数互斥")
+            archive, report_path = read_archive_receipt(ROOT, args.archive)
+            args.sha256, args.status = archive["sha256"], archive["decision"]
+            args.report, args.folder = ROOT / report_path, ROOT / archive["folder"]
+            if args.ledger is None:
+                args.ledger = ROOT / ledger_directories(ROOT)[0] / A_CSV
+        elif not (args.sha256 and args.status and args.report):
+            raise ValueError("须提供 --archive 或同时提供 --sha256、--status 和 --report")
         sha256 = fingerprint(args.sha256, "--sha256 ")
-        ledger = args.ledger.resolve(strict=True)
+        ledger = (args.ledger or DEFAULT_LEDGER).resolve(strict=True)
         report = args.report.resolve(strict=True)
         if not report.is_file():
             raise ValueError("--report 必须指向已有报告文件")

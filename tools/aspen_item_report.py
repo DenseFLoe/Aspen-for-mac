@@ -24,7 +24,7 @@ EXIT_CODES = {"pass": 0, "fail": 1, "inconclusive": 2}
 
 
 def read_object(path):
-    raw = path.read_bytes()
+    raw = long_path(path).read_bytes()
     value = json.loads(raw.decode("utf-8-sig"))
     require(isinstance(value, dict), f"须为 JSON 对象：{path}")
     return value, digest(raw)
@@ -236,7 +236,18 @@ def generate(root, args):
     report_name = f"{attempt}_逐件报告.md"
     evidence = [entry for entry in entries if entry["role"] == "evidence"]
     material_rel = output_rel / "归档材料.json"
-    files = {Path(report_name): render(f'{original["name"]} 逐件报告', fields, entries, receipts, narrative)}
+    handoff = {
+        "original_sha256": sha, "round": batch,
+        "archive_materials": material_rel.as_posix(),
+        "receipts": [Path(receipt["report"]).as_posix() for receipt in receipts],
+        "run_receipts": {receipt["report"]: receipt["evidence"][0][0].as_posix()
+                         for receipt in receipts if receipt["archive_sha256"]},
+        "container_member": original["container_member"],
+        "container_sha256": original["container_sha256"],
+    }
+    metadata = "\n\x60\x60\x60batch-acceptance\n" + json.dumps(handoff, ensure_ascii=False) + "\n\x60\x60\x60\n"
+    files = {Path(report_name): render(f'{original["name"]} 逐件报告', fields, entries, receipts, narrative)
+                                  + metadata.encode("utf-8")}
     for index, entry in enumerate(entries, 1):
         if entry["role"] in {"source", "stage"}:
             name = entry["name"]

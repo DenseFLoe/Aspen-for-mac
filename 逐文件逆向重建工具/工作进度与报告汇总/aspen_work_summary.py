@@ -323,6 +323,9 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
     row = matches[0]
     if digest in read_license_fingerprints(licenses):
         raise ValueError("原件在 2B，停止逐件派工")
+    from aspen_prepare_round import RECEIPT, self_check, uses_preparation
+
+    startup = self_check(dispatch, ROOT) if uses_preparation(dispatch) else None
     legacy = row.get("original") and not row.get("locations") and not dispatch.get("verifier")
     candidates = list(read_candidates(table, include_evidence=True)) if not legacy or table.is_file() else []
     candidate = next((item for item in candidates if item["sha256"] == digest), None)
@@ -388,7 +391,7 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
         raise ValueError("登记逐件工作目录和本轮具体缺口（可通过 --gap 提供）")
     verifier = dispatch.get("verifier")
     embedded = verifier if isinstance(verifier, dict) else {}
-    identity = dispatch.get("verifierIdentity") or dispatch.get("verifier_identity") or embedded
+    identity = dispatch.get("verifier_identity") or dispatch.get("verifierIdentity") or embedded
     tree_sha = fingerprint(identity.get("source_tree_sha256"), "固定验收器源码树")
     verifier = dispatch.get("verifier_entry") if embedded else verifier
     python = dispatch.get("python") or embedded.get("python")
@@ -398,12 +401,14 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
         raise ValueError("派工表的固定验收器报告缺少文件")
     verification = {
         "python": python, "entry": verifier, "source_tree_sha256": tree_sha,
-        "version": identity.get("version"), "main_commit": dispatch.get("mainCommit") or dispatch.get("main_commit"),
-        "entry_sha256": dispatch.get("verifierSha256") or dispatch.get("verifier_sha256") or embedded.get("verify_py_sha256"),
+        "version": identity.get("version"), "main_commit": dispatch.get("main_commit") or dispatch.get("mainCommit"),
+        "entry_sha256": dispatch.get("verifier_sha256") or dispatch.get("verifierSha256") or embedded.get("verify_py_sha256"),
     }
-    command = dispatch.get("commandTemplate") or dispatch.get("command_template")
+    command = dispatch.get("command_template") or dispatch.get("commandTemplate")
     if command:
         verification["command_template"] = command
+    if startup:
+        verification[RECEIPT] = startup
     return {
         "round": dispatch.get("round"), "dispatch": str(dispatch_path),
         "sha256": digest, "ledger": {"table": str(table), "status": candidate["status"], **location},
@@ -466,6 +471,12 @@ def show(args):
     emit(summarize_report(data, args.report, args.examples))
 
 
+def batch_acceptance(args):
+    from aspen_batch_acceptance import write_checklist
+
+    emit(write_checklist(ROOT, args.dispatch, args.output))
+
+
 def nonnegative(value):
     number = int(value)
     if number < 0:
@@ -500,6 +511,10 @@ def main():
     report.add_argument("report", type=Path)
     report.add_argument("--examples", type=nonnegative, default=3)
     report.set_defaults(run=show)
+    batch = commands.add_parser("batch-acceptance", help="collect and check receipt material for one dispatch")
+    batch.add_argument("--dispatch", type=Path, required=True)
+    batch.add_argument("--output", type=Path, required=True)
+    batch.set_defaults(run=batch_acceptance)
     args = parser.parse_args()
     try:
         args.run(args)
