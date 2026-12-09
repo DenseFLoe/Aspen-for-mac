@@ -16,6 +16,7 @@ from dsh_pick_items import INVENTORIES, STATUSES, fingerprint
 
 ROOT = INVENTORIES.parents[1]
 DEFAULT_LEDGER = INVENTORIES / "2A-需要逆向.csv"
+TRANSFER_JOURNALS = Path(".local/2a-to-2b")
 REQUIRED_COLUMNS = {"原件SHA256", "状态", "状态来源", "文件夹"}
 
 
@@ -25,8 +26,7 @@ def project_reference(path):
     return path.as_posix()
 
 
-def plan_update(original, sha256, status, status_source, folder, expect_status):
-    lines = list(io.StringIO(original.decode("utf-8-sig"), newline=""))
+def matching_rows(lines, sha256):
     reader = csv.reader(lines, strict=True)
     columns = next(reader, [])
     missing = REQUIRED_COLUMNS.difference(columns)
@@ -36,14 +36,6 @@ def plan_update(original, sha256, status, status_source, folder, expect_status):
         raise ValueError("2A 有重复列名")
 
     hash_index = columns.index("原件SHA256")
-    status_index = columns.index("状态")
-    changes = {status_index: status, columns.index("状态来源"): status_source}
-    if folder is not None:
-        changes[columns.index("文件夹")] = folder
-
-    previous_statuses = set()
-    matched_rows = 0
-    replacements = []
     end = reader.line_num
     for row in reader:
         start, end = end, reader.line_num
@@ -51,22 +43,32 @@ def plan_update(original, sha256, status, status_source, folder, expect_status):
             continue
         if len(row) != len(columns):
             raise ValueError(f"2A 第 {start + 1} 行的列数与表头不一致")
-        if row[hash_index].strip().lower() != sha256:
-            continue
+        if row[hash_index].strip().lower() == sha256:
+            yield start, end, dict(zip(columns, row))
 
-        matched_rows += 1
-        previous_statuses.add(row[status_index])
-        if all(row[index] == value for index, value in changes.items()):
+
+def plan_update(original, sha256, status, status_source, folder, expect_status):
+    lines = list(io.StringIO(original.decode("utf-8-sig"), newline=""))
+    changes = {"状态": status, "状态来源": status_source}
+    if folder is not None:
+        changes["文件夹"] = folder
+
+    previous_statuses = set()
+    archive_folders = []
+    replacements = []
+    for start, end, row in matching_rows(lines, sha256):
+        previous_statuses.add(row["状态"])
+        archive_folders.append(changes.get("文件夹", row["文件夹"]))
+        if all(row[column] == value for column, value in changes.items()):
             continue
-        for index, value in changes.items():
-            row[index] = value
+        row.update(changes)
         buffer = io.StringIO(newline="")
-        csv.writer(buffer).writerow(row)
+        csv.writer(buffer).writerow(row.values())
         last_line = lines[end - 1]
         ending = last_line[len(last_line.rstrip("\r\n")):]
         replacements.append((start, end, buffer.getvalue().removesuffix("\r\n") + ending))
 
-    if not matched_rows:
+    if not archive_folders:
         raise ValueError("2A 没有这个原件的完整 SHA-256")
     if expect_status is not None and previous_statuses != {expect_status}:
         raise ValueError(f"2A 当前状态与预期不符，实际为 {', '.join(sorted(previous_statuses))}")
@@ -75,13 +77,31 @@ def plan_update(original, sha256, status, status_source, folder, expect_status):
         lines[start:end] = [replacement]
     encoding = "utf-8-sig" if original.startswith(codecs.BOM_UTF8) else "utf-8"
     return "".join(lines).encode(encoding), {
-        "matched_rows": matched_rows,
+        "matched_rows": len(archive_folders),
         "changed_rows": len(replacements),
         "previous_statuses": sorted(previous_statuses),
+        "archive_folders": archive_folders,
     }
 
 
-def lock_writer(stream):
+def verify_written_ledger(ledger, sha256, status, status_source, archive_folders, expected_digest):
+    actual = ledger.read_bytes()
+    rows = list(matching_rows(io.StringIO(actual.decode("utf-8-sig"), newline=""), sha256))
+    if len(rows) != len(archive_folders):
+        raise ValueError(f"原件匹配行数不符，预期 {len(archive_folders)}，实读 {len(rows)}")
+
+    for (start, _, row), folder in zip(rows, archive_folders):
+        for column, expected in (("状态", status), ("状态来源", status_source), ("文件夹", folder)):
+            if row[column] != expected:
+                raise ValueError(f"第 {start + 1} 行「{column}」不符，预期 {expected!r}，实读 {row[column]!r}")
+
+    actual_digest = hashlib.sha256(actual).hexdigest()
+    if actual_digest != expected_digest:
+        raise ValueError(f"台账 SHA-256 不符，预期 {expected_digest}，实读 {actual_digest}")
+    return actual_digest
+
+
+def lock_writer(stream, *, label="2A"):
     try:
         if os.name == "nt":
             import msvcrt
@@ -93,10 +113,10 @@ def lock_writer(stream):
 
             fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as error:
-        raise OSError("无法取得 2A 写锁，请等当前写入结束后重试") from error
+        raise OSError(f"无法取得 {label} 写锁，请等当前写入结束后重试") from error
 
 
-def replace_ledger(path, original, updated):
+def replace_ledger(path, original, updated, *, label="2A"):
     stream = tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False)
     staged = Path(stream.name)
     try:
@@ -104,9 +124,12 @@ def replace_ledger(path, original, updated):
             stream.write(updated)
             stream.flush()
             os.fsync(stream.fileno())
-        if path.read_bytes() != original:
-            raise ValueError("2A 在准备写入时发生变化，请核对最新状态后重试")
-        os.replace(staged, path)
+        if original is None:
+            os.link(staged, path)
+        else:
+            if path.read_bytes() != original:
+                raise ValueError(f"{label} 在准备写入时发生变化，请核对最新状态后重试")
+            os.replace(staged, path)
     finally:
         staged.unlink(missing_ok=True)
 
@@ -141,14 +164,28 @@ def main():
         if args.dry_run:
             original = ledger.read_bytes()
             updated, result = plan_update(original, *update_args)
+            ledger_sha256_after = hashlib.sha256(updated).hexdigest()
+            verification = "not_run"
         else:
             lock_path = ledger.with_name(f".{ledger.name}.dsh-write.lock")
             with lock_path.open("a+b") as lock:
                 lock_writer(lock)
+                if ledger in {DEFAULT_LEDGER, ROOT / "工程台账/current" / DEFAULT_LEDGER.name}:
+                    for plan in (ROOT / TRANSFER_JOURNALS).glob("*/*/plan.json"):
+                        if not (plan.parent / "result.json").is_file():
+                            raise ValueError(f"2A 转 2B 事务尚未完成，请先恢复原件 {plan.parent.parent.name}")
                 original = ledger.read_bytes()
                 updated, result = plan_update(original, *update_args)
+                expected_digest = hashlib.sha256(updated).hexdigest()
                 if updated != original:
                     replace_ledger(ledger, original, updated)
+                try:
+                    ledger_sha256_after = verify_written_ledger(
+                        ledger, sha256, args.status, status_source, result["archive_folders"], expected_digest
+                    )
+                except (OSError, ValueError, csv.Error) as error:
+                    raise ValueError(f"2A 落盘核对失败（原件 {sha256}），请确认当前落盘状态：{error}") from error
+                verification = "passed"
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
 
@@ -158,7 +195,8 @@ def main():
         "report": report_ref,
         "ledger": project_reference(ledger),
         "ledger_sha256_before": hashlib.sha256(original).hexdigest(),
-        "ledger_sha256_after": hashlib.sha256(updated).hexdigest(),
+        "ledger_sha256_after": ledger_sha256_after,
+        "verification": verification,
         "dry_run": args.dry_run,
     })
     if folder is not None:

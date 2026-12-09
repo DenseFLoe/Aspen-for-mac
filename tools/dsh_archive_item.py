@@ -1,0 +1,281 @@
+"""按主控裁定复制 2A 逐件交付，核对归档指纹并输出 JSON。"""
+
+import argparse
+from contextlib import ExitStack
+import csv
+import json
+import os
+from pathlib import Path, PureWindowsPath
+import re
+import shutil
+import sys
+import tempfile
+import zipfile
+
+from aspen_work_summary import check_original
+from aspen_task_cleanup import SCRATCH, open_task
+from dsh_pick_items import STATUSES, fingerprint, read_candidates, read_license_fingerprints
+from dsh_transfer_2b import (A, A_CSV, B, B_CSV, ROOT, digest, entry_type, file_digest,
+                             json_bytes, ledger_directories, long_path, manifest, pending_transactions,
+                             project_path, require)
+from dsh_update_2a import lock_writer
+
+
+PASSED = "静态验收通过"
+ROLES = {"source", "stage", "rebuilt", "report", "evidence"}
+PROTECTED = tuple(map(Path, (
+    B, "物性数据与公式资产", ".local/property-database",
+    ".local/formula-extraction-20261116", ".local/extraction-archives-20261117",
+    ".local/2a-to-2b", SCRATCH,
+)))
+
+
+def component(value):
+    require(isinstance(value, str) and value not in ("", ".", "..")
+            and not value.endswith((".", " ")) and not PureWindowsPath(value).is_reserved()
+            and not re.search(r'[<>:"/\\|?*\x00-\x1f]', value), f"不安全的 Windows 文件名：{value!r}")
+    return value
+
+
+def relative_path(root, value):
+    require(isinstance(value, str) and value.strip(), "材料路径必须是项目内的非空路径")
+    path = Path(value)
+    if path.is_absolute():
+        require(long_path(path).is_relative_to(root), f"路径超出项目：{value}")
+        path = long_path(path).relative_to(root)
+    require(not PureWindowsPath(path).anchor and path.parts, f"无效项目路径：{value}")
+    for part in path.parts:
+        component(part)
+    return path
+
+
+def source_path(root, rel, target=None):
+    for protected in PROTECTED:
+        require(not (rel.is_relative_to(protected) or protected.is_relative_to(rel)),
+                f"材料路径与受保护目录相交：{rel}")
+    require((not rel.is_relative_to(A) and not Path(A).is_relative_to(rel)) or rel == target,
+            f"正式 2A 目录只允许引用本次同一目标：{rel}")
+    return project_path(root, rel)
+
+
+def identify(root, sha, scope, original):
+    ledgers = ledger_directories(root)
+    for directory in ledgers:
+        require(sha not in read_license_fingerprints(project_path(root, Path(directory) / B_CSV)),
+                "原件已在 2B，停止 2A 归档")
+    rows = read_candidates(project_path(root, Path(ledgers[-1]) / A_CSV))
+    item = next((row for row in rows if row["sha256"] == sha), None)
+    require(item is not None, "当前 2A 无此完整原件 SHA-256")
+    locations = item["locations"]
+    name = component(PureWindowsPath(item["name"]).name)
+    require(all(PureWindowsPath(location["name"]).name.casefold() == name.casefold() for location in locations),
+            "同指纹登记了不同原文件名，请核清归属")
+    if scope is not None:
+        require(isinstance(scope, dict) and set(scope) == {"product", "original_path"},
+                "location 须给出 product 和 original_path")
+        locations = [location for location in locations if all(location[k] == v for k, v in scope.items())]
+        require(locations, "裁定中的产品和原路径与 2A 不符")
+    if any(location["container_member"] for location in locations):
+        require(len(locations) == 1, "有多个可选位置且包含包内件，请用 location 指定唯一位置")
+    location = next((loc for loc in locations if loc["installed_path"]
+                     and (root / loc["installed_path"]).is_file()), locations[0])
+    installed = location["installed_path"]
+    verified = original or (installed if not location["container_member"] else None)
+    if not location["container_member"] and verified:
+        verified = str(root / verified)
+    bound_location = location | {"installed_path": str(root / installed) if installed else None}
+    identity = check_original(sha, bound_location, verified, file_digest)
+    return name, {k: location[k] for k in ("product", "original_path", "installed_path")} | identity
+
+
+def material_identity(path):
+    entries = manifest(path)
+    require(entries is not None, f"材料不存在：{path}")
+    if entries["."] is not None:
+        return entries, entries["."]
+    files = {name: sha for name, sha in entries.items() if sha is not None}
+    require(files, f"交付目录没有文件：{path}")
+    # 与静态验收回执的 delivery_sha256 使用相同的目录指纹格式。
+    tree = json.dumps(files, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return entries, digest(tree.encode("utf-8"))
+
+
+def plan_item(root, sha, decision_rel, original):
+    decision_path = source_path(root, decision_rel)
+    raw = decision_path.read_bytes()
+    decision = json.loads(raw.decode("utf-8-sig"))
+    require(isinstance(decision, dict) and set(decision) <= {
+        "original_sha256", "status", "batch", "materials", "location"}, "无效的主控裁定 JSON")
+    require(fingerprint(decision.get("original_sha256"), "主控裁定") == sha, "裁定原件指纹不符")
+    verdict = decision.get("status")
+    require(isinstance(verdict, str) and verdict in STATUSES, "裁定状态无效；许可件走转入 2B 脚本")
+    batch = component(decision.get("batch"))
+    name, identity = identify(root, sha, decision.get("location"), original)
+    folder = Path(A) / name
+    reports = folder / "报告" / sha
+    sources = folder / "逆向成果" / sha
+    sections = {"source": sources if verdict == PASSED else sources / "阶段成果",
+                "stage": sources / "阶段成果", "rebuilt": folder / "回编产物" / sha,
+                "report": reports, "evidence": reports / "证据" / batch}
+    materials = decision.get("materials")
+    require(isinstance(materials, list), "materials 必须为数组")
+    operations = {}
+
+    def add(spec, role, target=None):
+        allowed = {"path", "sha256"} if target is not None else {"path", "sha256", "role", "name", "note"}
+        require(isinstance(spec, dict) and set(spec) <= allowed, f"无效的 {role} 材料声明")
+        rel = relative_path(root, spec.get("path"))
+        archive_name = component(spec.get("name", rel.name))
+        expected = fingerprint(spec.get("sha256"), f"材料 {rel}")
+        if target is None:
+            section = sections[role]
+            if role in {"source", "stage", "rebuilt"}:
+                section /= f"sha256-{expected}"
+            target = section / (f"{batch}-{archive_name}" if role == "report" else archive_name)
+        source = source_path(root, rel, target)
+        entries, actual = material_identity(source)
+        require(actual == expected, f"材料指纹不符：{rel}，预期 {expected}，实读 {actual}")
+        if role in {"report", "decision", "note"}:
+            require(entries["."] is not None, f"{role} 须是文件：{rel}")
+        key = PureWindowsPath(target)
+        if key in operations:
+            first = operations[key]
+            require(first["role"] == role and first["entries"] == entries,
+                    f"本批材料在同一目标存在冲突：{target}")
+        else:
+            operations[key] = {"role": role, "source": rel.as_posix(), "path": target.as_posix(),
+                               "sha256": actual, "entries": entries}
+        return target
+
+    for spec in materials:
+        role = spec.get("role") if isinstance(spec, dict) else None
+        require(isinstance(role, str) and role in ROLES, f"未知材料角色：{role!r}")
+        target = add(spec, role)
+        note = spec.get("note")
+        require(note is None or role in {"source", "stage"}, "同名说明仅随源码或阶段交付")
+        require(role != "source" or note is not None, "源码交付须附同名说明 note")
+        if note is not None:
+            add(note, "note", target.with_name(f"{target.name}.md"))
+
+    require(sum(entry["role"] == "report" for entry in operations.values()) == 1, "每次归档须有一份逐件报告")
+    require(verdict != PASSED or any(entry["role"] == "source" for entry in operations.values()),
+            "通过裁定须列出正式源码交付")
+    add({"path": decision_rel.as_posix(), "sha256": digest(raw)}, "decision", reports / f"{batch}-主控归档裁定.json")
+    require(not any(parent in operations for path in operations for parent in path.parents),
+            "本批材料的目标路径相互包含")
+    return {"sha256": sha, "decision": verdict, "batch": batch, "original_identity": identity,
+            "folder": folder.as_posix(), "operations": list(operations.values())}
+
+
+def check_targets(root, operations):
+    missing = []
+    for operation in operations:
+        target = project_path(root, operation["path"])
+        for parent in target.parents:
+            if parent == root:
+                break
+            require(entry_type(parent) in (None, "directory"), f"归档上级路径被文件占用：{parent}")
+        existing = manifest(target)
+        if existing is None:
+            missing.append(operation)
+        else:
+            require(existing == operation["entries"], f"已有归档与本次材料冲突：{operation['path']}")
+    return missing
+
+
+def publish(root, operations, missing):
+    if not missing:
+        return
+    # Windows rename 在同卷原子发布文件或目录，且目标存在时失败。
+    require(os.name == "nt", "正式写入须在 Windows 项目机执行")
+    workspace = project_path(root, ".local")
+    workspace.mkdir(exist_ok=True)
+    temp = Path(tempfile.mkdtemp(dir=workspace, prefix="archive-item-"))
+    try:
+        staged = []
+        for index, operation in enumerate(missing):
+            target = project_path(root, operation["path"])
+            source = source_path(root, Path(operation["source"]), Path(operation["path"]))
+            slot = temp / str(index)
+            for relative, sha in operation["entries"].items():
+                destination = slot / relative
+                if sha is None:
+                    destination.mkdir()
+                else:
+                    shutil.copyfile(source / relative, destination)
+            require(manifest(slot) == operation["entries"], f"复制后校验失败：{operation['path']}")
+            require(manifest(source) == operation["entries"], f"交付在复制期间变化：{operation['source']}")
+            staged.append((slot, target))
+        require(check_targets(root, operations) == missing, "准备期间目标目录发生变化，请重跑预检")
+        for slot, target in staged:
+            project_path(root, target.relative_to(root))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            slot.rename(target)
+        require(not check_targets(root, operations), "归档后缺少材料，请用原计划重跑")
+        require(entry_type(temp) == "directory", f"归档暂存目录发生变化：{temp}")
+        temp.rmdir()  # All staged entries moved successfully. Never remove a tree here.
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{error}；归档失败，保留暂存位置：{temp}") from error
+
+
+def run(root, args, sha):
+    root = long_path(root)
+    with ExitStack() as stack:
+        if not args.dry_run:
+            for directory in ledger_directories(root):
+                path = project_path(root, Path(directory) / f".{A_CSV}.dsh-write.lock")
+                lock_writer(stack.enter_context(path.open("a+b")), label=directory)
+        require(not pending_transactions(root), "存在未完成的 2B 转入事务，请先恢复")
+        plan = plan_item(root, sha, relative_path(root, args.decision), args.original)
+        cleanup = getattr(args, "cleanup_task", None)
+        if cleanup:
+            task = stack.enter_context(open_task(root, cleanup, sha))
+            cleanup_plan, streams = stack.enter_context(task.plan("archive", apply=not args.dry_run))
+            plan["cleanup_plan_sha256"] = cleanup_plan["plan_sha256"]
+        token = digest(json_bytes(plan))
+        operations = plan.pop("operations")
+        missing = check_targets(root, operations)
+        summary = plan | {"plan_sha256": token,
+                          "materials": [{k: operation[k] for k in ("role", "path", "sha256")}
+                                        for operation in operations]}
+        if args.dry_run:
+            if cleanup:
+                summary["cleanup"] = cleanup_plan | {"status": "planned"}
+            return summary | {"status": "planned", "verification": "not_run",
+                              "to_copy": len(missing), "reused": len(operations) - len(missing)}
+        require(token == fingerprint(args.apply, "--apply"), "归档计划已变化，请重跑预检")
+        publish(root, operations, missing)
+        if cleanup:
+            summary["cleanup"] = task.apply(cleanup_plan, streams)
+        return summary | {"status": "archived", "verification": "passed",
+                          "copied": len(missing), "reused": len(operations) - len(missing)}
+
+
+def emit(result):
+    sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT, help="项目根，隔离试跑可指定副本")
+    parser.add_argument("--sha256", required=True, help="原件完整 SHA-256")
+    parser.add_argument("--decision", required=True, help="项目内的主控裁定 JSON")
+    parser.add_argument("--original", type=Path, help="备份原件或按登记位置提取的容器成员")
+    parser.add_argument("--cleanup-task", help="归档回读成功后清理该任务登记的 archive 文件")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dry-run", action="store_true", help="预检归属、材料和目标冲突")
+    mode.add_argument("--apply", metavar="PLAN_SHA256", help="执行指定预检计划并回读归档")
+    args = parser.parse_args()
+    try:
+        sha = fingerprint(args.sha256, "--sha256")
+        root = args.root.absolute() if args.cleanup_task else args.root.resolve(strict=True)
+        result = run(root, args, sha)
+        emit(result)
+        return int(result.get("cleanup", {}).get("status") == "failed")
+    except (OSError, ValueError, csv.Error, zipfile.BadZipFile) as error:
+        emit({"status": "error", "verification": "failed", "error": str(error)})
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
