@@ -18,9 +18,11 @@ HERE = Path(__file__).resolve().parent
 APPROVALS = json.loads((HERE / "accepted_archives.json").read_text(encoding="utf-8"))
 EXIT = {"pass": 0, "fail": 1, "inconclusive": 2}
 VERSION = "1.0"
-IMPLEMENTATION = "1.10"
+IMPLEMENTATION = "1.11"
 ARCHIVE_REPLAY_BASIS = "previous_whole_item_static_acceptance_replayed"
 FRESH_BUILD_BASIS = "fresh_source_build_full_file_exact_and_item_evidence"
+MANAGED_IL_BASIS = "managed_il_equivalent_rebuild"
+NATIVE_ASM_BASIS = "native_pe_instruction_reassembly_and_coverage"
 CFB_MAGIC = bytes.fromhex("d0cf11e0a1b11ae1")
 HEX = re.compile(r"[0-9a-fA-F]{64}")
 REGION_DELTA = re.compile(r"s[1-9][0-9]*/reassembly-delta\.json")
@@ -145,7 +147,7 @@ def verifier_identity():
              "com_call_sites.py", "bounded_switches.py",
              "historical_listing.py", "fh4.py", "mixed_baseline.py", "callback_paths.py",
              "pe_resources.py", "version_resource.py", "fresh_cs.py", "compile_fresh_cs.ps1", "managed.py",
-             "ManagedEvidence.cs", "coff.py", "office_vba.py", "office_forms.py", "biff_workbook.py",
+             "ManagedEvidence.cs", "managed_il.py", "native_asm.py", "coff.py", "office_vba.py", "office_forms.py", "biff_workbook.py",
              "office_project.py", "office_pcode.py")
     paths = {name: HERE / name for name in names}
     helper = "handoff/assignments/check-native-coverage.py"
@@ -195,6 +197,24 @@ def fields_in(note):
     return fields
 
 
+def match_note(files, issues, path, contract, snapshot=None):
+    if path not in files:
+        issues.append(finding("missing_note", path=path))
+        return
+    try:
+        contents = files[path].read_bytes()
+        if snapshot is not None and sha(contents) != snapshot[path]:
+            issues.append(finding("documentation_changed_during_verification", path=path))
+            return
+        fields = fields_in(contents.decode("utf-8-sig"))
+    except (UnicodeError, ValueError) as exc:
+        issues.append(finding("invalid_note_fields", path=path, message=str(exc)))
+        return
+    for field, required in contract.items():
+        if required is None or fields.get(field) != required:
+            issues.append(finding("note_field_not_verified", field=field, path=path))
+
+
 def file_notes(files, expected, product, original_path, build):
     """Verify the accompanying records for the fresh-C# whole-item route."""
     issues = []
@@ -203,23 +223,10 @@ def file_notes(files, expected, product, original_path, build):
                        [finding("trusted_product_and_original_path_required")])
     name = original_path.replace("\\", "/").rsplit("/", 1)[-1]
     main_note = name + ".md"
-    def match_note(path, contract):
-        if path not in files:
-            issues.append(finding("missing_note", path=path))
-            return
-        try:
-            fields = fields_in(files[path].read_text(encoding="utf-8-sig"))
-        except (UnicodeError, ValueError) as exc:
-            issues.append(finding("invalid_note_fields", path=path, message=str(exc)))
-            return
-        for field, required in contract.items():
-            if required is None or fields.get(field) != required:
-                issues.append(finding("note_field_not_verified", field=field, path=path))
-
-    match_note(main_note, {"product": product, "original path": original_path,
-                           "original sha-256": expected, "assembly version": build.get("assembly_version"),
-                           "verification profile": build.get("profile"), "scope": "whole-pe-static",
-                           "evidence": "fresh-source-build", "static gaps": "none"})
+    match_note(files, issues, main_note, {"product": product, "original path": original_path,
+                                         "original sha-256": expected, "assembly version": build.get("assembly_version"),
+                                         "verification profile": build.get("profile"), "scope": "whole-pe-static",
+                                         "evidence": "fresh-source-build", "static gaps": "none"})
     sources = sorted(p for p in files if p.startswith("fresh-cs/") and p.lower().endswith(".cs"))
     allowed = {main_note, *sources}
     for source in sources:
@@ -231,11 +238,40 @@ def file_notes(files, expected, product, original_path, build):
         if compiled_hash != digest_file(files[source]):
             issues.append(finding("source_not_bound_to_compilation", path=source))
         for p in existing or [short]:
-            match_note(p, {"source": source, "source sha-256": compiled_hash})
+            match_note(files, issues, p, {"source": source, "source sha-256": compiled_hash})
     for path in sorted(files.keys() - allowed):
         issues.append(finding("extra_artifact_outside_fresh_proof", path=path))
     return section("item_provenance_and_documentation", "inconclusive" if issues else "pass",
                    issues, sources=len(sources), product=product, original_path=original_path)
+
+
+def reassembly_notes(files, snapshot, expected, product, original_path, build, basis):
+    scope = "item_provenance_and_documentation"
+    if not product or not original_path:
+        return section(scope, "inconclusive", [finding("trusted_product_and_original_path_required")])
+    metrics = build["metrics"]
+    artifacts = metrics.get("inputs_sha256" if basis == MANAGED_IL_BASIS else "artifact_sha256")
+    if not artifacts:
+        return section(scope, "inconclusive", [finding("no_bound_reassembly_artifacts")])
+    issues = []
+    name = original_path.replace("\\", "/").rsplit("/", 1)[-1] + ".md"
+    contract = {"product": product, "original path": original_path, "original sha-256": expected,
+                "verification profile": metrics.get("profile"), "scope": "whole-pe-static",
+                "evidence": basis, "static gaps": "none"}
+    if basis == MANAGED_IL_BASIS:
+        contract["assembly version"] = metrics.get("assembly_version")
+    match_note(files, issues, name, contract, snapshot)
+    allowed = {name, *artifacts}
+    for path, digest in sorted(artifacts.items()):
+        note = path + ".md"
+        allowed.add(note)
+        if snapshot.get(path) != digest:
+            issues.append(finding("artifact_not_bound_to_reassembly", path=path))
+        match_note(files, issues, note, {"source": path, "source sha-256": digest}, snapshot)
+    for path in sorted(files.keys() - allowed):
+        issues.append(finding("extra_artifact_outside_reassembly_proof", path=path))
+    return section(scope, "inconclusive" if issues else "pass", issues,
+                   sources=len(artifacts), product=product, original_path=original_path)
 
 
 def provider_binding(path, expected):
@@ -418,13 +454,30 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
             "/" not in name and name.casefold().endswith(".s") for name in files):
         checks.append(component("coff", data, delivery, assembler))
 
-    fresh_pass = False
+    new_basis = None
     if (delivery / "fresh-cs").is_dir():
         filename = (original_path or original.name).replace("\\", "/").rsplit("/", 1)[-1]
         built = component("fresh_cs", data, delivery, filename)
         notes_check = file_notes(files, expected, product, original_path, built["metrics"])
         checks.extend((built, notes_check))
-        fresh_pass = built["status"] == notes_check["status"] == "pass"
+        if built["status"] == notes_check["status"] == "pass":
+            new_basis = FRESH_BUILD_BASIS
+
+    if data.startswith(b"MZ"):
+        filename = (original_path or original.name).replace("\\", "/").rsplit("/", 1)[-1]
+        reassemblies = (
+            ("managed-il/", "managed_il", (data, delivery, filename), MANAGED_IL_BASIS),
+            ("native-asm/", "native_asm", (data, files, assembler, delivery), NATIVE_ASM_BASIS),
+        )
+        for prefix, module, args, basis in reassemblies:
+            if any(path.startswith(prefix) for path in files):
+                built = component(module, *args)
+                checks.append(built)
+                if built["status"] == "pass":
+                    notes_check = reassembly_notes(files, first_snapshot, expected, product, original_path, built, basis)
+                    checks.append(notes_check)
+                    if notes_check["status"] == "pass":
+                        new_basis = basis
 
     # A component pass can never authorize a whole-item pass. An actual contradiction takes precedence.
     if any(c["status"] == "fail" for c in checks):
@@ -432,9 +485,9 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
     elif approved_match and all(c["status"] == "pass" for c in checks):
         result["status"] = "pass"
         result["basis"] = ARCHIVE_REPLAY_BASIS
-    elif fresh_pass and all(c["status"] == "pass" or c["scope"] == "unchanged_previously_accepted_archive" for c in checks):
+    elif new_basis and all(c["status"] == "pass" or c["scope"] == "unchanged_previously_accepted_archive" for c in checks):
         result["status"] = "pass"
-        result["basis"] = FRESH_BUILD_BASIS
+        result["basis"] = new_basis
     else:
         notes.append(finding("whole_item_proof_outstanding",
                              required="original-derived coverage, editable implementation, logic/data/resources and reviewable per-file evidence"))
