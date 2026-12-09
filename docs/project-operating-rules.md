@@ -33,6 +33,8 @@
 
 ### 主控派工
 
+正常开工只读本执行端调度页、本节的 `role controller` 输出及当步脚本和调度工具的返回。静态验收判据、其他角色和阶段章节按实际动作读取。明确报错、资料缺项或身份冲突时，先用返回的路径和完整原件 SHA-256 定位。追加搜索限定到具体文件或小目录，只取少量命中，证据不足再扩读相关段落。脚本源码、派工表正文和执行端安装资料用于具体问题排查。
+
 每轮开工时从项目根运行准备脚本，再按实际空闲名额选件。两个命令传入同一派工表路径。
 
 ~~~powershell
@@ -46,11 +48,11 @@ py -3 -B -X utf8 tools/dsh_pick_items.py 3 --dispatch $dispatch
 
 省略 `--dispatch` 时两个命令均使用 `.local/codex-router/dispatch.json`。也可使用 `work/<轮次>/dispatch.json`。补位只运行选件命令。选件脚本在同一写锁内重读当前 2A、2B 和本机派工表，按完整原件 SHA-256 排除已通过、2B、已登记及正在转入 2B 的原件，从其余原件中随机抽取，再一次落盘。自动核对范围包括 `.local/<轮次>/dispatch.json`、`work/<轮次>/dispatch.json`、`.local/codex-router/round-*/dispatch.json` 和项目根的 `dispatch.json`，含已结束轮次。各端新增原件统一走脚本。件数不足时取消整批登记。写锁忙时等当前操作结束后重试。
 
-选件返回一行 JSON。取 `dispatch` 和 `items` 中本次新增的完整 `sha256`、`name` 派工。执行方用 `card` 领卡。Codex 按本端调度页的标准逐件提示发送。批次已积压候选时，优先安排验收名额。
+选件返回一行 JSON。取 `dispatch` 和 `items` 中本次新增的完整 `sha256`、`name`，套用[标准逐件派工提示](#标准逐件派工提示)。执行方用 `card` 领卡。批次已积压候选时，优先安排验收名额。
 
 #### 回填、核对与释放占位
 
-`$dispatch` 沿用本轮派工表，`$sha` 用本件完整原件指纹。`$threadId` 和 `$hostId` 取已核实的聊天创建结果或原聊天查询结果，排队标识 `clientThreadId` 须等实际聊天可查后再换取这两个值。派工表通过下列命令操作，每次只返回本件一行 JSON。
+`$dispatch` 沿用本轮派工表，`$sha` 用本件完整原件指纹。按本执行端调度页核实 `$threadId` 和 `$hostId`。创建结果若只给出排队标识，等实际聊天可查后再回填。派工表通过下列命令操作，每次只返回本件一行 JSON。
 
 ~~~powershell
 py -3 -B -X utf8 tools/dsh_pick_items.py bind $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId
@@ -64,9 +66,17 @@ py -3 -B -X utf8 tools/dsh_pick_items.py release $sha --dispatch $dispatch --thr
 - **正常收件**：确认工作者已结束并核对其正式报告后，用 `completed` 释放执行名额。脚本填入报告并保留原登记供批次验收、返修及跨轮次排重。待验与正式结案分开。原聊天返修再次交件且报告路径变更时，先用 `show` 读取 `report`，再在 `release` 加 `--previous-report` 传入该值。
 - **仅准备的实验结束**：确认工作者已停止，且无正式交付、回编或验收，核对准备报告后用 `preparation-only`。脚本保留试跑记录，释放选件占位，使本件以后可正常选派。实验报告不进入批次验收。两种释放都不回写正式台账，也不删除文件。
 
-只有本件已登记一次性文件时，交件才附清理任务标识。该标识用于[临时文件登记与清理](#本次任务的临时文件)。正式报告、交付及复跑证据按原规则保留。
+准备创建一次性文件时查[登记一次性文件](#登记一次性文件)，满足最后使用阶段的清理条件时查[清理已登记文件](#清理已登记文件)。只有本件已登记一次性文件时，交件才附清理任务标识。归档阶段的清理须等指纹回读成功。正式报告、交付及复跑证据按原规则保留。
 
 表内保留 2A 的产品、原件位置、状态、包内成员信息和按完整 SHA-256 定位的工作目录。脚本填入默认工作范围，有统一缺口时可加 `--gap`。需要指定位置时填写 `selected_location` 的 `product`、`original_path` 或 `installed_path`。已有材料可记 `latest_report`、`latest_delivery`、`delivery_sha256` 和 `latest_receipt`。归属有疑问时查[范围和许可证规则](#不可省略的约束)及[安装总清单](installed-baseline.md)。
+
+#### 标准逐件派工提示
+
+用选件 JSON 的 `dispatch` 和 `items[].name`、`items[].sha256` 替换占位符。用户给出的本轮追加条件和停止条件放在提示末尾，并按本轮停止条件交件。
+
+> 你负责 Aspen 项目的单件 `<name>`。完整原件 SHA-256 为 `<sha256>`，派工表为 `<dispatch>`。从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card '<sha256>' --dispatch '<dispatch>'` 领卡，再运行 `py -3 -B -X utf8 tools/aspen_work_summary.py role item` 取逐件执行规则，按卡读 `evidence.report` 指向的已有报告。按格式和实际动作取适用判据。确认属于许可证范围时立即停件并报告主控。
+>
+> 按任务卡的缺口完成相应交付和实测，适用独立复核时将冻结交付和证据交主控安排。按逐件规则生成报告、同名说明和归档材料，交回 `tools/aspen_item_report.py` 的一行 JSON、冻结交付指纹及实测结论。遇阻报告已试方法、结果、已有材料、缺口和恢复条件。仅在本件已登记一次性文件时附清理任务标识。主控安排后续验收、归档和台账处理。
 
 ### 逐件执行
 
