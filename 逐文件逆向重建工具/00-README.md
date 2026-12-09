@@ -6,10 +6,13 @@
 
 | 要做的事 | 子目录和入口 |
 | --- | --- |
-| 选件或更新 2A | [选件与主账回写](选件与主账回写/)，包含 `dsh_pick_items.py` 和 `dsh_update_2a.py`。 |
-| 检查整件的源码、资源和证据 | [静态验收说明](../tools/reverse_acceptance/README.md)，含验收器入口、依赖及回执说明。 |
+| 登记和清理本次临时文件 | 从项目根用 [`tools/aspen_task_cleanup.py`](../tools/aspen_task_cleanup.py) 在创建前登记，解包、回编和验收结束后按阶段清理，归档阶段由归档脚本回读后清理。[操作步骤](../docs/project-operating-rules.md#本次任务的临时文件) |
+| 选件登记或更新 2A | 从项目根给 [`tools/dsh_pick_items.py`](../tools/dsh_pick_items.py) 传入件数，一次选件并登记。更新 2A 用 [`tools/dsh_update_2a.py`](../tools/dsh_update_2a.py)。正式回写后直接读取 JSON 的 `verification` 和实读台账指纹。[回写和发布](../docs/project-operating-rules.md#回写和发布) |
+| 归档 2A 逐件交付 | [`tools/dsh_archive_item.py`](../tools/dsh_archive_item.py) 按原件完整指纹和主控裁定预检、归档并回读，输出正式材料路径和指纹。[运行逐件归档](../docs/project-operating-rules.md#运行逐件归档) |
+| 确认后将原件转入 2B | 主控运行 [`tools/dsh_transfer_2b.py`](../tools/dsh_transfer_2b.py)，凭完整原件指纹和裁定报告预检、执行并读取回执。[迁移和恢复](../docs/project-operating-rules.md#主控转入-2b) |
+| 检查整件的源码、资源和证据 | [静态验收说明](静态验收/README.md)，含验收器入口、依赖及回执说明。 |
 | 恢复或回编程序集并对照 | [托管程序集重建与对照](托管程序集重建与对照/)处理 .NET 源码、IL 与元数据。[原生代码重建与对照](原生代码重建与对照/)处理原生恢复和核对。[原生覆盖核对](原生覆盖核对/)用于专项覆盖检查。 |
-| 查报告或汇总进度 | [工作进度与报告汇总](工作进度与报告汇总/)，包含报告搜索、分流和汇总脚本。 |
+| 领取单件任务卡或汇总报告 | 从项目根运行 [`tools/aspen_work_summary.py`](../tools/aspen_work_summary.py) 的 `card` 或 `show`。 |
 | 将新通过件提交到 GitHub | [GitHub 发布](GitHub发布/README.md)，包含发布脚本、清单格式和运行示例。 |
 | 复核验收器改动或协调交件 | [验收器改动复核](验收器改动复核/)提供专项检查。[冻结交付与写入协调](冻结交付与写入协调/)提供冻结自检、补丁落地和写入协调脚本。 |
 | 领取 DSH 任务或安排运行资源 | [DSH 逐件调度](DSH逐件调度/README.md)和 [DSH 运行资源调度](DSH运行资源调度/README.md)。 |
@@ -17,6 +20,6 @@
 
 ## 使用和记录
 
-- 从当前 2A 确认原件、交付和目标。运行前核对脚本依赖、工作目录、输出路径和写入范围。涉及回编或复验时，将输出放到独立工作目录，并记录输入指纹、工具版本、命令和结果。[2A 开发主账](../工程台账/current/2A-需要逆向.csv) · [逐文件逆向成果](../逐文件逆向成果（2A）/00-README.md)
-- 正式验收使用本轮固定的 GitHub 主干验收器版本，并在报告里记录指纹。这里可能同时存有旧版、备份和候选脚本，按本轮固定版本选择。涉及验收器更新时，提交前遵循[独立评审要求](../docs/project-operating-rules.md#验收器更新的独立评审)。
+- 主控用选件脚本从当前 2A 直接登记，逐件执行按派工表路径和完整指纹领卡。涉及回编或复验时，将输出放到单件工作目录，并记录输入指纹、工具版本、命令和结果。[主控派工](../docs/project-operating-rules.md#主控派工) · [逐文件逆向成果](../逐文件逆向成果/00-README.md)
+- 正式验收使用本轮固定的 GitHub 主干验收器版本，并在报告里记录指纹。这里可能同时存有旧版、备份和候选脚本，按本轮固定版本选择。涉及验收器更新时，提交前遵循[独立评审要求](../AGENTS.md#验收器更新的独立评审)。
 - 从项目阶段决定要不要运行 Windows 仿真。当前逐文件静态归档阶段按静态证据验收，并把需要运行验证的事项留在逐件报告中。[静态验收要求](../docs/static-acceptance.md)
