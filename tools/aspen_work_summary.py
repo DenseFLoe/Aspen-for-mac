@@ -28,6 +28,8 @@ ROLE_SECTIONS = {"controller": "主控派工", "item": "逐件执行", "review":
 OPERATING_RULES = "docs/project-operating-rules.md"
 MARKDOWN_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)\s*$")
 MARKDOWN_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+MATERIAL_OVERVIEW_MAX_ENTRIES = 16
+MATERIAL_OVERVIEW_MAX_BYTES = 2048
 
 
 def sha_arg(value):
@@ -36,8 +38,12 @@ def sha_arg(value):
     return value.lower()
 
 
+def compact_json(data):
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
 def emit(data):
-    print(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    print(compact_json(data))
 
 
 def collect_candidates(table, expected_sha, ledger, kind, status):
@@ -191,12 +197,35 @@ def archive_entries(folder):
             yield entry
 
 
-def material_entries(folder):
-    for entry in archive_entries(folder):
+def material_entries(entries):
+    for entry in entries:
         if entry.is_file():
             yield entry
         elif entry.is_dir() and entry.name != "阶段成果" and not SHA_DIRECTORY.fullmatch(entry.name):
             yield from (path for path in archive_entries(entry) if path.is_file())
+
+
+def material_overview(folders):
+    total = sum(len(entries) for entries in folders.values())
+    if not total:
+        return None
+    directories = {}
+    overview = {"directories": directories, "remaining": total}
+    for folder, entries in folders.items():
+        reference = project_reference(folder)
+        for entry in entries:
+            if total - overview["remaining"] == MATERIAL_OVERVIEW_MAX_ENTRIES:
+                return overview
+            names = directories.setdefault(reference, [])
+            names.append(entry.name + ("/" if entry.is_dir() else ""))
+            overview["remaining"] -= 1
+            if len(compact_json(overview).encode("utf-8")) > MATERIAL_OVERVIEW_MAX_BYTES:
+                names.pop()
+                if not names:
+                    del directories[reference]
+                overview["remaining"] += 1
+                return overview
+    return overview
 
 
 def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
@@ -214,6 +243,13 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
     def applicable(paths):
         return [path for path in paths if namesakes.isdisjoint(part.lower() for part in path.parts)]
 
+    scanned = {}
+
+    def direct_entries(folder):
+        if folder not in scanned:
+            scanned[folder] = list(archive_entries(folder))
+        return scanned[folder]
+
     report_fields = ("latest_report", "finalReport", "report", "implementation_report", "previousReport")
     status_ref = (location.get("status_source") or "").rsplit("·", 1)[-1]
     status_ref = status_ref.rsplit("本机空目录回编复验 ", 1)[-1]
@@ -223,7 +259,7 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
     reports = {path for path in [*registered_reports, *supplemental]
                if path.is_file() and path.suffix.lower() == ".md"}
     for folder in archive_sections(archive_dirs, "报告", digest, bool(namesakes)):
-        reports.update(path for path in archive_entries(folder)
+        reports.update(path for path in direct_entries(folder)
                        if path.is_file() and path.suffix.lower() == ".md")
 
     def report_order(path):
@@ -247,15 +283,15 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
     packages = {path for path in applicable(evidence_paths(index_entry.get("顶层源码包"))) if path.is_file()}
     stages = {path for path in supplemental if "阶段成果" in path.parts}
     for folder in archive_sections(archive_dirs, "逆向成果", digest, bool(namesakes)):
-        packages.update(path for path in material_entries(folder) if path.suffix.lower() == ".zip")
+        packages.update(path for path in material_entries(direct_entries(folder)) if path.suffix.lower() == ".zip")
         stage = folder / "阶段成果"
         if project_path(str(stage)) == stage and stage.is_dir() and not any(
                 path.is_relative_to(stage) for path in stages):
-            if any(archive_entries(stage)):
+            if direct_entries(stage):
                 stages.add(stage)
-    for stage in stages:
+    for stage in sorted(stages):
         if stage.is_dir():
-            packages.update(path for path in material_entries(stage) if path.suffix.lower() == ".zip")
+            packages.update(path for path in material_entries(direct_entries(stage)) if path.suffix.lower() == ".zip")
         elif stage.suffix.lower() == ".zip":
             packages.add(stage)
 
@@ -293,6 +329,10 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
                        if path not in archive_dirs and path not in stages and path not in rebuilt
                        and path != delivery and (path.is_file() or any(archive_entries(path)))), None)
     supplemental = set(supplemental) - {report, receipt, delivery, historical} - stages - rebuilt - packages
+    overview = material_overview({
+        folder: applicable(scanned[folder])
+        for folder in sorted(scanned, key=lambda folder: folder not in stages)
+    })
     evidence = {
         "report": project_reference(report),
         "delivery": project_reference(delivery),
@@ -305,6 +345,7 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
         "rebuilt": [project_reference(path) for path in sorted(rebuilt)],
         "supplemental_evidence": [project_reference(path) for path in sorted(supplemental)],
         "historical_archive": project_reference(historical),
+        "material_overview": overview,
     }
     return {key: value for key, value in evidence.items() if value}
 

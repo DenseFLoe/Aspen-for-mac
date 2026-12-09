@@ -79,7 +79,11 @@ py -3 -B -X utf8 tools/aspen_work_summary.py role item
 
 领卡先检查 2B，再离线核对登记的解释器、固定依赖版本和导入、固定文件指纹，最后读取本件 2A，并按安装原件的实际字节计算完整 SHA-256。领卡成功后，工作者直接采用 `original_identity` 的核验结果。仅在原件或路径发生变化、核对结果冲突或需要独立复核时重新计算。`verifier.startup_preparation.status` 为 `passed` 即可采用脚本结果，无需另读依赖清单或手工复查。缺少准备结果或自检失败时停止，将报错交主控。主控对仍开放的旧派工运行 `py -3 -B -X utf8 tools/aspen_prepare_round.py --dispatch $dispatch` 补检，沿用并核对已登记的固定身份。身份或材料不足时由主控核实，已结案的旧轮次通过已准备的开放轮次重新派工。独立复核或归档只查环境时用同一脚本的 `--self-check`。
 
-任务卡输出一行 JSON。按 `archive_dir` 找逐件成果目录，按 `evidence.report` 读最新适用报告。已有登记交付见 `evidence.delivery`，查到的其他源码包见 `evidence.source_packages`，阶段成果和回编件见 `evidence.stage_results`、`evidence.rebuilt`。查找材料必须优先使用任务卡提供的本件精确路径。阶段材料默认只列出本件阶段目录的直属条目，按实际需要展开相关子目录。仅在本件精确路径缺失或失效、且有具体证据需要补查时扩大搜索范围，仍须以完整原件 SHA-256 限定候选。禁止无具体缺口地递归枚举同名文件共用的父目录。需要接续时，按 `evidence.supplemental_evidence` 和 `evidence.historical_archive` 直接读取。成果和证据路径相对项目根，缺失的证据字段省略。采用现有交付或回编件前，按报告核对它与本轮原件和交付指纹的对应关系。历史回执缺失时，按现有缺口规则记录引用路径、已核对的位置和恢复条件。未核实的历史结论只作线索，不得作为有效验收证据。后续找回原始回执时，核对其原件、交付和验收器身份及回执指纹，交主控用已有的 `latest_receipt` 登记机制处理。
+任务卡输出一行 JSON。按 `archive_dir` 找逐件成果目录，按 `evidence.report` 读最新适用报告。已有登记交付见 `evidence.delivery`，查到的其他源码包见 `evidence.source_packages`，阶段成果和回编件见 `evidence.stage_results`、`evidence.rebuilt`。查找材料必须优先使用任务卡提供的本件精确路径。
+
+开工盘点优先用 `evidence.material_overview`。`directories` 按项目相对目录路径列出直属名称，目录名以 `/` 结尾，阶段成果优先。整份概览最多 16 项和 2 KiB（UTF-8 JSON），未显示的条目只计入 `remaining`。开工盘点以概览为准，确有分析需要时只深入查看相关子目录。仅在本件精确路径缺失或失效、且有具体证据需要补查时扩大搜索范围，仍须以完整原件 SHA-256 限定候选。禁止无具体缺口地递归枚举同名文件共用的父目录。
+
+需要接续时，按 `evidence.supplemental_evidence` 和 `evidence.historical_archive` 直接读取。成果和证据路径相对项目根，缺失的证据字段省略。采用现有交付或回编件前，按报告核对它与本轮原件和交付指纹的对应关系。历史回执缺失时，按现有缺口规则记录引用路径、已核对的位置和恢复条件。未核实的历史结论只作线索，不得作为有效验收证据。后续找回原始回执时，核对其原件、交付和验收器身份及回执指纹，交主控用已有的 `latest_receipt` 登记机制处理。
 
 按需读取时运行 `py -3 -B -X utf8 tools/aspen_work_summary.py role --section '路径#完整标题'`。路径相对项目根，标题用 Markdown 原文，省去开头的 `#` 和空格。每次只输出指定标题和直属正文。
 

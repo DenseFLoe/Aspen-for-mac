@@ -136,6 +136,11 @@ class TaskCardTests(unittest.TestCase):
         self.assertEqual(card["evidence"]["source_packages"], [f"{archive}/逆向成果/{self.sha}/candidate.zip"])
         self.assertEqual(card["evidence"]["stage_results"], [f"{archive}/逆向成果/{self.sha}/阶段成果"])
         self.assertEqual(card["evidence"]["rebuilt"], [f"{archive}/回编产物/{self.sha}/round/sample.dll"])
+        self.assertEqual(card["evidence"]["material_overview"]["directories"], {
+            f"{archive}/逆向成果/{self.sha}/阶段成果": ["build.log"],
+            f"{archive}/报告/{self.sha}": ["2026-12-02-matching.md"],
+            f"{archive}/逆向成果/{self.sha}": ["candidate.zip", "阶段成果/"],
+        })
         self.assertEqual(card["verifier"]["command_template"], "verify item")
         self.record["容器内位置"] = r"x86\sample.dll"
         self.write_table(self.table, [self.record, other])
@@ -170,7 +175,54 @@ class TaskCardTests(unittest.TestCase):
         self.assertEqual(card["evidence"], {
             "report": report, "source_packages": [package], "stage_results": [stage],
             "rebuilt": [rebuilt], "historical_archive": historic, "supplemental_evidence": [older],
+            "material_overview": {
+                "directories": {
+                    stage: ["candidate.zip"],
+                    f"{archive}/报告": ["2026-12-08-round.md", "20261208-previous.md"],
+                    f"{archive}/逆向成果": ["阶段成果/"],
+                },
+                "remaining": 0,
+            },
         })
+
+    def test_material_overview_limits_direct_entries_across_folders(self):
+        archive = "逐文件逆向成果（2A）/sample.dll"
+        work = f"{archive}/逆向成果"
+        stage = f"{work}/阶段成果"
+        reports = f"{archive}/报告"
+        limit = summary.MATERIAL_OVERVIEW_MAX_ENTRIES
+        self.write(f"{stage}/build/deeper/source.c", "nested content")
+        logs = [f"log-{number:02}.txt" for number in range(limit - 2)]
+        for name in logs:
+            self.write(f"{stage}/{name}")
+        self.write(f"{reports}/old-receipt.json")
+        self.write(f"{work}/candidate.zip")
+
+        evidence = self.card()["evidence"]
+        self.assertEqual(evidence["source_packages"], [f"{work}/candidate.zip"])
+        self.assertEqual(evidence["stage_results"], [stage])
+        self.assertEqual(evidence["material_overview"], {
+            "directories": {
+                stage: ["build/", *logs],
+                reports: ["old-receipt.json"],
+            },
+            "remaining": 2,
+        })
+
+    def test_material_overview_limits_utf8_json_size(self):
+        stage = "逐文件逆向成果（2A）/sample.dll/逆向成果/阶段成果"
+        names = [f"{number:02}-" + "证" * 75 + ".log" for number in range(10)]
+        for name in names:
+            self.write(f"{stage}/{name}")
+
+        overview = self.card()["evidence"]["material_overview"]
+        shown = overview["directories"][stage]
+        self.assertGreater(len(shown), 0)
+        self.assertLess(len(shown), len(names))
+        self.assertEqual(shown, names[:len(shown)])
+        self.assertEqual(overview["remaining"], len(names) + 1 - len(shown))
+        self.assertLessEqual(len(summary.compact_json(overview).encode("utf-8")),
+                             summary.MATERIAL_OVERVIEW_MAX_BYTES)
 
     def test_register_then_read_verified_card(self):
         from argparse import Namespace
