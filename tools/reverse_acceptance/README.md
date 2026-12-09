@@ -21,7 +21,7 @@ $delivery = (Resolve-Path -LiteralPath $row.文件夹).Path
 python -B $tool item --original $original --sha256 $sha --delivery $delivery --product Plus --original-path $logical
 ```
 
-新环境可用 `python -m pip install -r tools/reverse_acceptance/requirements.txt` 安装 Python 依赖。`--rebuilt` 接受已有 CLR 回编件。`--assembler` 接受 COFF 及原生导出回编使用的受信 Windows Zig 0.13.0。需要核对导入提供方的导出节时，同时传入 `--provider <原版 DLL> --provider-sha256 <清单指纹>`。未提供时，使用方可见的槽读取、跳板和调用证据仍会列出。
+新环境可用 `python -m pip install -r tools/reverse_acceptance/requirements.txt` 安装 Python 依赖。`--rebuilt` 接受已有 CLR 回编件。`--assembler` 接受 COFF 和原生 PE 回编使用的受信 Windows Zig 0.13.0。需要核对导入提供方的导出节时，同时传入 `--provider <原版 DLL> --provider-sha256 <清单指纹>`。未提供时，使用方可见的槽读取、跳板和调用证据仍会列出。
 
 在 Windows 上使用嵌入式 Python 时，先用实际执行验收器的解释器运行 `python -B -c "import iced_x86"` 检查依赖。若模块已安装但无法导入，检查该解释器的 `sys.path` 和嵌入式配置。若该配置允许读取 `PYTHONPATH`，可在当前 PowerShell 会话把它指向现有依赖目录。否则使用能导入这些依赖的项目解释器。
 
@@ -45,6 +45,8 @@ py -3 -B -X utf8 tools/reverse_acceptance/verify.py item `
 
 1. **既有整件验收回放。** 验收器保管独立于交付的[受信档案指纹](accepted_archives.json)。两个初始条目均取自项目固定提交，逐件确认了通过说明、可编辑源码与依据。重算原件 SHA-256、全目录文件名和逐文件 SHA-256。全部相符才复用既有结论；交付发生变化时保留逐文件差异，重新判断。原路径或产品不符时也保留待核。回放继承原判定已记载的差异和适用范围。[受信提交](https://github.com/DenseFLoe/Aspen-for-mac/tree/773260c1033e524cebe000699409f5708bebfda0)
 2. **从此次交付的 C# 源码独立回编。** 适用于固定 Roslyn 和 .NET Framework 引用即可编出的 DLL。只接收 `fresh-cs/` 目录第一层的 C# 源码，用固定参数、引用和编译工具在新目录生成 DLL，再比较整份 PE 的每个字节。以 `--product` 和 `--original-path` 指定原件的受信身份。确认源码指纹、说明、程序集版本和全目录范围后可给出新交付的整件通过。不同编译器、依赖、签名或构建布局可能导致同等行为的源码无法通过此路线，此时返回待核。本机未安装已核对的编译器或引用版本时也返回待核。编译参数和限额见 [fresh_cs.py](fresh_cs.py)。
+3. **从 IL 独立回编并核对纯托管 DLL。** 使用 `managed-il/` 交付。验收器调用固定的 Windows .NET Framework ILAsm，在独立目录编译交付源码，再对同一次实际生成的 DLL 核对方法 IL、异常处理、字段初始值、元数据和资源。按字段位置核实并记录允许的构建差异。对当前布局或工具不能证明的差异保留待核。
+4. **从指令汇编独立回编原生 PE。** 使用 `native-asm/` 交付，将重新汇编的代码填入交付镜像的预留区。分别核对原件的可执行区指令边界、可达范围以及全文件字节。每条可执行指令都来自经过语法检查的可编辑汇编。只包含覆盖表、历史回执或以 `.byte` 等伪指令回放机器码的交付无法取得这项整件依据。
 
 新 C# 交付中，根目录放 `<原文件名>.md`，例如 `Example.dll.md`。以下为新格式的具名字段，值应来自受信清单和实际源码。字段逐行书写，值完整匹配。可在其他行补充版本说明、操作与代码说明。
 
@@ -65,6 +67,16 @@ Static gaps: none
 Source: fresh-cs/Example.cs
 Source SHA-256: <这份源码的小写 SHA-256>
 ```
+
+### IL 和原生汇编的交付说明
+
+这两条路径需要使用 `--product`、`--original-path` 和根目录 `<原文件名>.md`。采用上面的具名字段，`Evidence` 分别写 `managed_il_equivalent_rebuild` 或 `native_pe_instruction_reassembly_and_coverage`。`Verification profile` 使用各路径规定的值。IL 交付写 `Assembly version`，原生汇编交付可以省略。每个参加重编的输入，包括数据文件，附随 `原文件名.扩展名.md`，记录交付内相对路径和 SHA-256。验收范围按这份目录的全部文件计算，工作日志和无关文件放在交付目录之外。
+
+IL 配置为 `framework48-ilasm-pe32-managed-dll-same-layout-v1`。交付受限的文本 IL 到 `managed-il/source.il`，`.module` 使用实际 DLL 文件名。嵌入资源用 `.mresource public 名称.bin {}` 或 `.mresource private 名称.resources {}` 声明，文件来自 `managed-il/resources/`，支持普通 ASCII 文件名。验收器使用固定版本的 Windows Framework ILAsm 和同目录工具文件。普通构建允许的字节差异为 COFF 时间戳及独占单槽的模块版本标识。工具版本变化、混合程序集或布局差异需要其他证据。
+
+签有受支持 RSA 强名称的原件可用单行 `.publickey = (十六进制字节)` 从同一公钥生成延迟签名回编件。验收器强制验证原签名，核对公钥、签名槽的边界、校验和和 CLR 标志，并只允许这些签名相关字段与上面的构建字段发生实测差异。回执保留原件、回编件及比较所用派生内容的指纹，以及每处归一字段。延迟签名只用于整件静态等价，运行和发行仍需有效签名。
+
+原生汇编配置为 `native-pe-zig-att-v1`。按 PE 节表中从 1 开始的索引，为每个可执行节提供 `native-asm/section-<索引>.s`，源文件使用 AT&T 指令与 `.L` 本地标签。交付同时附 `native-asm/image-without-code.bin`，保持 PE 的完整文件大小，将这些节在文件中对应的 `VirtualSize` 范围清零，保留头、数据、资源和节末填充。验收器从 PE 节表重算范围，并只接受可识别的节末填充。提供已核对的 `zig.exe` 给 `--assembler`。受支持的普通 x86/x64 PE 从入口、代码导出及 x64 运行时函数入口检查直接控制流。包含待核间接转移、TLS 回调、CLR 或未归属代码的布局保留待核。
 
 ## 已有交付的专项
 

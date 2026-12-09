@@ -256,8 +256,9 @@ public static class ManagedEvidence
         }
     }
 
-    static string MetadataDigest(PEReader pe, MetadataReader r)
+    static string MetadataDigest(PEReader pe, MetadataReader r, out int mvidFileOffset)
     {
+        mvidFileOffset = -1;
         byte[] bytes = pe.GetMetadata().GetContent().ToArray();
         // RVA is a physical locator. Every MethodDef body is checked separately.
         int start = r.GetTableMetadataOffset(TableIndex.MethodDef);
@@ -273,6 +274,13 @@ public static class ManagedEvidence
             int index = MetadataTokens.GetHeapOffset(mod.Mvid);
             int offset = checked(r.GetHeapMetadataOffset(HeapIndex.Guid) + 16*(index-1));
             Array.Clear(bytes,offset,16);
+            // The whole-PE proof accepts only a complete one-GUID heap in an
+            // ordinary, non-EnC module. Other layouts keep the component digest
+            // above but do not supply a byte-normalization range.
+            if (index == 1 && r.GetHeapSize(HeapIndex.Guid) == 16 && mod.Generation == 0 &&
+                mod.GenerationId.IsNil && mod.BaseGenerationId.IsNil &&
+                r.GetTableRowCount(TableIndex.EncLog) == 0 && r.GetTableRowCount(TableIndex.EncMap) == 0)
+                mvidFileOffset = checked(pe.PEHeaders.MetadataStartOffset + offset);
         }
         return Hash(bytes);
     }
@@ -607,8 +615,21 @@ public static class ManagedEvidence
             catch(Exception e) { row["kind"]="invalid"; row["reason"]=e.GetType().Name + ": " + e.Message; }
         }
         var ch=pe.PEHeaders.CorHeader;
+        string metadata = MetadataDigest(pe,r,out int mvidFileOffset);
+        string assemblyVersion = null, publicKeyDigest = null;
+        try {
+            if (r.IsAssembly) {
+                var assembly = r.GetAssemblyDefinition();
+                assemblyVersion = assembly.Version.ToString();
+                if ((assembly.Flags & AssemblyFlags.PublicKey) != 0 && !assembly.PublicKey.IsNil)
+                    publicKeyDigest = Hash(r.GetBlobBytes(assembly.PublicKey));
+            }
+        }
+        catch (BadImageFormatException) { /* Unavailable observation for the whole-image profile. */ }
         return new {
-            sha256=hash, metadata=MetadataDigest(pe,r), methods=rows, types=r.TypeDefinitions.Count,
+            sha256=hash, metadata, mvid_file_offset=mvidFileOffset,
+            assembly_version=assemblyVersion, assembly_public_key_sha256=publicKeyDigest,
+            methods=rows, types=r.TypeDefinitions.Count,
             cli_flags=(int)ch.Flags, machine=(int)pe.PEHeaders.CoffHeader.Machine, pe_magic=(int)pe.PEHeaders.PEHeader.Magic,
             managed_entry=ch.EntryPointTokenOrRelativeVirtualAddress, native_header=ch.ManagedNativeHeaderDirectory.Size,
             vtable_fixups=ch.VtableFixupsDirectory.Size, code_manager=ch.CodeManagerTableDirectory.Size,

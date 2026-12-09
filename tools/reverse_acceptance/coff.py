@@ -92,12 +92,12 @@ def _slice(data, start, length):
     return data[start:start + length]
 
 
-def _parse(data):
-    """Decode ordinary AMD64 COFF with short section names and simple auxiliary records."""
+def _parse(data, expected_machine=0x8664):
+    """Decode ordinary COFF with short section names and simple auxiliary records."""
     if len(data) > MAX_OBJECT:
         raise ValueError("COFF exceeds the object size limit")
     machine, count, _, symoff, nsyms, optional, flags = struct.unpack_from("<HHIIIHH", data)
-    if (machine, optional, flags) != (0x8664, 0, 0) or not 0 < count <= 96:
+    if (machine, optional, flags) != (expected_machine, 0, 0) or not 0 < count <= 96:
         raise ValueError("unexpected COFF architecture, optional header, flags or section count")
     symend = symoff + nsyms * 18
     if nsyms > 65536:

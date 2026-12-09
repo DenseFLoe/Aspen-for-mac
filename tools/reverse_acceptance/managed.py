@@ -211,6 +211,9 @@ def _compare(a, b):
     families = []
     for side, sample in (("original", a), ("rebuilt", b)):
         index = defaultdict(list)
+        metrics[side + "_mvid_file_offset"] = sample.get("mvid_file_offset")
+        metrics[side + "_assembly_version"] = sample.get("assembly_version")
+        metrics[side + "_public_key_sha256"] = sample.get("assembly_public_key_sha256")
         family = Counter()
         kinds = Counter()
         for row in sample["methods"]:
