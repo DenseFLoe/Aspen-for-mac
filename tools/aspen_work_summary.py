@@ -181,6 +181,12 @@ def show(args):
     emit(summarize_report(data, args.report, args.examples))
 
 
+def batch_acceptance(args):
+    from aspen_batch_acceptance import write_checklist
+
+    emit(write_checklist(ROOT, args.dispatch, args.output))
+
+
 def nonnegative(value):
     number = int(value)
     if number < 0:
@@ -209,6 +215,10 @@ def main():
     report.add_argument("report", type=Path)
     report.add_argument("--examples", type=nonnegative, default=3)
     report.set_defaults(run=show)
+    batch = commands.add_parser("batch-acceptance", help="collect and check receipt material for one dispatch")
+    batch.add_argument("--dispatch", type=Path, required=True)
+    batch.add_argument("--output", type=Path, required=True)
+    batch.set_defaults(run=batch_acceptance)
     args = parser.parse_args()
     try:
         args.run(args)
