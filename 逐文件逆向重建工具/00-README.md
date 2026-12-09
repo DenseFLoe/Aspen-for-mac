@@ -6,10 +6,11 @@
 
 | 要做的事 | 子目录和入口 |
 | --- | --- |
-| 选件或更新 2A | [选件与主账回写](选件与主账回写/)，包含 `dsh_pick_items.py` 和 `dsh_update_2a.py`。 |
+| 准备本轮验收环境 | 主控运行 [`tools/aspen_prepare_round.py`](../tools/aspen_prepare_round.py)，核对 Python 和依赖，固定并校验主干验收器，成功后写入派工表。执行方领卡时自动离线自检。[命令和参数](../docs/project-operating-rules.md#主控派工) |
+| 选件登记或更新 2A | 从项目根给 [`tools/dsh_pick_items.py`](../tools/dsh_pick_items.py) 传入件数，一次选件并登记。更新 2A 用 [`tools/dsh_update_2a.py`](../tools/dsh_update_2a.py)。正式回写后直接读取 JSON 的 `verification` 和实读台账指纹。[仓库工作流](../docs/project-operating-rules.md#仓库工作流) |
 | 检查整件的源码、资源和证据 | [静态验收说明](../tools/reverse_acceptance/README.md)，含验收器入口、依赖及回执说明。 |
 | 恢复或回编程序集并对照 | [托管程序集重建与对照](托管程序集重建与对照/)处理 .NET 源码、IL 与元数据。[原生代码重建与对照](原生代码重建与对照/)处理原生恢复和核对。[原生覆盖核对](原生覆盖核对/)用于专项覆盖检查。 |
-| 查报告或汇总进度 | [工作进度与报告汇总](工作进度与报告汇总/)，包含报告搜索、分流和汇总脚本。 |
+| 领取单件任务卡或汇总报告 | 从项目根运行 [`tools/aspen_work_summary.py`](../tools/aspen_work_summary.py) 的 `card` 或 `show`。 |
 | 将新通过件提交到 GitHub | [GitHub 发布](GitHub发布/README.md)，包含发布脚本、清单格式和运行示例。 |
 | 复核验收器改动或协调交件 | [验收器改动复核](验收器改动复核/)提供专项检查。[冻结交付与写入协调](冻结交付与写入协调/)提供冻结自检、补丁落地和写入协调脚本。 |
 | 领取 DSH 任务或安排运行资源 | [DSH 逐件调度](DSH逐件调度/README.md)和 [DSH 运行资源调度](DSH运行资源调度/README.md)。 |

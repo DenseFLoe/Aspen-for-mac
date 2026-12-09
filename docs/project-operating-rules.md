@@ -21,6 +21,43 @@
   - DSH 和 Claude Code 的逐件派工、会话设置、交件和归档按[子智能体逐件操作流程](<../DSH 操作流程.md>)执行。DSH 批量工具 Issue 依[DSH 派工手册](dsh-tool-issue-workflow.md)一条一派，统一合并后送独立双评审。
 - **从下一轮起：** 同一来源成员不重复解包；多套代码对照、布局重复验证、深入追查外部依赖只为补具体缺口。行为测试留到 Windows 重建对照阶段。新归档只留正式成果、同名说明和必要证据；清单只验本轮增量。以往归档原样保留。
 
+## 逐件派工与交接
+
+### 主控派工
+
+每轮开工时从项目根运行准备脚本，再按实际空闲名额选件。两个命令传入同一派工表路径。
+
+~~~powershell
+$dispatch = '.local/codex-router/round-<轮次>/dispatch.json'
+py -3 -B -X utf8 tools/aspen_prepare_round.py --dispatch $dispatch
+if ($LASTEXITCODE) { throw '开工准备失败' }
+py -3 -B -X utf8 tools/dsh_pick_items.py 3 --dispatch $dispatch
+~~~
+
+准备脚本从 GitHub 主干固定本轮提交，把验收器和目录外覆盖助手按原路径存到 `.local/aspen-verifier/<提交>/`，校验 Git blob 和 SHA-256。脚本实际启动 Python 3.11 或更新版本，核对固定依赖的版本和导入，再调用验收器自身的 `verifier_identity()`。全通过后一次写入派工表，记录主干提交、验收器入口、版本、文件及源码树指纹、解释器绝对路径和验收命令。需要指定解释器时给准备脚本加 `--python`。已有固定轮次重跑时核对同一提交和原指纹。检查失败时把脚本错误交主控处理。
+
+省略 `--dispatch` 时两个命令均使用 `.local/codex-router/dispatch.json`。也可使用 `work/<轮次>/dispatch.json`。补位只运行选件命令。选件脚本在同一写锁内重读当前 2A、2B 和本机派工表，按完整原件 SHA-256 排除已通过、2B、已登记及正在转入 2B 的原件，从其余原件中随机抽取，再一次落盘。自动核对范围包括 `.local/<轮次>/dispatch.json`、`work/<轮次>/dispatch.json`、`.local/codex-router/round-*/dispatch.json` 和项目根的 `dispatch.json`，含已结束轮次。各端新增原件统一走脚本。件数不足时取消整批登记。写锁忙时等当前操作结束后重试。
+
+标准输出为一行 JSON，`dispatch` 是派工表路径，`items` 只含本次新增的 `sha256` 和 `name`。主控逐件发送该表路径、完整指纹和交件条件。执行方用 `card` 领卡，主控回填执行端标识。登记后投递结果未核清时保留占位，按本次 JSON 或派工表核对后续派；接续和返修复用原登记。批次已积压候选时，优先安排验收名额。
+
+表内保留 2A 的产品、原件位置、状态、包内成员信息和按完整 SHA-256 定位的工作目录。脚本填入默认工作范围，有统一缺口时可加 `--gap`。需要指定位置时填写 `selected_location` 的 `product`、`original_path` 或 `installed_path`。已有材料可记 `latest_report`、`latest_delivery`、`delivery_sha256` 和 `latest_receipt`。归属有疑问时查[范围和许可证规则](#不可省略的约束)及[安装总清单](installed-baseline.md)。
+
+### 逐件执行
+
+从项目根领单件卡。脚本读取派工表并检查 2B，再离线自检登记的解释器、依赖和固定文件指纹。自检通过后读取本件 2A、计算原件 SHA-256，返回工作目录、成果目录、本轮缺口和已有证据。按卡内证据和缺口开工。失败时将脚本报错交主控。独立复核或归档只需验证环境时，可运行 `py -3 -B -X utf8 tools/aspen_prepare_round.py --self-check --dispatch $dispatch`。
+
+~~~powershell
+py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch
+~~~
+
+### 独立复核
+
+按固定验收器身份和同一冻结交付指纹独立复验，保留原始实测记录。[静态验收要求](static-acceptance.md)
+
+### 验收归档
+
+按主控确认的裁定、逐件报告、回执和适用独立复核记录核对整件。[仓库工作流](#仓库工作流)
+
 ## 仓库工作流
 
 - Aspen 本机目录按普通文件夹使用。此项目以后不初始化、克隆或创建本地 Git 工作树，不在本机维护 `.git` 或制作提交。需要从 GitHub 恢复可编辑文件时，从相应分支下载 ZIP 并解压到新目录。

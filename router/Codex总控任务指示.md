@@ -10,19 +10,9 @@
 
 ## 1 主控选件与派单
 
-**开工**　主控先查上一轮派工表和各执行端的在途原件，接续已有任务。开工把主干提交、验收器位置、版本、指纹、验收命令和本轮工作目录写入派工表，供执行方自行读取。同一原件同一时刻由一方写入，主控统一回写 2A。
+**开工**　从项目根运行开工准备脚本，再用同一派工表选件。补位只运行选件命令。[命令和参数](../docs/project-operating-rules.md#主控派工)
 
-**固定验收器**　从同一主干提交固定 `tools/reverse_acceptance/` 及它在目录外加载的配套文件，保留仓库相对路径。覆盖检查还会加载 `handoff/assignments/check-native-coverage.py`。开工核对文件清单和指纹，用执行端的 Python 读取 `verify.py` 的 `verifier_identity()`，确认 `unavailable_files` 为空、依赖版本与固定清单一致，并记录 `source_tree_sha256`。收件时用回执中的 `verifier` 字段核对。若发现缺文件，从同一提交补齐并核对指纹，再复跑受影响的验收。
-
-**Python 启动**　主控和任务聊天各自检查 `py -3 --version`。如果启动器找不到已安装的 Python，用 `Get-Command python -CommandType Application` 定位实际解释器，核对版本及验收器 `requirements.txt` 中的依赖，再用解释器完整路径运行同一验收器。主控把可用路径记入派工表。
-
-**脚本**　从项目根目录运行选件脚本。`$dispatch` 指向含 `items` 数组的本轮派工表，脚本排除其中已登记的原件。其他会话正在处理且尚未登记的原件用 `--exclude` 传入完整 SHA-256。[2A 开发主账](../工程台账/current/2A-需要逆向.csv) · [选件脚本](../tools/dsh_pick_items.py)
-
-```powershell
-py -3 -B -X utf8 tools/dsh_pick_items.py --dispatch $dispatch --limit 1
-```
-
-**派单**　主控核对实际在途数、空位和原件完整指纹，先登记占位，再派工。逐件指令只写要处理或复核的原文件名，同名异版本加完整原件 SHA-256。工具修复指令给出工具问题和逐件报告位置。记录派工标识，创建结果未核清时保留预留名额，核清后再补派。确认交件或结束后释放名额。
+**派单**　按选件 JSON 发送派工表路径、完整原件 SHA-256 和交件条件。工具修复指令给出工具问题和逐件报告位置。记录派工标识，创建结果未核清时保留预留名额，核清后再补派。确认交件或结束后释放名额。
 
 **Codex 调度**　查项目聊天与 `.local/codex-router/dispatch.json`，沿用 `.local/codex-router/controller.lock` 协调主控写入，交接落盘后释放自己的锁。工作根目录可用 `.local/codex-router/work/`。在用户授权下用 `list_projects` 确认 Aspen 项目，再用 `create_thread` 创建本地项目聊天。记录聊天和主机标识，用 `read_thread` 或 `wait_threads` 主动收件。续作在用户授权范围内优先回到原聊天。
 
@@ -30,7 +20,7 @@ py -3 -B -X utf8 tools/dsh_pick_items.py --dispatch $dispatch --limit 1
 
 ## 2 接单并确认缺口
 
-**取件**　先按原文件名查 2A 的产品、原路径、原件指纹和当前裁定，再打开 `逐文件逆向成果（2A）/<原文件名>/`。先读「报告」下与原件及当前交付相符的最新报告，再从「逆向成果」和「回编产物」取已有材料。同名异版本按完整原件 SHA-256 选择。目录缺材料时，查源码包核对表和 2A 指向的归档。[2A 逐件资料](<../逐文件逆向成果（2A）/00-README.md>) · [源码包核对表](<../逐文件逆向成果（2A）/源码包核对表.csv>)
+**领卡**　从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch`。脚本进行离线自检并核对原件身份。通过后按卡内工作目录和证据开工。失败时将错误交主控。[逐件执行](../docs/project-operating-rules.md#逐件执行)
 
 **原件核对**　优先取本机安装原件，用 `Get-FileHash -Algorithm SHA256 -LiteralPath $original` 核对实际完整指纹。包内件同时核对外层身份、成员位置和成员指纹。根据已有报告和交付判断本次要补的缺口。确认属于许可证范围时立即停件并报告主控，由主控按完整指纹将材料、报告和台账记录转入 2B，保留原进度、验收状态和证据引用。[安装总清单](../docs/installed-baseline.md) · [2B 处理规则](../docs/project-operating-rules.md#不可省略的约束)
 
@@ -42,10 +32,10 @@ py -3 -B -X utf8 tools/dsh_pick_items.py --dispatch $dispatch --limit 1
 
 ## 4 静态验收与复验
 
-**脚本**　用本轮固定主干版本的 `verify.py item` 比对原件和交付。`$verifier` 指向开工核对过的入口，适用的 .NET 回编文件可加 `--rebuilt`。完整回执写在本次工作目录内、送验交付目录之外。用 `aspen_work_summary.py show` 定位缺口。[验收器用法](../tools/reverse_acceptance/README.md#运行) · [静态验收要求](../docs/static-acceptance.md)
+**脚本**　用本轮固定主干版本的 `verify.py item` 比对原件和交付。`$python` 和 `$verifier` 取自任务卡，适用的 .NET 回编文件可加 `--rebuilt`。完整回执写在本次工作目录内、送验交付目录之外。用 `aspen_work_summary.py show` 定位缺口。[验收器用法](../tools/reverse_acceptance/README.md#运行) · [静态验收要求](../docs/static-acceptance.md)
 
 ```powershell
-py -3 -B -X utf8 $verifier item `
+& $python -B -X utf8 $verifier item `
   --original $original --sha256 $sha --delivery $delivery `
   --product $product --original-path $logical > $itemReport
 py -3 -B -X utf8 tools/aspen_work_summary.py show $itemReport --examples 3

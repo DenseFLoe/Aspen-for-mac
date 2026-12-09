@@ -1,0 +1,255 @@
+"""Regression checks for the two live dispatch formats and scoped evidence lookup."""
+
+import csv
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import aspen_work_summary as summary
+import aspen_prepare_round as preparation
+import dsh_pick_items as picker
+
+
+class TaskCardTests(unittest.TestCase):
+    contents = b"sample"
+    sha = summary.hashlib.sha256(contents).hexdigest()
+    other_sha = "b" * 64
+
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.archive = self.root / "逐文件逆向成果（2A）"
+        self.dispatch = self.root / "dispatch.json"
+        self.table = self.root / "2A.csv"
+        self.licenses = self.root / "2B.csv"
+        self.index = self.archive / "源码包核对表.csv"
+        self.original = self.write("install/sample.dll", self.contents.decode())
+        self.write("tools/verify.py")
+        self.write("python.exe")
+        self.write("2B.csv", "SHA-256\n")
+        self.record = {
+            "原件SHA256": self.sha, "原文件名": "sample.dll", "产品": "Plus",
+            "原路径": "install/sample.dll", "状态": "待静态验收", "本机完整路径": str(self.original),
+            "容器内位置": "", "外层 SHA-256": "", "状态来源": "当前记录",
+        }
+        self.task = {"sha256": self.sha, "workdir": "work/one", "gap": "核对资源差异"}
+        self.verifier = {"source_tree_sha256": "d" * 64, "unavailable_files": [], "version": "1.10"}
+        self.write_table(self.table, [self.record])
+        base = patch.multiple(summary, ROOT=self.root, ARCHIVE=self.archive)
+        base.start()
+        self.addCleanup(base.stop)
+
+    def write(self, name, contents=""):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(contents, encoding="utf-8")
+        return path
+
+    def write_table(self, path, rows):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=tuple(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def card(self, **overrides):
+        config = {"items": [self.task], "python": "python.exe", "verifier": "tools/verify.py",
+                  "round": "dry-run", "verifierIdentity": self.verifier, "mainCommit": "main-codex"}
+        config.update(overrides)
+        self.write("dispatch.json", json.dumps(config))
+        return summary.task_card(self.sha, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
+
+    def prepared_dispatch(self, items):
+        commit = "a" * 40
+        version = sys.version.split()[0]
+        snapshot = preparation.CACHE / commit
+        files = {}
+        for name in (preparation.ENTRY, preparation.HELPER, preparation.REQUIREMENTS):
+            data = self.write(snapshot / name).read_bytes()
+            files[name] = summary.hashlib.sha256(data).hexdigest()
+        dispatch = {
+            "items": items, "python": sys.executable,
+            "verifier": (snapshot / preparation.ENTRY).as_posix(), "main_commit": commit,
+            "verifier_identity": {**self.verifier, "python": version},
+            "verifier_sha256": files[preparation.ENTRY],
+            "startup_preparation": {"status": "passed", "python_version": version, "files": files},
+        }
+        self.write("dispatch.json", json.dumps(dispatch))
+        return dispatch
+
+    def test_codex_card_uses_current_row_and_latest_scoped_evidence(self):
+        archive = "逐文件逆向成果（2A）/sample.dll"
+        old = self.write(f"{archive}/报告/2026-12-01-old.md")
+        latest = self.write(f"{archive}/报告/2026-12-02-current.md")
+        delivery = self.write(f"{archive}/逆向成果/sample.zip")
+        receipt = self.write("work/one/verify.json", "{}")
+        self.task.update(previousReport=str(old), receipt=str(receipt))
+        self.write_table(self.index, [{"原件SHA256": self.sha, "当前源码包": str(delivery),
+                                      "补充证据": str(latest), "源码包SHA256": "e" * 64}])
+        fingerprint = "f" * 64
+        self.write("index.json", json.dumps([{"sha256": self.sha, "receipt": str(receipt),
+                                             "receiptSha256": fingerprint}]))
+
+        card = self.card(receiptIndex="index.json")
+
+        self.assertEqual(card["ledger"]["status"], "待静态验收")
+        self.assertEqual(card["original"], str(self.original))
+        self.assertEqual(card["workdir"], "work/one")
+        self.assertEqual(card["evidence"]["report"], latest.relative_to(self.root).as_posix())
+        self.assertEqual(card["evidence"]["delivery_sha256"], "e" * 64)
+        self.assertEqual(card["evidence"]["receipt_sha256"], fingerprint)
+        self.assertEqual(card["verifier"]["main_commit"], "main-codex")
+
+    def test_dsh_member_with_two_namesakes_uses_only_its_report_directory(self):
+        host = self.root / "install/outer.apwz"
+        with ZipFile(host, "w") as container:
+            container.writestr("x64/sample.dll", self.contents)
+            container.writestr("x86/sample.dll", b"other")
+        host_sha = summary.hashlib.sha256(host.read_bytes()).hexdigest()
+        self.record.update({"原文件名": r"x64\sample.dll", "本机完整路径": str(host),
+                            "容器内位置": r"x64\sample.dll", "外层 SHA-256": host_sha})
+        other = {**self.record, "原件SHA256": self.other_sha, "容器内位置": r"x86\sample.dll"}
+        self.write_table(self.table, [self.record, other])
+        reports = "逐文件逆向成果（2A）/sample.dll/报告"
+        self.write(f"{reports}/2026-12-03-unscoped.md")
+        self.write(f"{reports}/{self.other_sha}/2026-12-04-other.md")
+        expected = self.write(f"{reports}/{self.sha}/2026-12-02-matching.md")
+        self.task["latest_report"] = f"{reports}/{self.other_sha}/2026-12-04-other.md"
+        archive = "逐文件逆向成果（2A）/sample.dll"
+        for branch in ("", f"{self.other_sha}/", f"{self.sha}/"):
+            self.write(f"{archive}/逆向成果/{branch}candidate.zip")
+            self.write(f"{archive}/逆向成果/{branch}阶段成果/build.log")
+            self.write(f"{archive}/回编产物/{branch}round/sample.dll")
+        self.task["selected_location"] = {"original_path": "install/sample.dll", "product": "Plus"}
+
+        card = self.card(verifierIdentity=None, verifier_identity=self.verifier, mainCommit=None,
+                         main_commit="main-dsh", command_template="verify item")
+
+        self.assertIsNone(card["original"])
+        self.assertEqual(card["original_identity"]["container_sha256"], host_sha)
+        self.assertTrue(card["original_identity"]["member_read_from_container"])
+        self.assertEqual(card["evidence"]["report"], expected.relative_to(self.root).as_posix())
+        self.assertEqual(card["evidence"]["source_packages"], [f"{archive}/逆向成果/{self.sha}/candidate.zip"])
+        self.assertEqual(card["evidence"]["stage_results"], [f"{archive}/逆向成果/{self.sha}/阶段成果"])
+        self.assertEqual(card["evidence"]["rebuilt"], [f"{archive}/回编产物/{self.sha}/round/sample.dll"])
+        self.assertEqual(card["verifier"]["command_template"], "verify item")
+        self.record["容器内位置"] = r"x86\sample.dll"
+        self.write_table(self.table, [self.record, other])
+        with self.assertRaisesRegex(ValueError, "成员 SHA-256 mismatch"):
+            self.card()
+
+    def test_card_follows_existing_paths_and_omits_missing_evidence(self):
+        archive = "逐文件逆向成果（2A）/custom"
+        report = f"{archive}/报告/2026-12-08-round.md"
+        older = f"{archive}/报告/20261208-previous.md"
+        stage = f"{archive}/逆向成果/阶段成果/round"
+        package = f"{stage}/candidate.zip"
+        historic = "history/sample.dll"
+        rebuilt = "回编产物/shared/sample.dll"
+        self.record["文件夹"] = archive
+        self.write_table(self.table, [self.record])
+        os.utime(self.write(older), (1000, 1000))
+        os.utime(self.write(report, f"`{rebuilt}`、`回编产物/shared/`"), (2000, 2000))
+        self.write(package)
+        self.write(rebuilt)
+        self.write("回编产物/shared/another.dll")
+        self.write(f"{historic}/notes.md")
+        self.write_table(self.index, [{"原件SHA256": self.sha, "当前源码包": "missing.zip",
+                                      "补充证据": f"{older}；{stage}；missing.json",
+                                      "旧材料归档": historic, "源码包SHA256": "e" * 64}])
+        self.task["latest_report"] = older
+        self.task["latest_receipt"] = "missing.json"
+
+        card = self.card()
+
+        self.assertEqual(card["archive_dir"], archive)
+        self.assertEqual(card["evidence"], {
+            "report": report, "source_packages": [package], "stage_results": [stage],
+            "rebuilt": [rebuilt], "historical_archive": historic, "supplemental_evidence": [older],
+        })
+
+    def test_register_then_read_verified_card(self):
+        from argparse import Namespace
+
+        config = self.prepared_dispatch([])
+        config.update(items=[], work_root="work")
+        self.dispatch.write_text(json.dumps(config), encoding="utf-8")
+        args = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
+                         gap="核对归档差异", status=None, sha256=self.sha, exclude=[], all=False, limit=1)
+        with patch.object(picker, "ROOT", self.root):
+            self.assertEqual(picker.register(args)["items"], [{"sha256": self.sha, "name": "sample.dll"}])
+            self.assertEqual(picker.register(args)["items"], [])
+        card = summary.task_card(self.sha, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
+        self.assertEqual(card["verifier"]["startup_preparation"]["status"], "passed")
+        self.assertEqual(card["original_identity"]["sha256"], self.sha)
+        self.assertEqual(card["workdir"], f"work/{self.sha}")
+        self.assertEqual(card["gap"], args.gap)
+        self.original.write_text("changed", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "原件 SHA-256 mismatch"):
+            summary.task_card(self.sha, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
+
+    def test_exact_registration_excludes_other_rounds_before_writing(self):
+        from argparse import Namespace
+
+        other = {**self.record, "原件SHA256": self.other_sha, "状态": "尚无主干结论"}
+        self.write_table(self.table, [self.record, other])
+        self.write("work/old/dispatch.json", json.dumps({"state": "closed", "items": [self.task]}))
+        self.prepared_dispatch([])
+        original = self.dispatch.read_bytes()
+        args = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
+                         gap=None, status=None, sha256=None, exclude=[], all=False, limit=2, count=2)
+        with patch.object(picker, "ROOT", self.root):
+            with self.assertRaisesRegex(ValueError, "当前仅有 1 件"):
+                picker.register(args)
+            self.assertEqual(self.dispatch.read_bytes(), original)
+            args.count = args.limit = 1
+            self.assertEqual(picker.register(args)["items"],
+                             [{"sha256": self.other_sha, "name": "sample.dll"}])
+            with self.assertRaisesRegex(ValueError, "当前仅有 0 件"):
+                picker.register(args)
+
+    def test_card_blocks_changed_external_helper_before_reading_2a(self):
+        dispatch = self.prepared_dispatch([self.task])
+        self.write(preparation.CACHE / dispatch["main_commit"] / preparation.HELPER, "changed")
+        with self.assertRaisesRegex(ValueError, "SHA-256 不匹配.*check-native-coverage"):
+            summary.task_card(self.sha, self.dispatch, table=self.root / "missing.csv", licenses=self.licenses)
+
+    def test_register_refuses_unprepared_dispatch(self):
+        from argparse import Namespace
+
+        original = self.write("dispatch.json", '{"items": []}').read_bytes()
+        with patch.object(picker, "ROOT", self.root):
+            with self.assertRaisesRegex(ValueError, "开工准备"):
+                picker.register(Namespace(dispatch=self.dispatch, ledger=self.table))
+        self.assertEqual(self.dispatch.read_bytes(), original)
+
+    def test_license_and_missing_gap_prevent_dispatch(self):
+        self.write("2B.csv", f"SHA-256\n{self.sha}\n")
+        with self.assertRaisesRegex(ValueError, "2B"):
+            self.card()
+        self.write("2B.csv", "SHA-256\n")
+        del self.task["gap"]
+        with self.assertRaisesRegex(ValueError, "本轮具体缺口"):
+            self.card()
+
+    def test_legacy_card_still_verifies_the_original(self):
+        digest = summary.hashlib.sha256(self.original.read_bytes()).hexdigest()
+        self.write("dispatch.json", json.dumps({"items": [{"sha256": digest, "original": str(self.original)}]}))
+        self.assertEqual(summary.task_card(digest, self.dispatch, licenses=self.licenses)["original"], str(self.original))
+        report = "逐文件逆向成果（2A）/sample.dll/报告/20261209.md"
+        self.write(report)
+        card = summary.task_card(digest, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
+        self.assertEqual(card["evidence"]["report"], report)
+        self.original.write_text("changed", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            summary.task_card(digest, self.dispatch, licenses=self.licenses)
+
+
+if __name__ == "__main__":
+    unittest.main()
