@@ -23,7 +23,6 @@ import json
 import os
 from pathlib import Path, PureWindowsPath
 import re
-import shutil
 import stat
 import struct
 import subprocess
@@ -56,6 +55,7 @@ MAX_IMAGE = 64 << 20
 MAX_LINE = 1 << 20
 MAX_LINES = 12_000_000
 CHUNK = 1 << 20
+MAX_COMPILER_DIAGNOSTIC = 4096
 MAX_MRESOURCE = 512
 PAYLOAD = 200
 # Compiler placeholder strong-name public key: no RSA header, no modulus, so no
@@ -382,6 +382,8 @@ def _source_lines(stream, counters, digest):
             raise Unsupported("source contains control characters")
         pieces = (carry + text).split("\n")
         carry = pieces.pop()
+        if len(carry) > MAX_LINE + carry.endswith("\r"):
+            raise Unsupported("source line too long")
         for line in pieces:
             if line.endswith("\r"):
                 line = line[:-1]
@@ -408,7 +410,7 @@ def _source_file(path, name):
         raise Unsupported("linked or special input")
     counters = {"bytes": 0, "lines": 0}
     digest = hashlib.sha256()
-    with path.open("rb") as stream:
+    with open(_long(path), "rb") as stream:
         resources, public_key = _scan_lines(_source_lines(stream, counters, digest), name)
     return {"path": path, "bytes": counters["bytes"], "lines": counters["lines"],
             "sha256": digest.hexdigest(), "resources": resources, "public_key": public_key}
@@ -466,21 +468,20 @@ def _read(path, limit):
     return data
 
 
-def _digest_file(path, limit):
+def _digest_file(path, limit, destination=None):
     """Size and SHA-256 of a bounded input, read in chunks."""
     if not _regular(path):
         raise Unsupported("linked or special input")
     digest = hashlib.sha256()
     size = 0
-    with path.open("rb") as stream:
-        while True:
-            chunk = stream.read(CHUNK)
-            if not chunk:
-                break
+    with open(_long(path), "rb") as stream:
+        for chunk in iter(lambda: stream.read(CHUNK), b""):
             size += len(chunk)
             if size > limit:
                 raise Unsupported("build input size limit")
             digest.update(chunk)
+            if destination is not None:
+                destination.write(chunk)
     return size, digest.hexdigest()
 
 
@@ -489,7 +490,7 @@ def _inputs(delivery, name):
     if not _regular(delivery, True) or not _regular(root, True):
         raise Unsupported("linked or special build directory")
     allowed_files = {"source.il", "headers.json", "version.json"}
-    for path in root.iterdir():
+    for path in Path(_long(root)).iterdir():
         if path.name == "resources" and _regular(path, True):
             continue
         if _regular(path) and (path.name in allowed_files or path.suffix == ".md"):
@@ -500,34 +501,39 @@ def _inputs(delivery, name):
     budget = MAX_RESOURCES
     folder = root / "resources"
     if os.path.isdir(_long(folder)):
-        for path in folder.iterdir():
+        for path in Path(_long(folder)).iterdir():
             if not _regular(path):
                 raise Unsupported("linked or special resource entry")
-            if path.suffix == ".md":
-                continue
             if path.name not in source["resources"]:
+                if path.suffix == ".md":
+                    continue
                 raise Unsupported("undeclared embedded resource")
             size, digest = _digest_file(path, budget)
             budget -= size
             resources[path.name] = {"path": path, "bytes": size, "sha256": digest}
     if resources.keys() != source["resources"]:
         raise Unsupported("missing embedded resource")
-    headers = None
-    if os.path.isfile(_long(root / "headers.json")):
-        headers = _json_input(root / "headers.json")
-    version = None
-    if os.path.isfile(_long(root / "version.json")):
-        version = _json_input(root / "version.json")
-    return source, resources, source["public_key"], headers, version
+    hashes = {"managed-il/source.il": source["sha256"]}
+    hashes.update({"managed-il/resources/" + member: entry["sha256"] for member, entry in resources.items()})
+    declarations = {}
+    for filename in ("headers.json", "version.json"):
+        path = root / filename
+        if os.path.isfile(_long(path)):
+            declarations[filename], digest = _json_input(path)
+            hashes["managed-il/" + filename] = digest
+    return source, resources, declarations.get("headers.json"), declarations.get("version.json"), hashes
 
 
 
 def _json_input(path):
     data = _read(path, 1 << 20)
     try:
-        return json.loads(data.decode("utf-8-sig"))
+        payload = json.loads(data.decode("utf-8-sig"))
     except (UnicodeDecodeError, ValueError) as exc:
         raise Unsupported(f"invalid JSON input: {exc}") from None
+    if not isinstance(payload, dict):
+        raise Unsupported(f"{path.name} must contain a JSON object")
+    return payload, _sha(data)
 
 
 HEADER_FIELDS = ("machine", "pe_magic", "characteristics", "image_base", "section_alignment",
@@ -946,39 +952,42 @@ def _compiler(scratch):
 
 
 def _stage(scratch, source, resources):
-    """Copy the verified inputs into the ILAsm scratch directory as streams.
+    """Stage only the bytes that were scanned and fingerprinted."""
+    occupied = {name.casefold() for name in resources}
+    source_name = "source.il"
+    suffix = 0
+    while source_name in occupied:
+        suffix += 1
+        source_name = f"source-{suffix}.il"
+    for filename, entry in ((source_name, source), *resources.items()):
+        with open(_long(scratch / filename), "xb") as staged:
+            size, digest = _digest_file(entry["path"], entry["bytes"], staged)
+        if (size, digest) != (entry["bytes"], entry["sha256"]):
+            raise Unsupported(f"build input changed during staging: {filename}")
+    return source_name
 
-    Both sides use the extended-length form: an embedded resource name can
-    push the source path past MAX_PATH, which plain copyfile cannot open.
-    """
-    shutil.copyfile(_long(source["path"]), scratch / "source.il")
-    for member, entry in resources.items():
-        shutil.copyfile(_long(entry["path"]), scratch / member)
 
-
-def _assemble(scratch, source, resources, architecture=()):
-    _stage(scratch, source, resources)
+def _assemble(scratch, source, resources, compiler, architecture=(), *, token_mapped=False):
+    source_name = _stage(scratch, source, resources)
+    output = Path("assembled", "result.dll")
+    (scratch / output.parent).mkdir()
     env = {"SystemDrive": FRAMEWORK.drive, "SystemRoot": str(FRAMEWORK.parents[2]),
            "WINDIR": str(FRAMEWORK.parents[2]), "TEMP": str(scratch), "TMP": str(scratch)}
-    command = [str(_compiler(scratch)), "/quiet", "/nologo", "/dll", "/nocorostub",
-               "/output:result.dll", *architecture, "source.il"]
-    proc = subprocess.run(command, env=env, cwd=scratch, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
-    if proc.returncode:
-        raise Unsupported(f"ILAsm rejected this build ({proc.returncode})")
-    return scratch / "result.dll"
+    options = ("/nologo", "/nocorostub", *architecture) if token_mapped else ()
+    command = [str(compiler), "/quiet", "/dll", *options, f"/output:{output}", source_name]
+    with tempfile.TemporaryFile(dir=scratch) as log:
+        proc = subprocess.run(command, env=env, cwd=scratch, stdin=subprocess.DEVNULL,
+                              stdout=log, stderr=subprocess.STDOUT, timeout=600 if token_mapped else 60)
+        if proc.returncode:
+            end = log.seek(0, os.SEEK_END)
+            log.seek(max(0, end - MAX_COMPILER_DIAGNOSTIC))
+            detail = log.read().decode("utf-8", errors="replace").strip()
+            reason = f"ILAsm rejected this build ({proc.returncode})"
+            raise Unsupported(f"{reason}: {detail}" if detail else reason)
+    return scratch / output
 
 
-def _legacy(original, result, metrics, source, resources, key, scratch):
-    _stage(scratch, source, resources)
-    env = {"SystemDrive": FRAMEWORK.drive, "SystemRoot": str(FRAMEWORK.parents[2]),
-           "WINDIR": str(FRAMEWORK.parents[2]), "TEMP": str(scratch), "TMP": str(scratch)}
-    proc = subprocess.run([str(FRAMEWORK / "ilasm.exe"), "/quiet", "/dll", "/output:result.dll", "source.il"],
-                          env=env, cwd=scratch, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL, timeout=60)
-    if proc.returncode:
-        raise Unsupported(f"ILAsm rejected this build ({proc.returncode})")
-    output = scratch / "result.dll"
+def _legacy(original, result, metrics, output, key, scratch):
     rebuilt = _read(output, MAX_IMAGE)
     metrics.update(rebuilt_sha256=_sha(rebuilt), rebuilt_bytes=len(rebuilt), original_bytes=len(original))
     comparison = managed.check(original, output)
@@ -1028,13 +1037,8 @@ def check(original: bytes, delivery: Path, name: str) -> dict:
             raise Unsupported("unsupported original DLL name")
         if not original.startswith(b"MZ") or len(original) > MAX_IMAGE:
             raise Unsupported("unsupported original image")
-        source, resources, key, headers, version = _inputs(Path(delivery), name)
-        hashes = {"managed-il/source.il": source["sha256"]}
-        hashes.update({"managed-il/resources/" + k: v["sha256"] for k, v in resources.items()})
-        if headers is not None:
-            hashes["managed-il/headers.json"] = _sha(_read(Path(delivery) / "managed-il/headers.json", 1 << 20))
-        if version is not None:
-            hashes["managed-il/version.json"] = _sha(_read(Path(delivery) / "managed-il/version.json", 1 << 20))
+        source, resources, headers, version, hashes = _inputs(Path(delivery), name)
+        key = source["public_key"]
         metrics.update(inputs_sha256=hashes, source_sha256={"source.il": source["sha256"]},
                        compiler_input_sha256=source["sha256"], source_bytes=source["bytes"],
                        source_lines=source["lines"])
@@ -1046,13 +1050,14 @@ def check(original: bytes, delivery: Path, name: str) -> dict:
                 if version is not None:
                     raise Unsupported("version.json requires headers.json")
                 metrics["profile"] = PROFILE
-                _legacy(original, result, metrics, source, resources, key, scratch)
+                output = _assemble(scratch, source, resources, compiler)
+                _legacy(original, result, metrics, output, key, scratch)
                 return result
             metrics["profile"] = PROFILE_V2
             declared = _headers(headers)
             orphans = _orphans(declared.get("metadata_orphans", []))
             architecture = ("/pe64", "/x64") if declared["pe_magic"] == 0x20B else ()
-            output = _assemble(scratch, source, resources, architecture)
+            output = _assemble(scratch, source, resources, compiler, architecture, token_mapped=True)
             raw_rebuilt = _read(output, MAX_IMAGE)
             facts_original = _facts(original)
             if (facts_original["machine"], facts_original["pe_magic"]) != (declared["machine"], declared["pe_magic"]):

@@ -1,6 +1,7 @@
 """Real ILAsm end-to-end controls for the managed whole-image proof."""
 from pathlib import Path
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -123,6 +124,59 @@ class ManagedILInputTests(unittest.TestCase):
             with self.assertRaisesRegex(managed_il.Unsupported, "unexpected"):
                 managed_il._inputs(Path(tmp), "Birch.dll")
 
+    @unittest.skipUnless(os.name == "nt", "Windows extended-length path")
+    def test_deep_source_and_resource_are_staged_from_the_fingerprinted_bytes(self):
+        import verify
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = delivery = Path(tmp)
+            while len(str(delivery)) < 265:
+                delivery /= "delivery_step_1234"
+            resources = Path(managed_il._long(delivery / "managed-il/resources"))
+            resources.mkdir(parents=True)
+            code = resources.parent / "source.il"
+            resource = resources / RESOURCE
+            try:
+                code.write_bytes(IL.encode("ascii"))
+                resource.write_bytes(PAYLOAD)
+                original = root / "Birch.dll"
+                original.write_bytes(b"MZ")
+                report = verify.item(original, hashlib.sha256(b"MZ").hexdigest(), delivery)
+                self.assertEqual(report["delivery_files"], 2, report)
+                with tempfile.TemporaryDirectory() as folder:
+                    source, embedded, _, _, hashes = managed_il._inputs(delivery, "Birch.dll")
+                    scratch = Path(folder, "first")
+                    scratch.mkdir()
+                    managed_il._stage(scratch, source, embedded)
+                    self.assertEqual(hashes["managed-il/source.il"], hashlib.sha256(IL.encode("ascii")).hexdigest())
+                    self.assertEqual((scratch / "source.il").read_bytes(), IL.encode("ascii"))
+                    self.assertEqual((scratch / RESOURCE).read_bytes(), PAYLOAD)
+
+                    resource.write_bytes(b"?" + PAYLOAD[1:])
+                    scratch = Path(folder, "second")
+                    scratch.mkdir()
+                    with self.assertRaisesRegex(managed_il.Unsupported, "build input changed during staging"):
+                        managed_il._stage(scratch, source, embedded)
+            finally:
+                code.unlink(missing_ok=True)
+                resource.unlink(missing_ok=True)
+                resources.rmdir()
+                resources.parent.rmdir()
+                while delivery != root:
+                    os.rmdir(managed_il._long(delivery))
+                    delivery = delivery.parent
+
+    def test_line_limit_is_checked_before_buffering_the_entire_line(self):
+        def scan(data):
+            return list(managed_il._source_lines(data, {"bytes": 0, "lines": 0}, hashlib.sha256()))
+
+        with patch.object(managed_il, "CHUNK", 9), patch.object(managed_il, "MAX_LINE", 8):
+            self.assertEqual(scan(io.BytesIO(b"12345678\r\nlast")), ["12345678", "last"])
+            long_line = io.BytesIO(b"a" * 300)
+            with self.assertRaisesRegex(managed_il.Unsupported, "source line too long"):
+                scan(long_line)
+            self.assertEqual(long_line.tell(), 9)
+
 
 @unittest.skipUnless(os.name == "nt" and (managed_il.FRAMEWORK / "ilasm.exe").is_file()
                      and shutil.which("pwsh"), "requires Windows Framework ILAsm and PowerShell 7")
@@ -148,6 +202,39 @@ class ManagedILEndToEndTests(unittest.TestCase):
 
     def examine(self, original=None):
         return managed_il.check(self.original if original is None else original, self.delivery, "Birch.dll")
+
+    def test_assembler_error_identifies_the_source_line(self):
+        self.code.write_bytes(IL.replace("ldarg.0", "unknown_instruction").encode("ascii"))
+        report = self.examine()
+        self.assertEqual(report["status"], "inconclusive", report)
+        reason = report["findings"][0]["reason"]
+        self.assertIn("ILAsm rejected this build", reason)
+        self.assertRegex(reason, r"source\.il\(\d+\).*syntax error")
+
+    def test_resource_names_can_match_build_files_or_note_suffixes(self):
+        names = ("source.il", "result.dll", "README.md")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = IL + "".join(f".mresource private {name} {{}}\n" for name in names)
+            (root / "reference.il").write_text(source, encoding="ascii")
+            resources = root / "delivery/managed-il/resources"
+            resources.mkdir(parents=True)
+            (resources.parent / "source.il").write_text(source, encoding="ascii")
+            for name in (RESOURCE, *names):
+                data = name.encode("ascii")
+                (root / name).write_bytes(data)
+                (resources / name).write_bytes(data)
+            subprocess.run([str(managed_il.FRAMEWORK / "ilasm.exe"), "/dll", "/output:Birch.dll", "reference.il"],
+                           check=True, cwd=root, capture_output=True)
+            original = (root / "Birch.dll").read_bytes()
+            report = managed_il.check(original, root / "delivery", "Birch.dll")
+            self.assertEqual(report["status"], "pass", report)
+            for name in names:
+                self.assertIn("managed-il/resources/" + name, report["metrics"]["inputs_sha256"])
+
+            (resources / "README.md").write_bytes(b"other data")
+            report = managed_il.check(original, root / "delivery", "Birch.dll")
+            self.assertNotEqual(report["status"], "pass", report)
 
     def test_independent_build_equivalent_and_bound(self):
         # COFF timestamps have one-second resolution. Pick an explicit distinct
