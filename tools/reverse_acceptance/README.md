@@ -18,6 +18,8 @@
 
 开工准备报告依赖缺失或版本不符时，由主控用实际解释器和本轮快照内的 `requirements.txt` 修复，再重跑准备。`--rebuilt` 接受已有 CLR 回编件。`--assembler` 接受 COFF 和原生 PE 回编使用的受信 Windows Zig 0.13.0。需要核对导入提供方的导出节时，同时传入 `--provider <原版 DLL> --provider-sha256 <清单指纹>`。未提供时，使用方可见的槽读取、跳板和调用证据仍会列出。
 
+1.11 的源码和历史回执所用的提交保存在 [GitHub 历史分支](https://github.com/DenseFLoe/Aspen-for-mac/tree/archive/verifier-1.11/tools/reverse_acceptance)。该分支固定在 `34666799875f28b8e9427e7d33c56974b029c724`，验收器源码树指纹为 `c9dc34ef05fb3f156d186b33ca5d6690933b1ca6422fc07a6156b91dfeafa9f8`。需要重放更早的 1.11 回执时，按该轮派工表记录的完整提交和源码树指纹从 GitHub 取回历史版本。
+
 若原生导出回编报告 Zig `AccessDenied`、`Permission denied` 或 `FailedToEmit`，检查当前工作盘的写权限。在专用 PowerShell 会话内，将 `TEMP` 和 `TMP` 指向可写的临时目录，将 `LOCALAPPDATA` 指向可写的 Zig 缓存位置，再运行原命令。原生导出回编子进程会继承这三个变量，`ZIG_*CACHE_DIR` 不在其传递列表中。
 
 ## 32 位原生覆盖专项
@@ -66,6 +68,8 @@ Source SHA-256: <这份源码的小写 SHA-256>
 这两条路径需要使用 `--product`、`--original-path` 和根目录 `<原文件名>.md`。采用上面的具名字段，`Evidence` 分别写 `managed_il_equivalent_rebuild` 或 `native_pe_instruction_reassembly_and_coverage`。`Verification profile` 使用各路径规定的值。IL 交付写 `Assembly version`，原生汇编交付可以省略。每个参加重编的输入，包括数据文件，附随 `原文件名.扩展名.md`，记录交付内相对路径和 SHA-256。验收范围按这份目录的全部文件计算，工作日志和无关文件放在交付目录之外。
 
 IL 配置为 `framework48-ilasm-pe32-managed-dll-same-layout-v1`。交付受限的文本 IL 到 `managed-il/source.il`，`.module` 使用实际 DLL 文件名。嵌入资源用 `.mresource public 名称.bin {}` 或 `.mresource private 名称.resources {}` 声明，文件来自 `managed-il/resources/`，支持普通 ASCII 文件名。验收器使用固定版本的 Windows Framework ILAsm 和同目录工具文件。普通构建允许的字节差异为 COFF 时间戳及独占单槽的模块版本标识。工具版本变化、混合程序集或布局差异需要其他证据。
+
+纯托管 DLL 也可用 `framework48-ilasm-managed-dll-token-mapped-v1`。随 `managed-il/source.il` 提供 PE 装载字段 `headers.json` 和原件存在时的版本资源 `version.json`。保留 IL 源码的 UTF-8 BOM，特别是含非 ASCII 字符时。独立回编后，验收器按元数据语义比较定义、方法、参数名称、字段初始值和资源。原生入口仅接受能证明跳转到唯一 `_CorDllMain` 导入槽的标准装载桩。入口无法证明或语义读取器未完成时，回执保留待核并记录原因。
 
 签有受支持 RSA 强名称的原件可用单行 `.publickey = (十六进制字节)` 从同一公钥生成延迟签名回编件。验收器强制验证原签名，核对公钥、签名槽的边界、校验和和 CLR 标志，并只允许这些签名相关字段与上面的构建字段发生实测差异。回执保留原件、回编件及比较所用派生内容的指纹，以及每处归一字段。延迟签名只用于整件静态等价，运行和发行仍需有效签名。
 

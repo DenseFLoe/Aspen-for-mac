@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 APPROVALS = json.loads((HERE / "accepted_archives.json").read_text(encoding="utf-8"))
 EXIT = {"pass": 0, "fail": 1, "inconclusive": 2}
 VERSION = "1.0"
-IMPLEMENTATION = "1.11"
+IMPLEMENTATION = "1.12"
 ARCHIVE_REPLAY_BASIS = "previous_whole_item_static_acceptance_replayed"
 FRESH_BUILD_BASIS = "fresh_source_build_full_file_exact_and_item_evidence"
 MANAGED_IL_BASIS = "managed_il_equivalent_rebuild"
@@ -39,8 +39,26 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def long_path(path):
+    """Extended-length Win32 form, so delivery paths beyond MAX_PATH resolve."""
+    text = os.fspath(path)
+    if os.name != "nt" or text.startswith("\\\\?\\"):
+        return text
+    absolute = os.path.abspath(text)
+    return "\\\\?\\UNC\\" + absolute[2:] if absolute.startswith("\\\\") else "\\\\?\\" + absolute
+
+
+def read_bytes(path):
+    with open(long_path(path), "rb") as stream:
+        return stream.read()
+
+
+def path_size(path):
+    return os.stat(long_path(path)).st_size
+
+
 def digest_file(path):
-    with path.open("rb") as stream:
+    with open(long_path(path), "rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
@@ -99,7 +117,7 @@ def strict_object(pairs):
 
 
 def load_json(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=strict_object)
+    return json.loads(read_bytes(path).decode("utf-8-sig"), object_pairs_hook=strict_object)
 
 
 def digest_arg(value):
@@ -109,25 +127,31 @@ def digest_arg(value):
 
 
 def tree_files(folder):
-    """Reject links, junctions, special files and inaccessible subtrees."""
+    """Reject links, junctions, special files and inaccessible subtrees.
+
+    The walk and every stat use the extended-length form, because a delivery
+    can carry resource names that push the full path past MAX_PATH.
+    """
     def raise_error(error):
         raise error
 
     def check(path, directory):
-        info = path.lstat()
+        info = os.lstat(long_path(path))
         if (getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
                 or not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))):
-            raise ValueError(f"unsupported linked or special entry: {path.name}")
+            raise ValueError(f"unsupported linked or special entry: {Path(path).name}")
 
-    check(folder, True)
+    root = long_path(folder)
+    check(root, True)
     files = {}
-    for base, dirs, names in os.walk(folder, onerror=raise_error):
+    for base, dirs, names in os.walk(root, onerror=raise_error):
         for name in dirs:
-            check(Path(base) / name, True)
+            check(os.path.join(base, name), True)
         for name in names:
-            path = Path(base) / name
+            path = os.path.join(base, name)
             check(path, False)
-            files[path.relative_to(folder).as_posix()] = path
+            relative = os.path.relpath(path, root)
+            files[Path(relative).as_posix()] = Path(folder, relative)
     return files
 
 
@@ -148,7 +172,7 @@ def verifier_identity():
              "historical_listing.py", "fh4.py", "mixed_baseline.py", "callback_paths.py",
              "pe_resources.py", "version_resource.py", "fresh_cs.py", "compile_fresh_cs.ps1", "managed.py",
              "ManagedEvidence.cs", "managed_il.py", "native_asm.py", "coff.py", "office_vba.py", "office_forms.py", "biff_workbook.py",
-             "office_project.py", "office_pcode.py")
+             "office_project.py", "office_pcode.py", "managed_semantic.py", "ManagedSemantic.cs", "win32res.py")
     paths = {name: HERE / name for name in names}
     helper = "handoff/assignments/check-native-coverage.py"
     paths[helper] = HERE.parents[1] / helper
@@ -202,7 +226,7 @@ def match_note(files, issues, path, contract, snapshot=None):
         issues.append(finding("missing_note", path=path))
         return
     try:
-        contents = files[path].read_bytes()
+        contents = read_bytes(files[path])
         if snapshot is not None and sha(contents) != snapshot[path]:
             issues.append(finding("documentation_changed_during_verification", path=path))
             return
@@ -269,7 +293,15 @@ def reassembly_notes(files, snapshot, expected, product, original_path, build, b
             issues.append(finding("artifact_not_bound_to_reassembly", path=path))
         match_note(files, issues, note, {"source": path, "source sha-256": digest}, snapshot)
     for path in sorted(files.keys() - allowed):
-        issues.append(finding("extra_artifact_outside_reassembly_proof", path=path))
+        if basis == MANAGED_IL_BASIS and (re.fullmatch(r"win32/[^/]+\.res", path)
+                                          or path.startswith("publickey/") or path == "publickey"):
+            # The candidate declares the VERSIONINFO resource in managed-il/version.json
+            # and the strong-name key as a .publickey line in managed-il/source.il.
+            # Loose copies are never read, so they cannot stand in for either.
+            issues.append(finding("unsupported_delivery_artifact", path=path,
+                                  expected="managed-il/version.json and the .publickey line in managed-il/source.il"))
+        else:
+            issues.append(finding("extra_artifact_outside_reassembly_proof", path=path))
     return section(scope, "inconclusive" if issues else "pass", issues,
                    sources=len(artifacts), product=product, original_path=original_path)
 
@@ -292,9 +324,9 @@ def reference_binding(path, expected):
 
 def read_reference_file(path, expected, delivery, limit):
     path = path.resolve(strict=True)
-    if path.is_relative_to(delivery) or not path.is_file():
+    if path.is_relative_to(delivery) or not os.path.isfile(long_path(path)):
         raise ValueError("reference evidence must be outside the candidate delivery")
-    with path.open("rb") as stream:
+    with open(long_path(path), "rb") as stream:
         contents = stream.read(limit + 1)
     if len(contents) > limit or sha(contents) != digest_arg(expected):
         raise ValueError(f"reference file does not match its trusted identity: {path.name}")
@@ -326,7 +358,7 @@ def has_callback_witness(files):
     if packet is None:
         return False
     try:
-        if packet.stat().st_size > 8 << 20:
+        if path_size(packet) > 8 << 20:
             return False
         doc = load_json(packet)
     except (OSError, ValueError):
@@ -408,7 +440,7 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
             checks.append(section("submission_identity", "fail", [finding("invalid_run_record", message=str(exc))]))
     if len(files) == 1:
         sole_file = next(iter(files.values()))
-        if sole_file.stat().st_size == len(data) and digest_file(sole_file) == expected and data.startswith((b"MZ", b"!<arch>\n")):
+        if path_size(sole_file) == len(data) and digest_file(sole_file) == expected and data.startswith((b"MZ", b"!<arch>\n")):
             result["status"] = "fail"
             notes.append(finding("original_binary_only_no_editable_delivery"))
             return result
