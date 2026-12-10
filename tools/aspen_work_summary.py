@@ -102,7 +102,7 @@ def check_digest(path, expected, label, digest_file=None):
 
 
 def check_original(digest, location, original, digest_file):
-    from dsh_pick_items import fingerprint
+    from dsh_update_2a import fingerprint
 
     member = location["container_member"]
     if not member:
@@ -229,7 +229,7 @@ def material_overview(folders):
 
 
 def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
-    from dsh_pick_items import read_rows
+    from dsh_update_2a import read_rows
 
     indexed = []
     if index.is_file():
@@ -353,7 +353,9 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
 def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, licenses=LICENSES,
               index=ARCHIVE / "源码包核对表.csv", gap=None, original=None):
     from aspen_prepare_round import CACHE, README, RECEIPT, self_check
-    from dsh_pick_items import fingerprint, load_dispatch, read_candidates, read_license_fingerprints
+    from dsh_update_2a import (
+        fingerprint, load_dispatch, prior as prior_evidence, read_candidates, read_license_fingerprints,
+    )
 
     dispatch = load_dispatch(dispatch_path)
     matches = [row for row in dispatch["items"] if row["sha256"].strip().lower() == digest]
@@ -403,6 +405,15 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
             and namesakes.isdisjoint(part.lower() for part in ledger_archive.parts)):
         archive_dirs.insert(0, ledger_archive)
     evidence = archive_evidence(digest, archive_dirs, row, index, location, namesakes)
+    history = prior_evidence(digest, root=ROOT)
+    prior = {"2a_status": candidate["status"], "attempts": history["attempts"]}
+    for key, value in (("folder", location.get("archive_dir")),
+                       ("status_source", location.get("status_source")),
+                       ("blocked", history.get("blocked")),
+                       ("last_delivery_sha256", history.get("last_delivery_sha256"))):
+        if value:
+            prior[key] = value
+    evidence["prior"] = prior
     archive_dir = project_reference(next((path for path in archive_dirs if path.is_dir()), archive))
     receipt_index = first_existing(dispatch.get("receiptIndex"), dispatch.get("receipt_index"))
     if evidence.get("receipt") and receipt_index and receipt_index.is_file():

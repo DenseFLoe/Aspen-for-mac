@@ -16,7 +16,7 @@ import zipfile
 from aspen_work_summary import check_original
 from aspen_task_cleanup import SCRATCH, open_task
 from aspen_batch_acceptance import parse_json
-from dsh_pick_items import STATUSES, fingerprint, read_candidates, read_license_fingerprints
+from dsh_update_2a import STATUSES, fingerprint, read_candidates, read_license_fingerprints
 from dsh_transfer_2b import (A, A_CSV, B, B_CSV, ROOT, digest, entry_type, file_digest,
                              json_bytes, ledger_directories, long_path, manifest, pending_transactions,
                              project_path, require)

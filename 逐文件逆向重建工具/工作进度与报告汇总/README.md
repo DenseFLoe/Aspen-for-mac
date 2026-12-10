@@ -2,6 +2,13 @@
 
 - [aspen_work_summary.py](../../tools/aspen_work_summary.py)
 
+历史派工记录永久保留。[dsh_update_2a.py](../../tools/dsh_update_2a.py) 的 `receive` 登记正式报告并保留待验占位；回写和核验 2A 后，脚本将已结案条目从 `items` 移入 `released_items`。超过 TTL 的执行占位默认仍不可派。派工前后运行只读审计核对可派件和占位。
+
+```powershell
+py -3 -B -X utf8 tools/dsh_update_2a.py audit --dispatch work/本轮/dispatch.json --gap <本轮缺口>
+py -3 -B -X utf8 tools/dsh_update_2a.py audit --dispatch work/本轮/dispatch.json --gap <本轮缺口> --all
+```
+
 ## 批次验收清单
 
 从项目根运行，将参数替换为本轮派工表及已有工作目录中的新文件名。

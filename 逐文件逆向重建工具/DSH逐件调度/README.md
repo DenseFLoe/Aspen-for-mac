@@ -8,7 +8,7 @@ DSH 从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py role contro
 $dispatch = 'work/<轮次>/dispatch.json'
 py -3 -B -X utf8 tools/aspen_prepare_round.py --dispatch $dispatch
 if ($LASTEXITCODE) { throw '开工准备失败' }
-py -3 -B -X utf8 tools/dsh_pick_items.py 3 --dispatch $dispatch
+py -3 -B -X utf8 tools/dsh_update_2a.py pick 3 --dispatch $dispatch
 ```
 
 主控用选件 JSON 套用[标准逐件派工提示](../../docs/project-operating-rules.md#标准逐件派工提示)，执行方按提示带原件完整 SHA-256 和派工表路径运行 `card`。插件的 `pick` 用于查询固定快照中的本地证据，插件的派工查询读取 Codex 路由表。批次调度、回填及释放见 [DSH 操作流程](<../../DSH 操作流程.md>)和[主控派工](../../docs/project-operating-rules.md#主控派工)。

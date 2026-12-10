@@ -2,7 +2,7 @@
 
 在 Aspen 项目会话提供 `aspen_workflow`。工具从当前项目读取任务与冻结交付，通过 DSH Ops 的 `ops_bash` 执行已固定的 Python 入口。启用的沙箱、审批和取消机制继续由 DSH 管理。
 
-DSH 从项目根用 `py -3 -B -X utf8 tools/dsh_pick_items.py 3` 一次选件并登记，件数按实际名额填写。补位沿用同一命令。执行方用本次 JSON 的派工表路径和原件 SHA-256 运行 `tools/aspen_work_summary.py card <SHA256> --dispatch <派工表>`。插件的 `pick` 用于查询固定快照中的本地证据，插件的派工查询读取 Codex 路由表。实际批次步骤见[主控派工](../../docs/project-operating-rules.md#主控派工)。
+DSH 从项目根用 `py -3 -B -X utf8 tools/dsh_update_2a.py pick 3 --dispatch <本轮派工表>` 一次选件并登记，件数按实际名额填写。补位沿用同一命令。执行方用本次 JSON 的派工表路径和原件 SHA-256 运行 `tools/aspen_work_summary.py card <SHA256> --dispatch <派工表>`。插件的 `pick` 用于查询固定快照中的本地证据，插件的派工查询读取 Codex 路由表。实际批次步骤见[主控派工](../../docs/project-operating-rules.md#主控派工)。
 
 主控确认许可证分类后，从项目根运行 `tools/dsh_transfer_2b.py`，按[主控转入 2B](../../docs/project-operating-rules.md#主控转入-2b)预检、执行和回读。
 

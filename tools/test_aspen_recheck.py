@@ -98,6 +98,15 @@ class RecheckTests(unittest.TestCase):
             self.register()
         self.assertEqual(self.target.read_bytes(), before)
 
+    def test_recheck_reads_completed_item_moved_to_history(self):
+        dispatch = self.read(self.source)
+        dispatch["released_items"] = dispatch["items"]
+        dispatch["items"] = []
+        self.sample.write_json(self.sample.args.dispatch, dispatch)
+        self.assertEqual(self.register()["new_items"], 1)
+        entry, = self.read(self.target)["items"]
+        self.assertEqual(entry["recheck_of"]["report"], self.source_report)
+
     def test_multiple_items_are_registered_together_or_not_at_all(self):
         before = self.target.read_bytes()
         with self.assertRaisesRegex(ValueError, "不在当前 2A 未通过件中"):
