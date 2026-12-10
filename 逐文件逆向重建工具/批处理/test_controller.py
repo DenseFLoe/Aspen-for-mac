@@ -83,8 +83,19 @@ class ContinuousDispatchTest(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stderr or result.stdout)
         return json.loads(result.stdout) if result.stdout and tool == "controller" else result.stdout
 
+    def dispatch_item(self, item):
+        original = item["sha256"]
+        send = self.command("send", "--item", original)
+        self.assertTrue(send["dispatch_now"])
+        self.command("bind", "--item", original, "--ticket", send["ticket"], "--worker", item["name"])
+        return send["ticket"]
+
     def deliver(self, item, *, passing=True):
         work = self.root / item["work"]
+        intention = work.parent / "派发意图.json"
+        if not intention.is_file():
+            send = self.command("send", "--item", item["sha256"])
+            self.command("bind", "--item", item["sha256"], "--ticket", send["ticket"], "--worker", item["name"])
         mac = work / "Mac成果"
         (mac / "源码").mkdir(parents=True, exist_ok=True)
         (mac / "验收").mkdir(exist_ok=True)
@@ -98,6 +109,8 @@ class ContinuousDispatchTest(unittest.TestCase):
         self.write(catalog_path, catalog)
         self.write(work.parent / "交付.json", {"original_sha256": item["sha256"], "status": "候选待核验",
                    "summary": "成品实测", "gap": "", "dependency_verified": True})
+        self.command("observe", "--item", item["sha256"], "--ticket", json.loads(intention.read_text())["ticket"],
+                     "--state", "ended", "--reason", "隔离测试工作者已完成")
 
     def test_refill_after_each_receipt_and_stop_drains(self):
         a, b, c, bad = (self.job(name, corrupt=name == "bad") for name in ("a", "b", "c", "bad"))
@@ -109,7 +122,7 @@ class ContinuousDispatchTest(unittest.TestCase):
         first, independent = start["items"]
         self.assertEqual([first["sha256"], independent["sha256"]], [a, c])
         for item in (first, independent):
-            self.command("bind", "--item", item["sha256"], "--worker", item["name"])
+            self.dispatch_item(item)
         self.command("release", "--item", a, "--reason", "缺少核实", ok=False)
         self.command("release", a, "--confirmed-inactive", "--note", "核对", tool="dispatch", ok=False)
         self.deliver(first, passing=False)
@@ -122,7 +135,7 @@ class ContinuousDispatchTest(unittest.TestCase):
         self.assertEqual(accepted["scheduling"]["in_flight"], 2)
         downstream, = accepted["scheduling"]["items"]
         self.assertEqual(downstream["sha256"], b)
-        self.command("bind", "--item", b, "--worker", "下游")
+        self.dispatch_item(downstream)
         self.assertEqual(self.command("slot", "--task", "修复工具", "--kind", "工具修复")["auxiliary"][0]["state"],
                          "queued")
         self.deliver(independent)
@@ -141,6 +154,7 @@ class ContinuousDispatchTest(unittest.TestCase):
         self.setup_selection([self.step(a), self.step(b, a)])
         start = self.command("start", "--count", "3", "--once", "--item", a, "--item", b)
         self.assertEqual((start["mode"], start["target"], start["shortfall"]), ("once", 3, 2))
+        self.command("start", ok=False)
         item, = start["items"]
         self.deliver(item)
         result = self.command("finish", "--verified", a)
@@ -169,7 +183,7 @@ class ContinuousDispatchTest(unittest.TestCase):
         self.command("release", original, tool="dispatch", ok=False)
         self.assertEqual(len(self.command("audit")["active"]), 1)
         released = self.command("release", "--item", original, "--historical", "--confirmed-inactive",
-                                "--reason", "执行端已退出")
+                                "--reason", "执行端已退出", "--evidence", self.fixture.name)
         first, = released["items"]
         self.deliver(first)
         index_path = self.tools / "依赖清单.json"
@@ -185,6 +199,122 @@ class ContinuousDispatchTest(unittest.TestCase):
         self.assertEqual([row["sha256"] for row in result["items"]], [next_job])
         result = self.command("release", "--item", next_job, "--confirmed-inactive", "--reason", "尚未发往执行端")
         self.assertEqual((result["status"], result["in_flight"], result["items"]), ("needs_review", 0, []))
+
+    def test_default_ten_dispatches_refills_and_drains(self):
+        originals = [self.job(f"case{i:02}") for i in range(12)]
+        self.setup_selection([self.step(original) for original in originals])
+        start = self.command("start")
+        self.assertEqual((start["mode"], start["target"], start["in_flight"], start["free"]), ("continuous", 10, 10, 0))
+        work = start["items"]
+        for row in work:
+            self.dispatch_item(row)
+        self.assertFalse(self.command("check-exit", ok=False)["exit_allowed"])
+        for row in work[:2]:
+            self.deliver(row)
+            scheduling = self.command("finish")["scheduling"]
+            self.assertEqual(scheduling["in_flight"], 10)
+            replacement, = scheduling["items"]
+            self.dispatch_item(replacement)
+            work.append(replacement)
+        self.assertEqual(len({row["sha256"] for row in work}), 12)
+        stopped = self.command("stop", "--kind", "user", "--reason", "模拟收尾")
+        self.assertEqual((stopped["status"], stopped["local_in_flight"], stopped["items"]), ("draining", 10, []))
+        for row in work[2:]:
+            self.deliver(row)
+            self.assertEqual(self.command("finish")["scheduling"]["items"], [])
+        self.assertTrue(self.command("check-exit")["exit_allowed"])
+
+    def test_sparse_start_then_review_and_register_current_2a(self):
+        first, unlisted = self.job("listed"), self.job("unlisted")
+        self.setup_selection([self.step(first)])
+        result = self.command("start")
+        self.assertEqual((result["shortfall"], result["shortfall_reason"]), (9, "candidate_review"))
+        latest = self.command("stop", "--kind", "exhausted", "--reason", "模拟核对", "--evidence", self.fixture.name,
+                              ok=False)
+        self.assertEqual(latest["discovery"]["unreviewed"], 1)
+        self.dispatch_item(result["items"][0])
+        candidate, = latest["discovery"]["items"]
+        decision = {"case": unlisted, "basis": candidate["basis"], "decision": "register", "scope": "独立入口移植",
+                    "acceptance": "验证退出码", "required_inputs": [{"name": "输入", "evidence": self.evidence}]}
+        self.write(self.root / "decision.json", decision)
+        selected, = self.command("review", "--decision", "decision.json")["items"]
+        self.assertEqual(selected["sha256"], unlisted)
+        self.dispatch_item(selected)
+        self.assertEqual(self.command("review", "--decision", "decision.json")["items"], [])
+
+    def test_sender_interruption_without_binding_and_ended_without_delivery(self):
+        first, replacement = self.job("a"), self.job("b")
+        self.setup_selection([self.step(first), self.step(replacement)])
+        row, = self.command("start", "--count", "1")["items"]
+        send = self.command("send", "--item", first)
+        ticket = send["ticket"]
+        self.assertFalse(self.command("send", "--item", first)["dispatch_now"])
+        resumed = self.command("refill")
+        self.assertEqual((resumed["items"], resumed["states"][0]["state"]), ([], "dispatch_uncertain"))
+        self.command("release", "--item", first, "--confirmed-inactive", "--reason", "只知道未绑定", ok=False)
+        self.command("observe", "--item", first, "--ticket", ticket, "--state", "unknown", "--reason", "执行端暂不可达")
+        self.assertEqual(self.command("status")["states"][0]["state"], "unknown")
+        self.command("observe", "--item", first, "--ticket", ticket, "--state", "ended", "--worker", "fake-a",
+                     "--reason", "按派发凭据回读执行端已退出且无交付")
+        self.assertEqual(self.command("status")["states"][0]["state"], "inactive")
+        second, = self.command("release", "--item", first, "--confirmed-inactive", "--reason", "执行端确认无交付")["items"]
+        self.assertEqual(second["sha256"], replacement)
+        self.command("bind", "--item", row["sha256"], "--ticket", ticket, "--worker", "fake-a", ok=False)
+
+    def test_failed_build_hold_and_resume_with_new_evidence(self):
+        original, independent = self.job("a"), self.job("b")
+        self.setup_selection([self.step(original)], independent)
+        row, = self.command("start", "--count", "1")["items"]
+        self.deliver(row, passing=False)
+        blocked = self.command("finish", "--item", original, ok=False)
+        held = self.command("release", "--item", original, "--confirmed-inactive", "--hold", "--reason", "缺外部输入",
+                            "--resume-when", "拿到正版样例", "--evidence", self.fixture.name)
+        self.assertEqual(held["items"][0]["sha256"], independent)
+        self.command("resume", "--item", original, "--reason", "条件核对", "--evidence", self.fixture.name, ok=False)
+        (self.root / "恢复证据.txt").write_text("原版输入已回读\n")
+        self.command("resume", "--item", original, "--reason", "恢复条件满足", "--evidence", "恢复证据.txt")
+        next_row, = self.command("release", "--item", independent, "--confirmed-inactive", "--reason", "尚未派发")["items"]
+        self.assertEqual(next_row["sha256"], original)
+        self.assertNotEqual(next_row["work"], row["work"])
+        self.assertTrue((self.root / blocked["attempt"]).is_dir())
+        self.deliver(next_row)
+        self.assertEqual(self.command("finish")["status"], "verified")
+
+    def test_takeover_keeps_active_seat_without_inheriting_once_cap(self):
+        first, second = self.job("a"), self.job("b")
+        self.setup_selection([self.step(first), self.step(second)])
+        previous = self.round
+        row, = self.command("start", "--once", "--count", "1")["items"]
+        self.dispatch_item(row)
+        self.round = previous.with_name("新持续轮次")
+        self.command("start", ok=False)
+        state = self.command("start", "--takeover")
+        self.assertEqual((state["mode"], state["target"], state["in_flight"]), ("continuous", 10, 2))
+        self.assertEqual(state["items"][0]["sha256"], second)
+        self.assertEqual(state["historical"]["active"][0]["state"], "running")
+        self.round = previous
+        self.deliver(row)
+        result = self.command("finish")["scheduling"]
+        self.assertEqual(result["status"], "complete")
+        self.assertEqual(result["current_scheduling"]["in_flight"], 1)
+
+    def test_unbound_delivery_waits_for_provider_confirmation_then_finishes(self):
+        original = self.job("single")
+        self.setup_selection([self.step(original)])
+        row, = self.command("start")["items"]
+        ticket = self.command("send", "--item", original)["ticket"]
+        self.deliver(row)
+        self.assertFalse(((self.root / row["work"]).parent / "执行人.json").exists())
+        self.command("observe", "--item", original, "--ticket", ticket, "--state", "unknown",
+                     "--reason", "尚未从执行端核实结束")
+        self.assertEqual(self.command("status")["states"][0]["state"], "awaiting_executor_end")
+        self.command("finish", "--item", original, ok=False)
+        self.command("observe", "--item", original, "--ticket", ticket, "--state", "ended", "--worker", "ended-id",
+                     "--reason", "按派发票据核实工作者结束")
+        self.assertEqual(self.command("finish")["status"], "verified")
+        self.assertEqual(self.command("stop", "--kind", "exhausted", "--reason", "当前范围均已核对",
+                                      "--evidence", self.fixture.name)["status"], "stopped")
+        self.assertTrue(self.command("check-exit")["exit_allowed"])
 
 
 if __name__ == "__main__":

@@ -51,8 +51,19 @@ def write_json(path, data):
     write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
-def managed_tables():
-    for path in WORK.rglob("派工.json"):
+def dispatch_paths(entries):
+    paths = set(WORK.glob("*/派工.json"))
+    for entry in entries.values():
+        owner = entry.get("owner", "")
+        if entry.get("stage") == ledger.ACTIVE and owner.startswith("主控/"):
+            path = TOOLS.parent / relative_path(owner.removeprefix("主控/")) / "派工.json"
+            if path.is_relative_to(WORK):
+                paths.add(path)
+    return sorted(path for path in paths if path.is_file() and path.resolve() == path)
+
+
+def managed_tables(entries):
+    for path in dispatch_paths(entries):
         try:
             table = read_json(path)
         except (OSError, ValueError):
@@ -64,7 +75,8 @@ def managed_tables():
 
 def scheduling(table):
     return not table.get("stop") and (table["mode"] == "continuous" or not table["initial_selection"]
-                                      or any("closed" not in row for row in table["items"]))
+                                      or any("closed" not in row for row in table["items"])
+                                      or any(slot["state"] == "active" for slot in table["slots"].values()))
 
 
 def check_manual_update(entry, confirmed, note):
@@ -311,6 +323,9 @@ def refresh_batch(board, cases, batch_path, dry_run, *, outcomes=None):
     if not dry_run:
         if any(row["changed"] for row in updates):
             save(board, refresh_archives=False)
+        elif outcomes:
+            # A prior run can commit the JSON before writing its Markdown view.
+            save_work_list(board)
         on_disk = read_json(LEDGER)["entries"]
         if any(on_disk[row["sha256"]] != entries[row["sha256"]] for row in updates):
             raise ValueError("批次回写后账目回读不一致")
@@ -353,6 +368,10 @@ def save(board, *, refresh_archives=True):
     if refresh_archives:
         reconcile_archives(board["entries"], None)
     write_json(LEDGER, board)
+    save_work_list(board)
+
+
+def save_work_list(board):
     rendered = ledger.render(board, REMOTE)
     if not WORK_LIST.is_file() or WORK_LIST.read_text(encoding="utf-8") != rendered:
         write_text(WORK_LIST, rendered)
@@ -398,7 +417,7 @@ def run(args):
     if args.mode in ("list", "take"):
         records = ledger.select(entries, args.status, args.keyword, args.match, args.local_ready)
         if args.mode == "take":
-            if any(scheduling(table) for table in managed_tables()):
+            if any(scheduling(table) for table in managed_tables(board["entries"])):
                 raise ValueError("本地主控正在调度，请通过 controller.py start/refill 统一核算名额")
             records = [(sha, entry) for sha, entry in records if ledger.can_take(entry)]
             if not records:

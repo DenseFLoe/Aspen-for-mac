@@ -190,7 +190,7 @@ def render(ledger, remote):
         archive = entry.get("archive", {})
         local = "—"
         if archive.get("link"):
-            kind = "候选归档" if archive["link"].startswith("待补候选/") else "正式归档"
+            kind = "候选归档" if archive["link"].startswith(("待补候选/", "版本归档/候选/")) else "正式归档"
             local = f"[{kind}](<{archive['link']}>)"
         review = entry.get("mac_review")
         review_status, reason = mac_review_status(entry)
