@@ -117,6 +117,23 @@ class VersionPayloadTests(unittest.TestCase):
         matched, _ = win32res.payload_matches(self.node, bytes(changed))
         self.assertIsNone(matched)
 
+    def test_counted_padding_of_final_child_is_included_in_ancestor_lengths(self):
+        node = build("example", "AB")
+        canonical = win32res.encode_node(node)
+        found = offsets(canonical)
+        self.assertEqual(len(canonical) % 4, 2)
+        padded = bytearray(canonical + b"\0\0")
+        for key in ("CompanyName", "000004b0", "StringFileInfo", "VS_VERSION_INFO"):
+            offset, _, length = found[key]
+            struct.pack_into("<H", padded, offset, length + 2)
+        matched, normalized = win32res.payload_matches(node, bytes(padded))
+        self.assertEqual(matched, bytes(padded))
+        self.assertEqual([entry["key"] for entry in normalized], ["CompanyName"])
+
+        padded[-1] = 1
+        self.assertIsNone(win32res.payload_matches(node, bytes(padded))[0])
+        self.assertIsNone(win32res.payload_matches(node, bytes(padded[:-1]))[0])
+
 
 if __name__ == "__main__":
     unittest.main()

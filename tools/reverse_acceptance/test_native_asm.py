@@ -25,10 +25,10 @@ class NativeProofTest(unittest.TestCase):
         self.delivery.mkdir()
         (self.delivery / native_asm.FOLDER).mkdir()
 
-    def fixture(self, bits):
+    def fixture(self, bits, source=SOURCE):
         target = "x86_64-windows-gnu" if bits == 64 else "x86-windows-gnu"
         entry = b"entry" if bits == 64 else b"_entry"
-        (self.root / "fixture.s").write_bytes(b".text\n.globl " + entry + b"\n" + entry + b":\n" + SOURCE)
+        (self.root / "fixture.s").write_bytes(b".text\n.globl " + entry + b"\n" + entry + b":\n" + source)
         subprocess.run([str(ZIG), "cc", f"--target={target}", "-x", "assembler", "-c", "fixture.s", "-o", "fixture.obj"],
                        cwd=self.root, check=True, capture_output=True)
         subprocess.run([str(ZIG), "lld-link", "/dll", "/entry:entry", "/nodefaultlib", "/safeseh:no",
@@ -68,7 +68,10 @@ class NativeProofTest(unittest.TestCase):
         self.artifact(self.source, SOURCE.replace(b"movl $1", b"movl $2"))
         report = self.evaluate()
         self.assertEqual(report["status"], "inconclusive")
-        self.assertEqual(report["checks"][0]["findings"][0]["code"], "native_asm_code_differs")
+        finding = report["checks"][0]["findings"][0]
+        self.assertEqual(finding["code"], "native_asm_code_differs")
+        self.assertEqual(finding["first_difference_rva"], finding["rva"] + 1)
+        self.assertEqual((finding["original_byte"], finding["reassembled_byte"]), (1, 2))
 
         self.artifact(self.source, b".byte " + b", ".join(str(i).encode() for i in self.original_code))
         report = self.evaluate()
@@ -92,3 +95,20 @@ class NativeProofTest(unittest.TestCase):
         report = self.evaluate()
         self.assertEqual(report["status"], "inconclusive")
         self.assertEqual(report["checks"][-1]["findings"][0]["code"], "missing_note")
+
+    def test_exact_multibyte_nop_in_unreached_padding(self):
+        prefix = b"movl $2, %ecx\n.Lloop:\nloop .Lloop\nret\n"
+        self.artifact_padding_pair(prefix, b"nopl (%eax)\nnopw 0(%eax,%eax)\n", expect="pass")
+        self.artifact_padding_pair(prefix, b"movl $1, %eax\n", expect="inconclusive")
+
+    def artifact_padding_pair(self, prefix, tail, expect):
+        source = prefix + tail
+        self.fixture(32, source)
+        self.artifact(native_asm.TEMPLATE)
+        self.artifact(self.source, source)
+        report = self.evaluate()
+        self.assertEqual(report["status"], expect, report["checks"])
+        if expect == "pass":
+            self.assertEqual(report["checks"][0]["metrics"]["padding_instructions"], 2)
+        else:
+            self.assertEqual(report["checks"][0]["findings"][0]["code"], "native_asm_code_coverage_incomplete")

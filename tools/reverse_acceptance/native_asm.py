@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 import pefile
-from iced_x86 import Decoder, FlowControl, OpKind
+from iced_x86 import Decoder, FlowControl, Mnemonic, OpKind
 
 import coff
 
@@ -26,10 +26,11 @@ MACHINES = {0x14C: (32, 0x10B, "x86-windows-gnu"), 0x8664: (64, 0x20B, "x86_64-w
 LABEL = r"\.L[A-Za-z0-9_]{1,64}"
 MNEMONICS = coff.MNEMONICS | set("""
     int3 calll jmpq jmpl jnb jnae jbe jnbe jnle jnl js jns jo jno jnp jpe jpo jc jnc
-    pushl popl leave leaveq movzbl movzwl movzbq movzwq movslq subss addss cmpq
+    pushl popl leave leaveq movzbl movzwl movzbq movzwq movslq subss addss cmpq nopw
+    loop loope loopne loopz loopnz jcxz jecxz jrcxz
     shlb shlw shll shrl shrq sarb sarw sarl sall salq imull imulq
 """.split())
-BRANCH = re.compile(r"(?:call[lq]?|j[a-z]+)")
+BRANCH = re.compile(r"(?:call[lq]?|j[a-z]+|loop(?:e|ne|z|nz)?)")
 STATEMENT = re.compile(r"([a-z][a-z0-9]{0,15})(?:[ \t]+(.+))?")
 
 
@@ -235,12 +236,18 @@ def check(original, files, assembler, delivery):
                 encoded = _assemble(vetted, compiler, machine, target, scratch)
                 expected = original[start:start + size]
                 if expected != encoded:
-                    return result("inconclusive", "native_asm_code_differs", rva=rva)
+                    common = min(len(expected), len(encoded))
+                    offset = next((i for i in range(common) if expected[i] != encoded[i]), common)
+                    return result("inconclusive", "native_asm_code_differs", rva=rva, first_difference_rva=rva + offset,
+                                  original_bytes=len(expected), reassembled_bytes=len(encoded),
+                                  original_byte=expected[offset] if offset < len(expected) else None,
+                                  reassembled_byte=encoded[offset] if offset < len(encoded) else None)
                 decoded = list(Decoder(bits, expected, ip=rva))
                 if len(decoded) != count or any(i.is_invalid for i in decoded):
                     return result("inconclusive", "native_asm_instruction_boundaries_unverified", rva=rva)
                 instructions.update((i.ip, i) for i in decoded)
-                pad.update(i.ip for i in decoded if expected[i.ip-rva:i.next_ip-rva] in (b"\x90", b"\xcc"))
+                pad.update(i.ip for i in decoded if i.mnemonic == Mnemonic.NOP or
+                           expected[i.ip-rva:i.next_ip-rva] == b"\xcc")
                 rebuilt[start:start + size] = encoded
 
         ends = {i.next_ip for i in instructions.values()}

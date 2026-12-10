@@ -257,9 +257,11 @@ def match_node(node, buffer, offset, padded):
         padded.append({"offset": offset, "key": node["key"], "content": len(output), "wlength": declared})
     else:
         raise Unsupported("version node wLength is neither its content length nor its alignment")
-    if any(buffer[offset + len(output):offset + declared]):
-        raise Unsupported("version node trailing bytes are not alignment padding")
-    return struct.pack("<H", declared) + output[2:]
+    if offset + declared > len(buffer):
+        raise Unsupported("version node extends past the resource data")
+    # A counted tail is part of the child bytes, including for the last child
+    # of a directory. Re-encode the zeros so the final comparison checks them.
+    return struct.pack("<H", declared) + output[2:] + b"\0" * (declared - len(output))
 
 
 def declaration(payload):

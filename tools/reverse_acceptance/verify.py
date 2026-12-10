@@ -376,7 +376,7 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
     checks = result["checks"]
     notes = result["findings"]
     try:
-        data = original.read_bytes()
+        data = read_bytes(original)
     except OSError as exc:
         notes.append(finding("original_unavailable", message=str(exc)))
         return result
@@ -387,7 +387,8 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
     if data.startswith(b"version https://git-lfs.github.com/spec/v1\n") or data.startswith(b"version https://git-lfs.github.com/spec/v1\r\n"):
         notes.append(finding("original_is_lfs_pointer"))
         return result
-    if not delivery.is_dir():
+    delivery_scan = Path(long_path(delivery))
+    if not delivery_scan.is_dir():
         notes.append(finding("delivery_directory_unavailable"))
         return result
     try:
@@ -472,7 +473,7 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
     if data.startswith(b"MZ") and files.keys() & {"resources.csv", "s5/resources.json", "s5-data/version-resource.json",
                                                  "native-functions.csv", "coverage.csv", "calls.csv"}:
         checks.append(component("pe_resources", data, delivery))
-    if any(entry.is_dir() and entry.name.casefold() in {"vba", "vba-src"} for entry in delivery.iterdir()):
+    if any(entry.name.casefold() in {"vba", "vba-src"} and entry.is_dir() for entry in delivery_scan.iterdir()):
         checks.append(component("office_vba", data, delivery))
     if data.startswith(CFB_MAGIC):
         if "workbook.json" in files:
@@ -487,7 +488,7 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
         checks.append(component("coff", data, delivery, assembler))
 
     new_basis = None
-    if (delivery / "fresh-cs").is_dir():
+    if (delivery_scan / "fresh-cs").is_dir():
         filename = (original_path or original.name).replace("\\", "/").rsplit("/", 1)[-1]
         built = component("fresh_cs", data, delivery, filename)
         notes_check = file_notes(files, expected, product, original_path, built["metrics"])

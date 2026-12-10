@@ -51,9 +51,8 @@ public static class ManagedSemantic
         return Hex(sha.GetHashAndReset());
     }
 
-    sealed class Model
+    sealed class Model : IDisposable
     {
-        public readonly string Path;
         public readonly byte[] Data;
         public readonly PEReader Pe;
         public readonly MetadataReader R;
@@ -76,18 +75,28 @@ public static class ManagedSemantic
         public readonly HashSet<int> OperandTokens = new();
         public long CilBytes, EhClauses, InstructionCount;
 
-        public Model(string path, byte[] data)
+        public Model(byte[] data)
         {
-            Path = path;
             Data = data;
-            var stream = new MemoryStream(data, writable: false);
-            Pe = new PEReader(stream);
-            if (!Pe.HasMetadata) throw new BadImageFormatException("missing CLR metadata");
-            if (Pe.PEHeaders.CorHeader == null) throw new BadImageFormatException("missing CLR header");
-            R = Pe.GetMetadataReader(MetadataReaderOptions.None);
-            if (!R.IsAssembly) throw new BadImageFormatException("not an assembly manifest");
-            canon = new SignatureCanon(this);
+            // .NET 6 can copy a whole section from a stream on each method-body
+            // read. Prefetch once so subsequent section reads view the same image.
+            Pe = new PEReader(new MemoryStream(data, writable: false), PEStreamOptions.PrefetchEntireImage);
+            try
+            {
+                if (!Pe.HasMetadata) throw new BadImageFormatException("missing CLR metadata");
+                if (Pe.PEHeaders.CorHeader == null) throw new BadImageFormatException("missing CLR header");
+                R = Pe.GetMetadataReader(MetadataReaderOptions.None);
+                if (!R.IsAssembly) throw new BadImageFormatException("not an assembly manifest");
+                canon = new SignatureCanon(this);
+            }
+            catch
+            {
+                Pe.Dispose();
+                throw;
+            }
         }
+
+        public void Dispose() => Pe.Dispose();
 
         public string Sha256 => Hash(Data);
         public SignatureCanon Canon => canon;
@@ -1695,6 +1704,12 @@ public static class ManagedSemantic
         catch (BadImageFormatException) { return ""; }
     }
 
+    static Model ReadModel(byte[] data, string side)
+    {
+        try { return new Model(data); }
+        catch (Exception exc) { throw new BadImageFormatException(side + " image: " + exc.Message + " | " + exc.StackTrace, exc); }
+    }
+
     public static string Compare(string leftPath, string rightPath)
     {
         var answer = new Dictionary<string, object>();
@@ -1702,11 +1717,8 @@ public static class ManagedSemantic
         {
             var leftBytes = File.ReadAllBytes(leftPath);
             var rightBytes = File.ReadAllBytes(rightPath);
-            Model left, right;
-            try { left = new Model(leftPath, leftBytes); }
-            catch (Exception exc) { throw new BadImageFormatException("left image: " + exc.Message + " | " + exc.StackTrace, exc); }
-            try { right = new Model(rightPath, rightBytes); }
-            catch (Exception exc) { throw new BadImageFormatException("right image: " + exc.Message + " | " + exc.StackTrace, exc); }
+            using var left = ReadModel(leftBytes, "left");
+            using var right = ReadModel(rightBytes, "right");
             var differences = new List<Dictionary<string, object>>();
             var summary = new Dictionary<string, object>();
             int total = CompareModels(left, right, differences, out summary);
