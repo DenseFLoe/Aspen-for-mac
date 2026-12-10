@@ -6,6 +6,7 @@
 
 | 要做的事 | 子目录和入口 |
 | --- | --- |
+| 开工与补位（macOS 本地逐件开发） | [Mac 持续调度](README.md#本地主控默认操作)。默认持续维持用户指定的并发目标，逐件验收后自动补位。 |
 | 登记和清理本次临时文件 | 从项目根用 [`tools/aspen_task_cleanup.py`](../tools/aspen_task_cleanup.py) 在创建前登记，解包、回编和验收结束后按阶段清理，归档阶段由归档脚本回读后清理。[操作步骤](../docs/project-operating-rules.md#本次任务的临时文件) |
 | 准备本轮验收环境 | 主控运行 [`tools/aspen_prepare_round.py`](../tools/aspen_prepare_round.py)，核对 Python 和依赖，固定并校验主干验收器，成功后写入派工表。执行方领卡时自动离线自检。[命令和参数](../docs/project-operating-rules.md#主控派工) |
 | 选件登记或更新 2A | 从项目根给 [`tools/dsh_pick_items.py`](../tools/dsh_pick_items.py) 传入件数，一次选件并登记。更新 2A 用 [`tools/dsh_update_2a.py`](../tools/dsh_update_2a.py)。正式回写后直接读取 JSON 的 `verification` 和实读台账指纹。[回写和发布](../docs/project-operating-rules.md#回写和发布) |

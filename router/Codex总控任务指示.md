@@ -1,5 +1,7 @@
 # Codex 操作流程
 
+在 Apple Silicon 本机开展 Mac 逐件开发时，「按规矩开工」「按规定开发」默认走[Mac 持续调度](../逐文件逆向重建工具/README.md#本地主控默认操作)，从 macOS 工作区根运行 `controller.py start`。用户明确要求单轮、固定件数、试跑或不补位时才加 `--once`。Windows 静态逆向按以下流程。
+
 正常开工只读本页、`py -3 -B -X utf8 tools/aspen_work_summary.py role controller` 返回的[主控派工](../docs/project-operating-rules.md#主控派工)，以及当步脚本和调度工具返回。按共享规则定点扩读时，用 `rg -n -m 5` 并限制工具输出，例如 `max_output_tokens: 1500`。
 
 在 Aspen 项目向主控发送以下开工指令，补充本轮目标和停止条件。

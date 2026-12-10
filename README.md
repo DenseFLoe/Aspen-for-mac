@@ -2,7 +2,7 @@
 
 [安装与迁移清单](docs/installed-baseline.md) · [2A 开发主账](工程台账/current/2A-需要逆向.csv) · [2B 许可证归档](工程台账/current/2B-许可证相关.csv) · [逆向成果](逆向成果/README.md) · [逐件源码包](<逐文件逆向成果（2A）/00-README.md>)
 
-逐件工作从[项目导航](AGENTS.md)打开对应手册。Codex 见[Codex 操作流程](router/Codex总控任务指示.md)，DSH 和 Claude Code 见[子智能体逐件操作流程](<DSH 操作流程.md>)。
+macOS 本地逐件开发默认使用[持续调度](逐文件逆向重建工具/README.md#本地主控默认操作)。逐件工作从[项目导航](AGENTS.md)打开对应手册。Codex 见[Codex 操作流程](router/Codex总控任务指示.md)，DSH 和 Claude Code 见[子智能体逐件操作流程](<DSH 操作流程.md>)。
 
 开发基准为本机已安装的 **Aspen Plus 和 Aspen Properties V15**。两个产品合并盘点，按文件 SHA-256 去重并保留实际路径与产品归属。[本机安装统一清单入口](docs/installed-baseline.md) · [2026-11-19 历史分类快照](工程台账/history/2026-11-19/README.md)
 

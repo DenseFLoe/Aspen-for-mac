@@ -1,6 +1,6 @@
 # 子智能体逐件操作流程
 
-DSH 或 Claude Code 主控从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py role controller`。正常开工只读本页、该命令返回的[主控派工](docs/project-operating-rules.md#主控派工)及当步脚本和调度工具的返回。遇明确报错、资料缺项或身份冲突时，按返回的路径和完整原件 SHA-256 定点扩读。逐件执行、独立复核和归档按任务卡和实际动作取各自的[角色章节](docs/project-operating-rules.md#逐件派工与交接)。
+macOS 本地逐件开发从[Mac 持续调度](逐文件逆向重建工具/README.md#本地主控默认操作)开工。Windows 静态逆向的 DSH 或 Claude Code 主控从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py role controller`。正常开工只读本页、该命令返回的[主控派工](docs/project-operating-rules.md#主控派工)及当步脚本和调度工具的返回。遇明确报错、资料缺项或身份冲突时，按返回的路径和完整原件 SHA-256 定点扩读。逐件执行、独立复核和归档按任务卡和实际动作取各自的[角色章节](docs/project-operating-rules.md#逐件派工与交接)。
 
 在 Aspen 项目向主控发送以下开工指令，补充本轮目标和停止条件。
 

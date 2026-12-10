@@ -6,6 +6,7 @@
 
 | 角色或动作 | 入口 |
 | --- | --- |
+| macOS 本地逐件主控 | [Mac 持续调度](逐文件逆向重建工具/README.md#本地主控默认操作) |
 | Codex 主控 | [Codex 调度](router/Codex总控任务指示.md) |
 | DSH 或 Claude Code 主控 | [子智能体调度](<DSH 操作流程.md>) |
 | 逐件执行、独立复核、验收归档 | 按任务卡读取相应的[角色章节](docs/project-operating-rules.md#逐件派工与交接)和适用判据 |
