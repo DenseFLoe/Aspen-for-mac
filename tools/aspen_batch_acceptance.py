@@ -312,12 +312,15 @@ class Batch:
                 raise ValueError(f"COFF 成员内容不完整：{member}")
             return hashlib.sha256(data).hexdigest()
 
-    def item(self, row, indexed, original_sha, verifier, batch):
+    def read_report(self, row, indexed, original_sha, batch):
         report_path = reconcile("report", dispatch_references(
             row, indexed, "report", "latest_report", "finalReport", "implementation_report"), self.path)
         report = report_record(report_path, self.text(report_path))
         reconcile("round", [("派工表", batch), ("逐件报告", report.get("round"))])
-        material = self.report_materials(row, report, report_path, original_sha)
+        return report_path, report, self.report_materials(row, report, report_path, original_sha)
+
+    def item(self, row, indexed, original_sha, verifier, batch):
+        report_path, report, material = self.read_report(row, indexed, original_sha, batch)
         receipts = report.get("receipts")
         receipt_sources = (dispatch_references(row, indexed, "receipt", "latest_receipt")
                            + aliases(report, "逐件报告", "receipt"))
@@ -389,8 +392,11 @@ class Batch:
         delivery = reconcile("delivery（多个同指纹目录时登记 latest_delivery）", delivery_sources, self.path)
         if material and (delivery, archive_sha or observed_delivery) not in registered:
             raise ValueError("所选冻结交付路径或指纹与归档材料不符")
+        if row.get("delivery_archive_sha256") is not None and archive_sha is None:
+            raise ValueError("冻结 ZIP 须提供绑定该包的 DSH 运行回执")
         if archive_sha is not None:
-            reconcile("冻结 ZIP 指纹", [("DSH 运行回执", archive_sha), ("实算", self.file_hash(delivery))])
+            reconcile("冻结 ZIP 指纹", [("派工表", row.get("delivery_archive_sha256")),
+                      ("DSH 运行回执", archive_sha), ("实算", self.file_hash(delivery))], fingerprint)
         actual, count = self.delivery_hash(delivery, zipped=archive_sha is not None)
         delivery_sha = reconcile("delivery_sha256",
                                  aliases(row, "派工表", "delivery_sha256")
@@ -451,10 +457,8 @@ class Batch:
             result[digest] = row
         return result
 
-    def collect(self, dispatch_path):
-        dispatch_path = self.path(str(dispatch_path))
-        dispatch = object_record(parse_json(self.text(dispatch_path)))
-        batch = nonempty(dispatch.get("round"))
+    @staticmethod
+    def pinned_verifier(dispatch):
         verifier = dispatch.get("verifier")
         identities = [object_record(dispatch[key]) for key in ("verifier_identity", "verifierIdentity")
                       if key in dispatch]
@@ -466,32 +470,48 @@ class Batch:
         verifier_version = reconcile("验收器版本",
                                      [(f"派工表身份 {n}", identity.get("version"))
                                       for n, identity in enumerate(identities, 1)], required=False)
-        pinned_verifier = {"source_tree_sha256": verifier_sha, "version": verifier_version}
         if any(identity.get("unavailable_files") for identity in identities):
             raise ValueError("派工表登记的验收器缺少文件")
-        rows = self.index(dispatch.get("items"), "派工表 items")
-        if not rows:
-            raise ValueError("派工表 items 为空")
+        return {"source_tree_sha256": verifier_sha, "version": verifier_version}
+
+    def receipt_index(self, dispatch, rows):
         index_path = reconcile("receipt_index", aliases(dispatch, "派工表", "receipt_index", "receiptIndex"),
                                self.path, required=False)
         indexed = self.index(parse_json(self.text(index_path)), "回执索引") if index_path else {}
         if indexed.keys() - rows.keys():
             raise ValueError(f"回执索引有本轮未派工的原件：{', '.join(sorted(indexed.keys() - rows.keys()))}")
+        return index_path, indexed
+
+    def collect(self, dispatch_path, *, ready_only=False):
+        dispatch_path = self.path(str(dispatch_path))
+        dispatch = object_record(parse_json(self.text(dispatch_path)))
+        batch = nonempty(dispatch.get("round"))
+        pinned_verifier = self.pinned_verifier(dispatch)
+        rows = self.index(dispatch.get("items"), "派工表 items")
+        if not rows:
+            raise ValueError("派工表 items 为空")
+        index_path, indexed = self.receipt_index(dispatch, rows)
         items, errors = [], []
         for digest, row in rows.items():
             try:
-                items.append(self.item(row, indexed.get(digest, {}), digest, pinned_verifier, batch))
+                item = self.item(row, indexed.get(digest, {}), digest, pinned_verifier, batch)
+                if ready_only and "archive_materials" not in item:
+                    raise ValueError("缺少可交归档脚本的材料清单")
+                items.append(item)
             except (OSError, ValueError, zipfile.BadZipFile) as exc:
-                errors.append(f"{row.get('name', '逐件')} [{digest}] {exc}")
-        if errors:
-            raise ValueError(f"批次 {batch} 有 {len(errors)} 项材料错误\n" + "\n".join(errors))
+                errors.append({"name": row.get("name", "逐件"), "sha256": digest, "reason": str(exc)})
+        if errors and (not ready_only or not items):
+            details = "\n".join(f"{row['name']} [{row['sha256']}] {row['reason']}" for row in errors)
+            raise ValueError(f"批次 {batch} 有 {len(errors)} 项材料错误\n{details}")
         counts = Counter(item["receipt_status"] for item in items)
         result = {"schema": "aspen-batch-acceptance-v1", "batch": batch,
                   "dispatch": self.reference(dispatch_path), "dispatch_sha256": self.file_hash(dispatch_path),
-                  "verifier_source_tree_sha256": verifier_sha,
+                  "verifier_source_tree_sha256": pinned_verifier["source_tree_sha256"],
                   "receipt_counts": {status: counts[status] for status in STATUSES}, "items": items}
-        if verifier_version is not None:
-            result["verifier_version"] = verifier_version
+        if pinned_verifier["version"] is not None:
+            result["verifier_version"] = pinned_verifier["version"]
+        if ready_only:
+            result["blocked"] = errors
         if index_path:
             result.update(receipt_index=self.reference(index_path),
                           receipt_index_sha256=self.file_hash(index_path))
@@ -551,15 +571,20 @@ def read_coff_members(source, length):
     return members
 
 
-def write_checklist(root, dispatch, output):
+def write_checklist(root, dispatch, output, *, ready_only=False):
     batch = Batch(root)
     destination = batch.path(str(output))
+    if ready_only and destination.parent != batch.path(str(dispatch)).parent:
+        raise ValueError("部分收件的验收清单须写在派工表同目录")
     if native_path(destination).exists():
         raise ValueError(f"输出已存在，请使用新路径：{output}")
-    result = batch.collect(dispatch)
+    result = batch.collect(dispatch, ready_only=ready_only)
     if any(destination.is_relative_to(batch.root / item["delivery"]) for item in result["items"]):
         raise ValueError("清单不能写入冻结交付目录")
     with native_path(destination).open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-    return {"checklist": batch.reference(destination), "items": len(result["items"]),
-            "receipt_counts": result["receipt_counts"]}
+    summary = {"checklist": batch.reference(destination), "items": len(result["items"]),
+               "receipt_counts": result["receipt_counts"]}
+    if ready_only:
+        summary["blocked"] = len(result["blocked"])
+    return summary

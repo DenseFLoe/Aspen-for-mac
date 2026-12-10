@@ -74,19 +74,22 @@ def read_dispatch(path):
     return dispatch_fingerprints(load_dispatch(path))
 
 
-def registered_elsewhere(path):
-    registered = set()
+def other_dispatches(path, root=None):
+    root = ROOT if root is None else root
     for pattern in ("dispatch.json", ".local/*/dispatch.json", "work/*/dispatch.json",
                     ".local/codex-router/round-*/dispatch.json"):
-        for other in ROOT.glob(pattern):
+        for other in root.glob(pattern):
             if other.resolve() == path:
                 continue
             dispatch = json.loads(other.read_text(encoding="utf-8-sig"))
             # Tool repair chats use a separate schema and hold no original-item reservations.
             if isinstance(dispatch, dict) and "issue" in dispatch and "items" not in dispatch:
                 continue
-            registered.update(dispatch_fingerprints(validate_dispatch(other, dispatch)))
-    return registered
+            yield other, validate_dispatch(other, dispatch)
+
+
+def registered_elsewhere(path):
+    return {sha for _, dispatch in other_dispatches(path) for sha in dispatch_fingerprints(dispatch)}
 
 
 def read_license_fingerprints(path):
@@ -186,9 +189,13 @@ def dispatch_path(value=None):
     return path
 
 
+def dispatch_is_closed(dispatch):
+    return (dispatch.get("closeout_only") or dispatch.get("new_dispatch_allowed") is False
+            or dispatch.get("endedAt") or dispatch.get("state") == "closed")
+
+
 def require_open_dispatch(path, dispatch):
-    if (dispatch.get("closeout_only") or dispatch.get("new_dispatch_allowed") is False
-            or dispatch.get("endedAt") or dispatch.get("state") == "closed"):
+    if dispatch_is_closed(dispatch):
         raise ValueError(f"{path} 已结案或仅限结案，请指定本轮派工表")
 
 
@@ -213,6 +220,8 @@ def register(args):
         original = path.read_bytes()
         dispatch = load_dispatch(path, original)
         require_open_dispatch(path, dispatch)
+        if dispatch.get("recheck_only"):
+            raise ValueError("复验派工表只接续已登记原件，请用日常派工表选新件")
         prepared(dispatch)
         reserved = registered_elsewhere(path)
         reserved.update(journal.parent.name for journal in pending_transactions(ROOT))
@@ -246,10 +255,13 @@ def dispatch_item_state(item):
 
 
 def report_reference(value):
-    path = (ROOT / value).resolve(strict=True)
-    if not path.is_relative_to(ROOT) or not path.is_file() or path.suffix.lower() not in {".md", ".json"}:
+    from dsh_transfer_2b import long_path
+
+    root = long_path(ROOT.resolve())
+    path = long_path(ROOT / value).resolve(strict=True)
+    if not path.is_relative_to(root) or not path.is_file() or path.suffix.lower() not in {".md", ".json"}:
         raise ValueError("报告须为项目内已落盘的 Markdown 或 JSON 文件")
-    return path.relative_to(ROOT).as_posix()
+    return path.relative_to(root).as_posix()
 
 
 def dispatch_action(action, args):

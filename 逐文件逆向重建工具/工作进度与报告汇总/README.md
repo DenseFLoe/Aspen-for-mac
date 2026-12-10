@@ -10,6 +10,8 @@
 py -3 -B -X utf8 tools/aspen_work_summary.py batch-acceptance --dispatch work/本轮/dispatch.json --output work/本轮/batch-acceptance.json
 ```
 
+同轮需先处理已具备有效回执和归档材料的件时，在命令后加 `--ready-only`。输出文件使用派工表同目录的新路径。清单中的 `items` 均经同样的校验，暂不能进入清单的件及原因列在 `blocked`。没有可验的件时报告卡点，等待补件后再按原派工表生成。
+
 ### 交接字段
 
 派工表沿用 `round`、带 `source_tree_sha256` 的固定验收器身份和 `items`。每件已有 `name` 和完整 `sha256`，收件时登记 `report` 或 `latest_report`。可引用已有 `receipt_index`／`receiptIndex`。返修后将本轮报告和回执指针一并更新。
