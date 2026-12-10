@@ -17,8 +17,10 @@
   $checklist = Join-Path (Split-Path -Parent $dispatch) ('batch-acceptance-' + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.json')
   py -3 -B -X utf8 tools/aspen_work_summary.py batch-acceptance --dispatch $dispatch --output $checklist
   ~~~
+- 某些件卡在本轮固定验收器的能力缺口时，已做完的件先冻结交付，按原派工表登记正式报告并释放执行名额。其他可推进的件照常补位。要先验同轮材料齐备的件，给上面的清单命令加 `--ready-only`，把生成的清单交本批验收归档聊天，将 `blocked` 中列出的原件和卡点留在原派工表下跟进。[收件和清单命令](../docs/project-operating-rules.md#验收器受限时的收件和换版复验)
 - 逐件聊天用 `tools/aspen_item_report.py` 交回报告路径，主控从批次清单进入其归档材料和验收证据。[生成逐件报告及同名说明](../docs/project-operating-rules.md#生成逐件报告及同名说明)
 - 用 `send_message_to_thread` 把返修增量送回已登记的原聊天。原聊天无法续作时，按[接续和返修](../docs/project-operating-rules.md#接续和返修)发接手卡，并登记前后关系。
+- 验收器新版经独立评审通过并可从主干固定后，主控准备单独的复验派工表，用 `tools/aspen_recheck.py` 按完整原件 SHA-256 登记选定件及其冻结交付。优先续用原逐件聊天，发新表路径和完整原件 SHA-256 供领卡，按新表回填任务关系、收新回执和新报告，再交复验批次的验收归档聊天。[换版复验命令](../docs/project-operating-rules.md#验收器受限时的收件和换版复验)
 - 批次验收归档聊天按主控确认的状态和材料分类从批次清单生成裁定，预检并归档，交回归档回执路径。主控用回执回写 2A，审核发布范围后由具备认证 GitHub 连接器的 Codex 会话生成发布清单、预检、提交并回读。[运行逐件归档](../docs/project-operating-rules.md#运行逐件归档) · [回写和发布](../docs/project-operating-rules.md#回写和发布)
 - 许可范围由主控裁定。确认停件并留裁定报告后，按[主控转入 2B](../docs/project-operating-rules.md#主控转入-2b)预检并执行脚本，以回读结果结案。
 
