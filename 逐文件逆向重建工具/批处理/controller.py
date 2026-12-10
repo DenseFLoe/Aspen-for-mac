@@ -10,6 +10,7 @@ from collections import Counter
 from fcntl import LOCK_EX, flock
 from hashlib import sha256 as content_sha256
 from pathlib import Path
+from random import sample
 from tempfile import mkdtemp
 from types import SimpleNamespace
 from uuid import uuid4
@@ -27,7 +28,8 @@ from 校验.validate import read_manifest, regular_files, relative_path, sha256
 
 
 DEFAULT_COUNT = 10
-INDEPENDENT_INDEX = dispatch.TOOLS / "独立工单.json"
+DEPENDENCY_ORDER = "依赖提取型独立工单"
+RANDOM_ORDER = "随机抽卡型独立工单"
 CURRENT = dispatch.WORK / ".当前主控轮次.json"
 
 
@@ -66,40 +68,6 @@ def recover_reservations(table, board):
         dispatch.save(board, refresh_archives=False)
 
 
-def independent_jobs(index, chains, entries, materials):
-    if index["version"] != 1:
-        raise ValueError("不支持此独立工单清单版本")
-    tracked = {original for chain in chains for original in chain["steps"]}
-    reviews = {record["case"]: record for record in index.get("reviews", [])}
-    seen = set()
-    rows = []
-    for job in index["items"]:
-        original = job["case"]
-        if len(original) != 64 or not dependencies.CASE_ID.fullmatch(original):
-            raise ValueError("独立工单须使用完整 2A 原件 SHA-256")
-        if original in seen:
-            raise ValueError(f"独立工单编号重复 {job['case']}")
-        seen.add(original)
-        if original in tracked or original not in entries:
-            continue
-        if not job["scope"].strip() or not job["acceptance"].strip() or not job["required_inputs"]:
-            raise ValueError(f"独立工单缺少范围、验收目标或验收证据 {job['case']}")
-        entry = entries[original]
-        inputs = dependencies.input_states(job["required_inputs"])
-        step = job | {"after": [], "verified_state": None, "inputs": inputs}
-        case = dependencies.describe({"id": None, "evidence": []}, original, {original: step}, entries, materials)
-        review = reviews.get(original, {})
-        if (review.get("decision") in ("defer", "reject") and review["basis"] ==
-                dependencies.candidate_record(original, entry, materials)["basis"]):
-            case["state"] = "独立工单已核对暂不安排"
-        elif entry.get("archive", {}).get("archive_fingerprint") != job.get("previous_archive_sha256"):
-            case["state"] = "2A 归档版本已变化"
-        elif not dependencies.registration_current(job, original, entry, materials):
-            case["state"] = "独立工单蓝本已变化"
-        rows.append(case | {"selection": "2A 独立工单", "additional_scopes": []})
-    return rows
-
-
 def work_scope(row):
     fields = ("sha256", "chain", "scope", "acceptance", "required_inputs", "downstream_checks", "dependency_basis")
     return json.dumps([row.get(field) for field in fields], sort_keys=True)
@@ -134,16 +102,17 @@ def recover_claims(root, table, board):
         dispatch.write_json(root / "派工.json", table)
 
 
-def capacity(table, entries):
-    # The 2A owner is global. Include older/manual reservations, even if their
-    # worker cannot yet be verified. Include any unfinished local writeback.
+def occupancy(table, board, *, unreadable=None):
+    entries = board.get("retired", {}) | board["entries"]
+    others = [other for other in dispatch.managed_tables(entries, unreadable=unreadable)
+              if other["owner"] != table["owner"]]
+    tables = [table, *others]
+    # The 2A owner covers legacy and manual work. Managed tables also cover
+    # reservations and writebacks interrupted between their two durable writes.
     active = {original for original, entry in entries.items() if entry.get("stage") == ledger.ACTIVE}
-    tables = [table] + [other for other in dispatch.managed_tables(entries) if other["owner"] != table["owner"]]
     active.update(row["sha256"] for current in tables for row in open_rows(current))
-    extra = sum(slot["state"] == "active" for current in tables for slot in current["slots"].values())
-    in_flight = len(active) + extra
-    limit = table["requested"]
-    return in_flight, max(0, limit - in_flight), limit
+    auxiliary = sum(slot["state"] == "active" for current in tables for slot in current["slots"].values())
+    return active, auxiliary, others
 
 
 def current_round():
@@ -193,8 +162,11 @@ def row_states(rows):
     return states, ready, retry
 
 
-def schedule_result(root, table, entries, *, added=0):
-    in_flight, free, limit = capacity(table, entries)
+def schedule_result(root, table, board, *, added=0, attempted=False):
+    entries = board["entries"]
+    active, auxiliary, _ = occupancy(table, board)
+    in_flight, limit = len(active) + auxiliary, table["requested"]
+    free = max(0, limit - in_flight)
     active_rows = open_rows(table)
     states, accepting, retry = row_states(active_rows)
     by_id = {state["sha256"]: state for state in states}
@@ -205,7 +177,6 @@ def schedule_result(root, table, entries, *, added=0):
     stopped = table.get("stop")
     complete = table["mode"] == "once" and table["initial_selection"] and not local_in_flight
     items = dispatchable if is_current and not stopped else []
-    discovery = table.get("discovery", {}) if free else {}
     actions = []
     if items:
         actions.append("send")
@@ -221,14 +192,16 @@ def schedule_result(root, table, entries, *, added=0):
     if dispatchable and not items:
         actions.append("release_unsent")
     if free and not stopped and not complete and is_current and table["mode"] == "continuous":
-        actions.append("discover")
+        actions.append("refill_when_conditions_change")
     if any(state["execution"] == "running" for state in states):
         actions.append("wait_executor")
     shortfall_reason = None
     if free:
-        shortfall_reason = ("stop" if stopped else "single_round" if table["mode"] == "once" else
-                            "superseded" if not is_current else "candidate_review" if discovery.get("unreviewed") else
-                            "preparation_failed" if table["blocked"] else "pending_inputs_or_no_eligible_jobs")
+        shortfall_reason = ("stop" if stopped else "superseded" if not is_current else
+                            "single_round" if table["mode"] == "once" and not attempted else
+                            "preparation_failed" if table["blocked"] else "no_eligible_jobs")
+    selection = next((reference(root / name) for name in ("选件.json", "依赖建议.json")
+                      if (root / name).is_file()), None)
     return {
         "status": "draining" if stopped and local_in_flight else "stopped" if stopped else
                   "complete" if complete else "superseded" if not is_current else
@@ -236,7 +209,7 @@ def schedule_result(root, table, entries, *, added=0):
                   "waiting" if in_flight else "needs_review",
         "mode": table["mode"], "target": table["requested"], "limit": limit, "in_flight": in_flight, "free": free,
         "local_in_flight": local_in_flight, "shortfall": free, "reserved_now": added,
-        "items": items, "ready_to_finish": accepting,
+        "round": reference(root), "items": items, "ready_to_finish": accepting,
         "retry_finish": retry, "unbound": [row["sha256"] for row in dispatchable],
         "auxiliary": [slot for slot in table["slots"].values() if slot["state"] != "done"],
         "blocked": table["blocked"], "dispatch": reference(root / "派工.json"),
@@ -244,19 +217,46 @@ def schedule_result(root, table, entries, *, added=0):
         "shortfall_reason": shortfall_reason,
         "occupancy": {"work_orders": dict(Counter(state["state"] for state in states)),
                       "auxiliary": local_in_flight - len(active_rows), "other_rounds": in_flight - local_in_flight},
-        "states": states, "actions": actions, "discovery": discovery,
+        "states": states, "actions": actions,
         "scope": {"chains": table["chains"], "originals": table["originals"]},
-        "selection": reference(root / "依赖建议.json") if (root / "依赖建议.json").is_file() else None,
+        "selection": selection,
         "stop": table.get("stop"),
     }
+
+
+def draw_orders(entries, cases, excluded, requested, summary):
+    available = []
+    for original, entry in entries.items():
+        if (requested and original not in requested) or original in excluded:
+            continue
+        if not dependencies.FULL_ID.fullmatch(original):
+            raise ValueError(f"2A 原件须使用完整 SHA-256 {entry['name']}")
+        if not ledger.can_draw(entry):
+            summary["2A 当前不可抽卡"] += 1
+        elif not dispatch.has_local_material(original, entry, cases):
+            summary["缺本地蓝本"] += 1
+        else:
+            available.append(original)
+    # Windows samples without replacement after filtering. Take a random order
+    # for the whole pool so an invalid ZIP cannot consume a selection slot.
+    for original in sample(available, len(available)):
+        step = {"after": [], "verified_state": None, "inputs": [],
+                "scope": "核对本件最新报告、固定素材和成果缺口，确定并完成本件可验证的工作范围。",
+                "acceptance": "用可复现的实测说明已完成的范围，并登记尚待补齐的缺口。"}
+        row = dependencies.describe({"id": None, "evidence": []}, original, {original: step}, entries, cases)
+        yield row | {"selection": RANDOM_ORDER, "additional_scopes": []}
 
 
 def fill(root, table, board):
     recover_claims(root, table, board)
     entries = board["entries"]
-    _, free, _ = capacity(table, entries)
     if current_round() != root or table.get("stop") or (table["mode"] == "once" and table["initial_selection"]):
-        return schedule_result(root, table, entries)
+        return schedule_result(root, table, board)
+    unreadable = []
+    active_ids, auxiliary, others = occupancy(table, board, unreadable=unreadable)
+    free = max(0, table["requested"] - len(active_ids) - auxiliary)
+    if free and unreadable:
+        raise ValueError(f"无法核对历史占位 {'、'.join(unreadable)}")
     if free and checked_round(root / "验收环境.json") != table["verifier_sha256"]:
         raise ValueError("派工表与验收环境不匹配")
     for slot in table["slots"].values():
@@ -267,122 +267,129 @@ def fill(root, table, board):
             free -= 1
     if not free:
         dispatch.write_json(root / "派工.json", table)
-        return schedule_result(root, table, entries)
+        return schedule_result(root, table, board)
 
     catalog = dispatch.read_json(dispatch.MATERIAL_CATALOG)
     index, index_digest = json_record(dependencies.INDEX)
     all_chains = dependencies.load_chains(index, entries)
     chains = all_chains
-    independent, independent_digest = [], None
-    standalone = {"version": 1, "items": []}
     if table["chains"]:
-        chains = [chain for chain in chains if chain["id"] in table["chains"]]
+        chains = [chain for chain in all_chains if chain["id"] in table["chains"]]
         if len(chains) != len(table["chains"]):
             raise ValueError("本轮指定的调用链未全部登记")
-    elif INDEPENDENT_INDEX.is_file():
-        standalone, independent_digest = json_record(INDEPENDENT_INDEX)
-        independent = independent_jobs(standalone, chains, entries, catalog["cases"])
 
     latest_scopes = {work_scope(row): row for row in table["items"]}
-    handled_scopes = {scope for scope, row in latest_scopes.items() if "closed" in row and "resumed" not in row}
-    active_ids = {row["sha256"] for row in open_rows(table)}
-    for other in dispatch.managed_tables(entries):
-        if other["owner"] == table["owner"]:
-            continue
-        active_ids.update(row["sha256"] for row in open_rows(other))
+    closed = [row for row in latest_scopes.values() if "closed" in row and "resumed" not in row]
+    handled_scopes = {work_scope(row) for row in closed}
+    handled_ids = {row["sha256"] for row in closed}
+    for other in others:
         for row in other["items"]:
-            closed = row.get("closed", {})
-            digest = closed.get("archive_sha256")
+            receipt = row.get("closed", {})
+            digest = receipt.get("archive_sha256")
             current = entries.get(row["sha256"], {}).get("archive", {}).get("archive_fingerprint")
-            if closed.get("status") == "verified" and digest and digest == current:
+            if receipt.get("status") == "verified" and digest and digest == current:
                 handled_scopes.add(work_scope(row))
+                handled_ids.add(row["sha256"])
 
-    def handled(row):
-        return work_scope(row) in handled_scopes
-
-    plan = dependencies.plan(chains, entries, catalog["cases"], len(entries) + 1,
-                             ready_only=True, handled=handled)
-    requested = table["originals"]
-    ready = []
+    requested = set(table["originals"])
+    plan = dependencies.plan(chains, entries, catalog["cases"], len(entries),
+                             ready_only=True, handled=lambda row: work_scope(row) in handled_scopes)
     deferred = [row for row in plan["deferred"] if not requested or row["sha256"] in requested]
-    for row in plan["selected"] + independent:
+    ready = []
+    for row in plan["selected"]:
         if requested and row["sha256"] not in requested:
             continue
-        if handled(row):
-            deferred.append(row | {"state": "本轮范围已处理"})
-        elif row["sha256"] in active_ids:
+        if row["sha256"] in active_ids:
             deferred.append(row | {"state": "已有工单尚未收尾"})
-        elif row["state"] == "可开工":
-            ready.append(row)
         else:
-            deferred.append(row)
+            ready.append(row | {"selection": DEPENDENCY_ORDER})
 
     items, blocked = [], []
     previous_failures = {row["sha256"]: row for row in table["blocked"]}
     previous_ids = {row["sha256"] for row in table["items"]}
-    for position, row in enumerate(ready):
-        if len(items) == free:
-            deferred.extend(ready[position:])
-            break
-        original = row["sha256"]
-        entry = entries[original]
-        work_root = root / "工单"
-        if original in previous_ids:
-            work_root /= f"续派-{len(table['items']) + len(items) + 1}"
-        basis = None
-        if previous := previous_failures.get(original):
-            basis = dependencies.candidate_record(original, entry, catalog["cases"])["basis"]
-            if basis == previous.get("basis"):
-                blocked.append(previous)
+    occupied_ids = set(active_ids)
+
+    def prepare_orders(rows):
+        for row in rows:
+            if len(items) == free:
+                break
+            original = row["sha256"]
+            if original in occupied_ids:
                 continue
-        try:
-            with contextlib.redirect_stdout(sys.stderr):
-                dispatch.prepare(SimpleNamespace(work_root=work_root), original, entry, catalog)
-            prior = entry.get("archive", {})
-            link = prior.get("link")
-            archive = (dispatch.OFFICIAL / relative_path(link).parents[1] if link
-                       else dispatch.OFFICIAL / "待补候选" / row["name"])
-            items.append(row | {"work": reference(work_root / row["id"] / row["name"]),
-                                "handoff_protocol": 1,
-                                "archive": reference(archive), "previous_archive_sha256": prior.get("archive_fingerprint"),
-                                "previous_stage": entry.get("stage"), "previous_note": entry.get("note"),
-                                "previous_updated": entry.get("updated")})
-        except (OSError, ValueError, KeyError, BadZipFile) as error:
-            basis = basis or dependencies.candidate_record(original, entry, catalog["cases"])["basis"]
-            blocked.append({"sha256": original, "name": row["name"], "reason": str(error), "basis": basis})
+            # Keep both sources on the same digest-based reservation and
+            # preparation path, including failed attempts and retries.
+            occupied_ids.add(original)
+            entry = entries[original]
+            work_root = root / "工单"
+            if original in previous_ids:
+                work_root /= f"续派-{len(table['items']) + len(items) + 1}"
+            basis = None
+            if previous := previous_failures.get(original):
+                basis = dependencies.candidate_basis(original, entry, catalog["cases"])
+                if basis == previous.get("basis"):
+                    blocked.append(previous)
+                    continue
+                work_root /= f"重试-{basis}"
+            try:
+                with contextlib.redirect_stdout(sys.stderr):
+                    item = dispatch.prepare_order(work_root, row, entry, catalog, board["commit"])
+                items.append(item | {"handoff_protocol": 1, "previous_stage": entry.get("stage"),
+                                     "previous_note": entry.get("note"), "previous_updated": entry.get("updated")})
+            except (OSError, ValueError, KeyError, TypeError, BadZipFile) as error:
+                basis = basis or dependencies.candidate_basis(original, entry, catalog["cases"])
+                blocked.append({"sha256": original, "name": row["name"], "reason": str(error),
+                                "selection": row["selection"], "basis": basis})
+
+    prepare_orders(ready)
+    summary = Counter(row["state"] for row in deferred)
+    if len(items) < free and not table["chains"]:
+        restricted = dependencies.restricted_originals(all_chains)
+        summary["依赖范围待完成"] = len((restricted & (requested or entries.keys())) - occupied_ids)
+        prepare_orders(draw_orders(entries, catalog["cases"], occupied_ids | handled_ids | restricted,
+                                   requested, summary))
+
     table["items"].extend(items)
     table["claiming"] = [row["sha256"] for row in items]
     table["initial_selection"] = True
     table["blocked"] = blocked
-    table["selection_summary"] = dict(Counter(row["state"] for row in deferred))
-    table["discovery"] = {}
-    remaining = free - len(items)
-    if remaining and not table["chains"] and table["mode"] == "continuous":
-        table["discovery"] = dependencies.discover_candidates(
-            board, catalog, all_chains, standalone, originals=requested,
-            excluded=active_ids | {row["sha256"] for row in items},
-            limit=min(remaining, DEFAULT_COUNT))
-    dispatch.write_json(root / "依赖建议.json", plan | {
+    table["selection_summary"] = dict(summary)
+    table.pop("discovery", None)
+    dispatch.write_json(root / "选件.json", {
         "requested": free, "selected": items, "deferred": deferred, "ready_count": len(ready),
-        "shortfall": free - len(items), "blocked": blocked, "ledger_commit": board["commit"],
-        "index_sha256": index_digest, "independent_index_sha256": independent_digest,
+        "reserved_now": len(items), "by_source": dict(Counter(row["selection"] for row in items)),
+        "shortfall": free - len(items), "summary": dict(summary), "blocked": blocked,
+        "ledger_commit": board["commit"], "index_sha256": index_digest, "chains": plan["chains"],
     })
     dispatch.write_json(root / "派工.json", table)
     recover_claims(root, table, board)
-    return schedule_result(root, table, entries, added=len(items))
+    return schedule_result(root, table, board, added=len(items), attempted=True)
+
+
+def start_directory(args, config):
+    if args.round is not None:
+        return round_path(args.round)
+    previous = current_round()
+    if previous and not args.takeover:
+        table, pin = checked_dispatch(previous)
+        if (dispatch.scheduling(table) and all(table[key] == value for key, value in config.items())
+                and json_record(pin)[0]["fortran"] == args.fortran):
+            return previous
+    stamp = dispatch.timestamp().replace(" ", "-").replace(":", "")
+    return dispatch.WORK / f"{stamp}-{uuid4().hex[:8]}"
 
 
 def start(args):
-    root = round_path(args.round)
-    if root.parent != dispatch.WORK:
-        raise ValueError("新开及接管的轮次须位于逐件工作区的直接子目录，旧轮次仍可收件")
-    pin_path = root / "验收环境.json"
-    dispatch_path = root / "派工.json"
     with locked():
         board = dispatch.read_json(dispatch.LEDGER)
         config = {"mode": "once" if args.once else "continuous", "requested": args.count or DEFAULT_COUNT,
                   "chains": sorted(set(args.chain or [])),
                   "originals": sorted({ledger.resolve(board["entries"], value) for value in args.item or []})}
+        root = start_directory(args, config)
+        takeover = args.takeover or args.round is None
+        if root.parent != dispatch.WORK:
+            raise ValueError("新开及接管的轮次须位于逐件工作区的直接子目录，旧轮次仍可收件")
+        pin_path = root / "验收环境.json"
+        dispatch_path = root / "派工.json"
         if dispatch_path.is_file():
             table, identity = checked_dispatch(root)
             if "mode" not in table:
@@ -392,7 +399,7 @@ def start(args):
                     or not dispatch.scheduling(table)):
                 raise ValueError(f"本次开工 {config}，已存 {persisted}，停止记录 {table.get('stop')}。"
                                  "原轮次可用 status/refill/finish 接续；新配置须另开轮次")
-            activate_round(root, args.takeover)
+            activate_round(root, takeover)
             return start_result(root, table, board)
         if root.exists() and not pin_path.is_file():
             raise ValueError("请为新轮次选择独立目录")
@@ -402,14 +409,14 @@ def start(args):
             if set(chains) - {chain["id"] for chain in index["chains"]}:
                 raise ValueError("指定的调用链未登记")
         identity = round_identity(fortran=args.fortran)
-        check_takeover(root, args.takeover)
+        check_takeover(root, takeover)
         root.mkdir(parents=True, exist_ok=True)
         save_receipt(pin_path, identity)
         table = {"round": root.name, "owner": f"主控/{reference(root)}", **config,
                  "initial_selection": False, "slots": {}, "verifier_sha256": sha256(pin_path),
                  "items": [], "blocked": [], "claiming": []}
         write_new_json(dispatch_path, table)
-        activate_round(root, args.takeover)
+        activate_round(root, takeover)
         return start_result(root, table, board)
 
 
@@ -498,7 +505,7 @@ def handoff(args):
             digest = content_sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()[:16]
             save_receipt(directory / f"执行核对-{digest}.json", record)
             dispatch.write_json(directory / "执行核对.json", record)
-            return schedule_result(root, table, board["entries"])
+            return schedule_result(root, table, board)
         if active.get("ticket") != args.ticket or state == "awaiting_dispatch":
             raise ValueError("绑定须对应尚有效的派发凭据")
         if worker and worker != args.worker:
@@ -1103,7 +1110,7 @@ def settlement_result(root, table, board):
     except (OSError, ValueError, KeyError, TypeError, BadZipFile) as error:
         # Acceptance and writeback have already finished. Keep their receipt
         # and report the scheduling failure independently.
-        return schedule_result(root, table, board["entries"]) | {"error": str(error)}
+        return schedule_result(root, table, board) | {"error": str(error)}
 
 
 def managed_round(root):
@@ -1129,7 +1136,7 @@ def release_historical(args, root, board):
     if any(row["sha256"] == original and row["delivered"] for row in records):
         raise ValueError("历史工单有交付，请从原派工表收件")
     if args.hold:
-        raise ValueError("历史占位先核对并交还，再通过当前 2A 候选评估登记阻塞和恢复条件")
+        raise ValueError("历史占位的暂缓请在核对后用 dispatch.py hold 同时登记原因和恢复条件")
     dispatch.check_manual_update(entry, args.confirmed_inactive, args.reason)
     save_receipt(receipt, {"sha256": original, "owner": entry.get("owner"), "reason": args.reason,
                            "evidence": evidence, "previous_updated": entry.get("updated")})
@@ -1177,20 +1184,6 @@ def recovery_evidence(value):
     return {"path": reference(path), "sha256": sha256(path)}
 
 
-def review_candidate(args, table, board):
-    if table.get("stop") or table["mode"] != "continuous" or table["chains"]:
-        raise ValueError("只有开放的持续轮次可以登记独立 2A 工单")
-    catalog = dispatch.read_json(dispatch.MATERIAL_CATALOG)
-    chain_index = dispatch.read_json(dependencies.INDEX)
-    chains = dependencies.load_chains(chain_index, board["entries"])
-    standalone = dispatch.read_json(INDEPENDENT_INDEX) if INDEPENDENT_INDEX.is_file() else {"version": 1, "items": []}
-    decision, _ = json_record(workspace_path(args.decision))
-    if table["originals"] and decision.get("case") not in table["originals"]:
-        raise ValueError("独立工单超出本轮选件范围")
-    updated = dependencies.review_candidate(board, catalog, chains, standalone, decision)
-    dispatch.write_json(INDEPENDENT_INDEX, updated)
-
-
 def manage(args):
     root = round_path(args.round)
     # Release must not run while the same item is being accepted.
@@ -1199,7 +1192,7 @@ def manage(args):
         table = managed_round(root)
         board = dispatch.read_json(dispatch.LEDGER)
         if args.command == "status":
-            return schedule_result(root, table, board["entries"])
+            return schedule_result(root, table, board)
         recover_claims(root, table, board)
         recover_releases(root, table, board)
         if args.command == "check-exit":
@@ -1224,9 +1217,8 @@ def manage(args):
                     raise ValueError("只有当前主控可核实选件耗尽")
                 latest = settle(root, table, board)
                 unreadable = audit_records(board["entries"])["unreadable_tables"]
-                if (latest["in_flight"] or latest["items"] or latest["blocked"] or unreadable
-                        or latest["discovery"].get("unreviewed")):
-                    return latest | {"error": "仍有待派、在途、待排查备料、历史占位或待核对候选",
+                if latest["in_flight"] or latest["items"] or latest["blocked"] or unreadable:
+                    return latest | {"error": "仍有待派、在途、待排查备料或无法核对的历史占位",
                                      "unreadable_tables": unreadable}
             table["stop"] = record
             for slot in table["slots"].values():
@@ -1281,10 +1273,6 @@ def manage(args):
                                    "reason": args.reason, "updated": dispatch.timestamp()}
                 dispatch.write_json(source / "派工.json", history_table)
                 recover_releases(source, history_table, board)
-        elif args.command == "review":
-            if current_round() != root:
-                raise ValueError("选件评估须由当前主控登记")
-            review_candidate(args, table, board)
         elif args.command == "refill" and args.retry_preparation:
             evidence = recovery_evidence(args.retry_preparation)
             if evidence == table.get("preparation_retry"):
@@ -1356,10 +1344,10 @@ def main():
     parser = argparse.ArgumentParser(description="Aspen Mac 本地主控的默认派工与收工入口")
     modes = parser.add_subparsers(dest="command", required=True)
     prepare = modes.add_parser("start", help="固定验收环境，默认持续调度，重复调用按实际空位补派")
-    prepare.add_argument("--round", required=True, type=Path)
+    prepare.add_argument("--round", type=Path, help="指定轮次目录，省略时自动接续或创建")
     prepare.add_argument("--count", type=int, help=f"持续维持的目标与上限，默认 {DEFAULT_COUNT}")
     prepare.add_argument("--once", action="store_true", help="只选首批，收件后不补位")
-    prepare.add_argument("--chain", action="append")
+    prepare.add_argument("--chain", action="append", help="仅选指定调用链，可重复")
     prepare.add_argument("--item", action="append", help="限制本轮工单范围，可重复")
     prepare.add_argument("--fortran", action="store_true")
     prepare.add_argument("--takeover", action="store_true", help="接管新派工，保留其他轮次的在途工作")
@@ -1401,14 +1389,12 @@ def main():
     resume.add_argument("--reason", required=True)
     resume.add_argument("--evidence", required=True)
     resume.add_argument("--source-round", type=Path, help="暂缓记录所在的原轮次，默认本轮")
-    review = modes.add_parser("review", help="核对并登记独立 2A 候选的评估记录")
-    review.add_argument("--decision", required=True, help="工作区相对 JSON 路径")
     slot = modes.add_parser("slot", help="登记独立工作，获得名额后开始，结束后补位")
     slot.add_argument("--task", required=True)
     slot_action = slot.add_mutually_exclusive_group(required=True)
     slot_action.add_argument("--kind", choices=("验收", "归档", "独立复核", "调查", "补证", "工具修复", "发布"))
     slot_action.add_argument("--done", action="store_true")
-    for command in (status, refill, exit_check, stop, release, resume, review, slot):
+    for command in (status, refill, exit_check, stop, release, resume, slot):
         command.add_argument("--round", required=True, type=Path)
     modes.add_parser("audit", help="只读核对 2A 在途占位与历史派工表")
     args = parser.parse_args()

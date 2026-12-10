@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -37,10 +38,11 @@ class ContinuousDispatchTest(unittest.TestCase):
         self.fixture.write_text("验收输入\n")
         self.evidence = {"path": self.fixture.name, "sha256": sha(self.fixture.read_bytes())}
 
-    def job(self, name, *, corrupt=False):
+    def job(self, name, *, corrupt=False, original=None):
         filename = f"{name}.exe"
-        original = sha(filename.encode())
-        local = Path(filename) / "GitHub素材/fixture.zip"
+        material_dir = Path(filename) / original if original else Path(filename)
+        original = original or sha(filename.encode())
+        local = material_dir / "GitHub素材/fixture.zip"
         archive = self.root / "逐文件逆向重建" / local
         archive.parent.mkdir(parents=True)
         with ZipFile(archive, "w") as zipped:
@@ -62,7 +64,7 @@ class ContinuousDispatchTest(unittest.TestCase):
     def setup_selection(self, steps, *independent):
         self.write(self.tools / "依赖清单.json", {"version": 1, "chains": [
             {"id": "test", "title": "测试调用链", "evidence": [self.evidence], "steps": steps},
-        ]})
+        ] if steps else []})
         self.write(self.tools / "独立工单.json", {"version": 1, "items": [
             self.step(original) | {"required_inputs": [{"name": "原始输入", "evidence": self.evidence}]}
             for original in independent
@@ -75,9 +77,9 @@ class ContinuousDispatchTest(unittest.TestCase):
     def write(path, data):
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
-    def command(self, command, *args, ok=True, tool="controller"):
+    def command(self, command, *args, ok=True, tool="controller", explicit_round=True):
         call = [sys.executable, str(self.tools / f"批处理/{tool}.py"), command]
-        if tool == "controller" and command != "audit":
+        if tool == "controller" and command != "audit" and explicit_round:
             call += ["--round", str(self.round)]
         result = subprocess.run([*call, *args], cwd=self.root, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode == 0, ok, result.stderr or result.stdout)
@@ -206,6 +208,8 @@ class ContinuousDispatchTest(unittest.TestCase):
         start = self.command("start")
         self.assertEqual((start["mode"], start["target"], start["in_flight"], start["free"]), ("continuous", 10, 10, 0))
         work = start["items"]
+        self.assertEqual([row["sha256"] for row in work], originals[:10])
+        self.assertEqual({row["selection"] for row in work}, {"依赖提取型独立工单"})
         for row in work:
             self.dispatch_item(row)
         self.assertFalse(self.command("check-exit", ok=False)["exit_allowed"])
@@ -224,23 +228,186 @@ class ContinuousDispatchTest(unittest.TestCase):
             self.assertEqual(self.command("finish")["scheduling"]["items"], [])
         self.assertTrue(self.command("check-exit")["exit_allowed"])
 
-    def test_sparse_start_then_review_and_register_current_2a(self):
-        first, unlisted = self.job("listed"), self.job("unlisted")
-        self.setup_selection([self.step(first)])
+    def test_start_needs_only_the_target_and_reuses_compatible_round(self):
+        for i in range(4):
+            self.job(f"draw{i}")
+        self.setup_selection([])
+        initial = self.command("start", "--count", "2", explicit_round=False)
+        repeat = self.command("start", "--count", "2", explicit_round=False)
+        self.assertEqual(repeat["round"], initial["round"])
+        self.assertEqual((repeat["reserved_now"], repeat["in_flight"]), (0, 2))
+        larger = self.command("start", "--count", "3", explicit_round=False)
+        self.assertNotEqual(larger["round"], initial["round"])
+        self.assertEqual((larger["reserved_now"], larger["in_flight"]), (1, 3))
+
+    def test_six_dependencies_and_four_draws_in_one_call(self):
+        dependencies = [self.job(f"dep{i}") for i in range(6)]
+        pool = [self.job(f"draw{i}") for i in range(7)]
+        steps = [self.step(original) for original in dependencies]
+        steps[0]["required_inputs"] = [{"name": "输入", "evidence": self.evidence}]
+        self.setup_selection(steps)
         result = self.command("start")
-        self.assertEqual((result["shortfall"], result["shortfall_reason"]), (9, "candidate_review"))
-        latest = self.command("stop", "--kind", "exhausted", "--reason", "模拟核对", "--evidence", self.fixture.name,
-                              ok=False)
-        self.assertEqual(latest["discovery"]["unreviewed"], 1)
-        self.dispatch_item(result["items"][0])
-        candidate, = latest["discovery"]["items"]
-        decision = {"case": unlisted, "basis": candidate["basis"], "decision": "register", "scope": "独立入口移植",
-                    "acceptance": "验证退出码", "required_inputs": [{"name": "输入", "evidence": self.evidence}]}
-        self.write(self.root / "decision.json", decision)
-        selected, = self.command("review", "--decision", "decision.json")["items"]
-        self.assertEqual(selected["sha256"], unlisted)
-        self.dispatch_item(selected)
-        self.assertEqual(self.command("review", "--decision", "decision.json")["items"], [])
+        rows = result["items"]
+        self.assertEqual((result["reserved_now"], result["shortfall"]), (10, 0))
+        self.assertEqual([row["sha256"] for row in rows[:6]], dependencies)
+        self.assertEqual({row["selection"] for row in rows[6:]}, {"随机抽卡型独立工单"})
+        self.assertTrue({row["sha256"] for row in rows[6:]} <= set(pool))
+        self.assertEqual(len({row["sha256"] for row in rows}), 10)
+        self.assertEqual(set(rows[0]), set(rows[6]))
+        card = (self.root / rows[0]["work"] / "工单.md").read_text()
+        self.assertIn("依赖提取型独立工单", card)
+        self.assertIn(self.evidence["path"], card)
+        selection = json.loads((self.root / result["selection"]).read_text())
+        self.assertEqual(selection["by_source"], {"依赖提取型独立工单": 6, "随机抽卡型独立工单": 4})
+
+    def test_no_dependencies_draws_ten_without_old_registry(self):
+        pool = [self.job(f"draw{i}") for i in range(12)]
+        held, unresolved, checked = (self.job(name) for name in ("held", "unresolved", "checked"))
+        self.entries[held]["stage"] = "暂缓"
+        self.entries[unresolved]["upstream_status"] = "待静态验收"
+        self.entries[checked]["archive"] = {"status": "Mac 归档指纹通过", "archive_fingerprint": "a" * 64}
+        self.entries[checked]["mac_review"] = {"status": "Mac 单件核验通过", "archive_fingerprint": "a" * 64}
+        self.setup_selection([])
+        (self.tools / "独立工单.json").unlink()
+        result = self.command("start")
+        self.assertEqual((result["reserved_now"], result["shortfall"]), (10, 0))
+        self.assertEqual({row["selection"] for row in result["items"]}, {"随机抽卡型独立工单"})
+        self.assertTrue({row["sha256"] for row in result["items"]} <= set(pool))
+
+    def test_legacy_registries_are_preserved_and_never_gate_draw(self):
+        original = self.job("draw")
+        archive = "draw.exe/Mac成果/README.md"
+        report_path = self.root / "逐文件逆向重建" / archive
+        report_path.parent.mkdir()
+        report_path.write_text("既有归档")
+        latest = report_path.parent / "验收/本地工具复验.json"
+        latest.parent.mkdir()
+        latest.write_text("{}")
+        self.entries[original]["archive"] = {"status": "Mac 归档指纹通过", "link": archive,
+                                              "archive_fingerprint": "a" * 64, "reason": "需复验"}
+        self.setup_selection([])
+        legacy = self.tools / "独立工单.json"
+        for number, data in enumerate((
+            {"version": 1, "items": []},
+            {"version": 1, "items": [self.step(original) | {"previous_archive_sha256": "b" * 64}]},
+            {"version": 99, "items": []},
+        )):
+            with self.subTest(data=data):
+                self.round = self.round.with_name(f"兼容-{number}")
+                self.write(legacy, data)
+                item, = self.command("start", "--once")["items"]
+                self.assertEqual(item["sha256"], original)
+                self.assertEqual(item["gap"], "需复验")
+                self.assertEqual(self.root / item["evidence"]["latest_report"], latest)
+                self.assertEqual(json.loads(legacy.read_text()), data)
+                self.command("stop", "--kind", "user", "--reason", "隔离试验")
+
+    def test_seven_global_occupants_allow_only_three_more(self):
+        manual = [self.job(f"manual{i}") for i in range(3)]
+        previous = [self.job(f"previous{i}") for i in range(4)]
+        pool = [self.job(f"draw{i}") for i in range(5)]
+        for original in manual:
+            self.entries[original].update(stage="进行中", owner="旧式手工占位")
+        self.setup_selection([])
+        args = [value for original in previous for value in ("--item", original)]
+        first = self.command("start", "--count", "7", "--once", *args)
+        self.assertEqual(first["reserved_now"], 4)
+        # Simulate interruption after the managed table became durable but
+        # before its 2A reservations were saved.
+        path = self.tools / "2A待工作清单.json"
+        board = json.loads(path.read_text())
+        for original in previous:
+            board["entries"][original].pop("stage")
+            board["entries"][original].pop("owner")
+        self.write(path, board)
+        self.round = self.round.with_name("接管")
+        result = self.command("start", "--takeover")
+        self.assertEqual((result["reserved_now"], result["in_flight"], result["shortfall"]), (3, 10, 0))
+        self.assertTrue({row["sha256"] for row in result["items"]} <= set(pool))
+
+    def test_refill_serializes_selection_across_concurrent_calls(self):
+        ready, arriving = self.job("ready"), self.job("arriving")
+        source = self.root / "逐文件逆向重建/arriving.exe/GitHub素材/fixture.zip"
+        postponed = source.with_suffix(".waiting")
+        source.rename(postponed)
+        self.setup_selection([])
+        result = self.command("start", "--count", "2")
+        self.assertEqual([row["sha256"] for row in result["items"]], [ready])
+        postponed.rename(source)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(self.command, ["refill", "refill"]))
+        self.assertEqual(sorted(result["reserved_now"] for result in results), [0, 1])
+        table = json.loads((self.root / self.round / "派工.json").read_text())
+        self.assertEqual([row["sha256"] for row in table["items"]], [ready, arriving])
+
+    def test_refill_cannot_bypass_an_unreadable_historical_dispatch(self):
+        original = self.job("queued")
+        self.setup_selection([])
+        corrupt = self.root / "逐件工作区/损坏的旧表/派工.json"
+        corrupt.parent.mkdir()
+        corrupt.write_text("{")
+        self.command("start", ok=False)
+        board = json.loads((self.tools / "2A待工作清单.json").read_text())
+        self.assertNotIn("owner", board["entries"][original])
+        self.assertEqual(self.command("status")["items"], [])
+
+    def test_failure_in_either_pool_does_not_consume_a_slot(self):
+        broken_dep, ready, broken_draw, good_draw = (
+            self.job(name, corrupt=name.startswith("bad")) for name in ("bad_dep", "dep", "bad_draw", "draw"))
+        self.setup_selection([self.step(broken_dep), self.step(ready)])
+        result = self.command("start", "--count", "3")
+        self.assertEqual([row["sha256"] for row in result["items"]], [ready, good_draw])
+        self.assertEqual([row["sha256"] for row in result["blocked"]], [broken_dep, broken_draw])
+        self.assertEqual((result["reserved_now"], result["shortfall"], result["shortfall_reason"]),
+                         (2, 1, "preparation_failed"))
+        recovered = self.root / "逐文件逆向重建/bad_dep.exe/GitHub素材/fixture.zip"
+        recovered.write_bytes(recovered.read_bytes().removesuffix(b"invalid"))
+        result = self.command("refill")
+        self.assertEqual((result["reserved_now"], result["shortfall"]), (1, 0))
+        self.assertIn(broken_dep, {row["sha256"] for row in result["items"]})
+
+    def test_open_dependency_cannot_be_drawn_if_predecessor_or_input_missing(self):
+        parent, waiting, input_missing, draw = (
+            self.job(name) for name in ("parent", "waiting", "input-missing", "draw"))
+        self.entries[parent]["stage"] = "暂缓"
+        self.setup_selection([self.step(parent), self.step(waiting, parent),
+                              self.step(input_missing) | {"required_inputs": [{"name": "缺项", "evidence": None}]}])
+        result = self.command("start")
+        self.assertEqual([row["sha256"] for row in result["items"]], [draw])
+        self.assertEqual(result["selection_summary"]["等前置"], 1)
+        self.assertEqual(result["selection_summary"]["缺验收输入"], 1)
+
+    def test_full_fingerprint_distinguishes_same_name_and_prefix(self):
+        first = self.job("same", original="a" * 63 + "1")
+        second = self.job("same", original="a" * 63 + "2")
+        self.setup_selection([self.step(first)])
+        result = self.command("start", "--count", "2")
+        rows = result["items"]
+        self.assertEqual([row["sha256"] for row in rows], [first, second])
+        for row in rows:
+            work = self.root / row["work"]
+            self.assertEqual(work.parent.name, row["sha256"])
+            self.assertIn(row["sha256"], (work / "工单.md").read_text())
+        self.command("send", "--item", first[:12], ok=False)
+
+    def test_draw_refills_after_finish_and_stop_blocks_further_draws(self):
+        pool = {self.job(f"draw{i}") for i in range(3)}
+        self.setup_selection([])
+        first, = self.command("start", "--count", "1")["items"]
+        self.deliver(first)
+        result = self.command("finish")["scheduling"]
+        replacement, = result["items"]
+        self.assertEqual((result["reserved_now"], result["shortfall"]), (1, 0))
+        self.assertIn(replacement["sha256"], pool - {first["sha256"]})
+        self.deliver(replacement)
+        stopped = self.command("stop", "--kind", "user", "--reason", "隔离试验")
+        self.assertEqual(stopped["status"], "draining")
+        finished = self.command("finish")["scheduling"]
+        self.assertEqual((finished["status"], finished["reserved_now"], finished["items"]), ("stopped", 0, []))
+        self.assertEqual(self.command("refill")["items"], [])
+        self.assertTrue(self.command("check-exit")["exit_allowed"])
+        table = json.loads((self.root / self.round / "派工.json").read_text())
+        self.assertEqual(len(table["items"]), 2)
 
     def test_sender_interruption_without_binding_and_ended_without_delivery(self):
         first, replacement = self.job("a"), self.job("b")

@@ -12,7 +12,7 @@
 | 逐件执行、独立复核、验收归档 | 按任务卡读取相应的[角色章节](docs/project-operating-rules.md#逐件派工与交接)和适用判据 |
 | DSH 工具 Issue | [工具 Issue 派工](docs/dsh-tool-issue-workflow.md) |
 
-逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch` 领卡并自动自检。开工读本件卡、同一脚本 `role item` 输出的逐件段落和 `evidence.report` 指向的已有报告。其他角色用 `controller`、`review`、`archive`。按实际工作阶段用 `role --section '路径#完整标题'` 取适用章节。需要选择验收路线时，依项目判据和任务卡 `verifier.readme` 指向的固定版说明处理。
+Mac 逐件执行按[Mac 工单与执行规则](逐文件逆向重建工具/README.md#执行者领单与交付)领单。Windows 逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch` 领卡并自动自检。开工读本件卡、同一脚本 `role item` 输出的逐件段落和 `evidence.report` 指向的已有报告。其他角色用 `controller`、`review`、`archive`。按实际工作阶段用 `role --section '路径#完整标题'` 取适用章节。需要选择验收路线时，依项目判据和任务卡 `verifier.readme` 指向的固定版说明处理。
 
 ### 不可省略的约束
 

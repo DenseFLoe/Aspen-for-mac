@@ -23,6 +23,7 @@ MAC_REVIEW_STATES = (*MAC_REVIEW_DONE, MAC_REVIEW_GAP, MAC_REVIEW_CHECK)
 WAITING = "待重建"
 ACTIVE = "进行中"
 STAGES = (WAITING, ACTIVE, "候选待核验", "候选待补", "暂缓")
+DRAW_STATES = (WAITING, "候选待核验", "候选待补", MAC_ARCHIVE_OK, MAC_REVIEW_GAP, MAC_REVIEW_CHECK)
 
 
 def read_upstream(repository, ref):
@@ -127,6 +128,10 @@ def can_take(entry):
     return mac_status(entry) not in (*MAC_REVIEW_DONE, ACTIVE, "暂缓", ARCHIVE_CHECK)
 
 
+def can_draw(entry):
+    return entry["upstream_status"] == STATIC_OK and mac_status(entry) in DRAW_STATES
+
+
 def select(entries, status, keyword, pattern, local_ready):
     terms = keyword.casefold().split()
     matches = []
@@ -182,7 +187,7 @@ def render(ledger, remote):
              "GitHub 源码状态　" + " · ".join(f"{key} {count}" for key, count in sorted(github.items())), "",
              "Mac 工单状态　" + " · ".join(f"{key} {count}" for key, count in sorted(mac.items())), "",
              f"Mac 源码 GitHub 回读　{readbacks} 件", "",
-             "[按关键词筛选与回写状态](../逐文件逆向重建工具/README.md#快速选件与领单)", "",
+             "[2A 台账查询与回写](../逐文件逆向重建工具/README.md#2a-台账查询和回写)", "",
              "| 原文件名 | 原件编号 | GitHub Windows 源码状态 | Mac 工单状态 | 本地 Mac 归档 | "
              "Mac 源码 GitHub 回读提交 | 备注或缺口 | 最近更新（新加坡时间） | 原路径 | 安装位置数 |",
              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |"]

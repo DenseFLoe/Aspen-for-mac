@@ -62,15 +62,23 @@ def dispatch_paths(entries):
     return sorted(path for path in paths if path.is_file() and path.resolve() == path)
 
 
-def managed_tables(entries):
+def managed_tables(entries, *, unreadable=None):
     for path in dispatch_paths(entries):
         try:
             table = read_json(path)
-        except (OSError, ValueError):
-            continue  # Report unreadable historical tables through the controller audit.
-        owner = f"主控/{path.parent.relative_to(TOOLS.parent).as_posix()}"
-        if isinstance(table, dict) and table.get("mode") in ("continuous", "once") and table.get("owner") == owner:
-            yield table
+            if not isinstance(table, dict) or "mode" not in table:
+                continue  # Legacy dispatches reserve through the 2A ledger.
+            owner = f"主控/{path.parent.relative_to(TOOLS.parent).as_posix()}"
+            if (table["mode"] not in ("continuous", "once") or table["owner"] != owner
+                    or not isinstance(table["items"], list) or not isinstance(table["slots"], dict)
+                    or any(not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]) for row in table["items"])
+                    or any(not isinstance(slot["state"], str) for slot in table["slots"].values())):
+                raise ValueError("在途派工表格式不符")
+        except (OSError, ValueError, KeyError, TypeError):
+            if unreadable is not None:
+                unreadable.append(path.relative_to(TOOLS.parent).as_posix())
+            continue
+        yield table
 
 
 def scheduling(table):
@@ -92,14 +100,13 @@ def check_manual_update(entry, confirmed, note):
 
 
 def has_local_material(sha, entry, cases):
-    case = cases.get(sha)
-    if (not case or entry["upstream_status"] != ledger.STATIC_OK
-            or case["name"].casefold() != entry["name"].casefold()):
-        return False
     try:
-        return all(material_file(OFFICIAL, relative_path(asset["local_path"])).is_file()
-                   for asset in case["assets"])
-    except (OSError, ValueError):
+        case = cases[sha]
+        return (entry["upstream_status"] == ledger.STATIC_OK and case["original_sha256"] == sha
+                and case["name"].casefold() == entry["name"].casefold() and bool(case["assets"])
+                and all(material_file(OFFICIAL, relative_path(asset["local_path"])).is_file()
+                        for asset in case["assets"]))
+    except (OSError, ValueError, KeyError, TypeError):
         return False
 
 
@@ -334,13 +341,72 @@ def refresh_batch(board, cases, batch_path, dry_run, *, outcomes=None):
     return 0
 
 
-def prepare(args, sha, entry, catalog):
+def prepare_order(work_root, row, entry, catalog, ledger_commit):
+    original, name = row["sha256"], row["name"]
+    work = work_root / original / name
+    prior = entry.get("archive", {})
+    link = prior.get("link")
+    report = OFFICIAL / relative_path(link) if link else None
+    archive = report.parents[1] if report else OFFICIAL / "待补候选" / name
+    review = entry.get("mac_review", {})
+    review = review if isinstance(review, dict) else {}
+    replay_report = archive / "Mac成果/验收/本地工具复验.json"
+    latest = replay_report if replay_report.is_file() else report
+    project = TOOLS.parent
+    order = row | {
+        "work": work.relative_to(project).as_posix(),
+        "archive": archive.relative_to(project).as_posix(),
+        "previous_archive_sha256": prior.get("archive_fingerprint"),
+        "evidence": {
+            "archive_report": report.relative_to(project).as_posix() if report else None,
+            "latest_report": latest.relative_to(project).as_posix() if latest else None,
+            "review_evidence": review.get("evidence"),
+            "windows_archive": f"{REMOTE}/tree/{ledger_commit}/{quote(entry['folder'])}" if entry["folder"] else None,
+            "materials": (work / "GitHub素材").relative_to(project).as_posix(),
+            "manifest": (work / "本件清单.json").relative_to(project).as_posix(),
+        },
+        "gap": " · ".join(filter(None, (review.get("gap"), prior.get("reason"), entry.get("note")))),
+    }
+    prepare(work_root, original, entry, catalog, order=order)
+    return order
+
+
+def order_details(order):
+    evidence = order["evidence"]
+    lines = [f"## {order['selection']}", "", order["scope"], "", f"验收目标　{order['acceptance']}", "",
+             f"2A 当前状态　{order['mac_status']}",
+             f"已登记成果缺口　{order['gap'] or '请按本件证据核实'}", "",
+             "以下为工作区相对路径。"]
+    for label, path in (("本件素材", evidence["materials"]), ("本件清单", evidence["manifest"]),
+                        ("当前归档说明", evidence["archive_report"]),
+                        ("当前归档最近复验报告", evidence["latest_report"] if evidence["latest_report"] != evidence["archive_report"] else None)):
+        if path:
+            lines.append(f"- {label} `{path}`")
+    if evidence["windows_archive"]:
+        lines.append(f"- [Windows 逐件归档和报告]({evidence['windows_archive']})")
+    if evidence["review_evidence"]:
+        lines.append("- 2A 复核记录见 `逐文件逆向重建/2A待工作清单.md` 中本原件的证据链接。")
+    if order["chain"]:
+        lines.extend(("", f"调用链　`{order['chain']}`"))
+        for parent in order["prerequisites"]:
+            lines.append(f"- 前置件 {parent['name']} `{parent['sha256']}`，{parent['state']}。")
+            if receipt := parent["verification"]:
+                lines.append(f"  通过回执 `{receipt['path']}`。")
+        for item in order["chain_evidence"]:
+            lines.append(f"- 调用链证据 `{item['path']}`，SHA-256 `{item['sha256']}`。")
+        for requirement in order["required_inputs"]:
+            lines.append(f"- 验收输入 {requirement['name']} `{requirement['evidence']['path']}`。")
+    return "\n".join(lines) + "\n\n"
+
+
+def prepare(work_root, sha, entry, catalog, *, order=None):
     name = entry["name"]
     if not has_local_material(sha, entry, catalog["cases"]):
         raise ValueError("该原件还没有与 2A 指纹匹配的本机 GitHub素材")
-    root = (args.work_root / sha[:12]).resolve()
-    if root.is_relative_to(OFFICIAL.resolve()):
-        raise ValueError("工单目录须位于正式归档之外")
+    requested_root = work_root / (sha if order else sha[:12])
+    root = requested_root.resolve()
+    if root.is_relative_to(OFFICIAL.resolve()) or (order and root != requested_root):
+        raise ValueError("工单目录须位于正式归档之外且不能经过符号链接")
     work = root / name
     if work.is_symlink():
         raise ValueError("原件工单目录不能是符号链接")
@@ -355,11 +421,12 @@ def prepare(args, sha, entry, catalog):
         write_json(local_catalog, {"repository": REPOSITORY, "commit": catalog["commit"], "cases": {name: case}})
     card = work / "工单.md"
     write_text(card, f"# Mac 重建 {name}\n\n"
-               f"2A 原件编号 `{sha[:12]}`，完整 SHA-256 为 `{sha}`。\n\n"
+               f"完整原件 SHA-256 为 `{sha}`。\n\n"
                f"原路径 `{entry['path']}`。工作目录 `{work}`。\n\n"
                f"已校验的素材位于 `GitHub素材/`。固定蓝本提交 `{catalog['commit']}`。\n\n"
-               "在本件目录准备 Mac 源码、验收用例和实测记录。归档说明写入原件的完整 SHA-256，供 2A 回写定位。"
-               "在 `本件清单.json` 补全成品名、验收命令和覆盖范围。\n")
+               + (order_details(order) if order else "")
+               + "在本件目录准备 Mac 源码、验收用例和实测记录。归档说明写入原件的完整 SHA-256。"
+                 "在 `本件清单.json` 补全成品名、验收命令和覆盖范围。\n")
     print(f"已备料  {name}  {card}")
     return 0
 
@@ -411,27 +478,18 @@ def run(args):
             raise ValueError("请先运行 sync 导入 GitHub 2A 待工作清单")
         board = read_json(LEDGER)
     entries = board["entries"]
-    if args.mode in ("list", "take", "sync", "sync-materials"):
+    if args.mode in ("list", "sync", "sync-materials"):
         for sha, entry in entries.items():
             entry["local_material"] = has_local_material(sha, entry, catalog["cases"])
-    if args.mode in ("list", "take"):
+    if args.mode == "list":
         records = ledger.select(entries, args.status, args.keyword, args.match, args.local_ready)
-        if args.mode == "take":
-            if any(scheduling(table) for table in managed_tables(board["entries"])):
-                raise ValueError("本地主控正在调度，请通过 controller.py start/refill 统一核算名额")
-            records = [(sha, entry) for sha, entry in records if ledger.can_take(entry)]
-            if not records:
-                raise ValueError("没有符合条件的可领取原件")
-            for _, entry in records[:args.count]:
-                ledger.update(entry, ledger.ACTIVE, timestamp(), owner=args.owner)
-            save(board, refresh_archives=False)
         if not args.json:
             print(f"符合条件 {len(records)} 件，显示 {min(len(records), args.count)} 件")
         report_jobs(records[:args.count], board, args.json)
         return 0
     if args.mode == "prepare":
         sha = ledger.resolve(entries, args.name)
-        return prepare(args, sha, entries[sha], catalog)
+        return prepare(args.work_root, sha, entries[sha], catalog)
     if args.mode == "refresh" and args.batch:
         return refresh_batch(board, catalog["cases"], args.batch, args.dry_run)
     if args.mode in ("sync", "refresh", "sync-materials"):
@@ -453,7 +511,7 @@ def run(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="GitHub 2A 待工作清单、关键词派工和批量回写")
+    parser = argparse.ArgumentParser(description="GitHub 2A 待工作清单查询、备料和回写")
     sub = parser.add_subparsers(dest="mode", required=True)
     sub.add_parser("sync", help="导入 GitHub 2A 主账").add_argument("ref", nargs="?", default="main")
     sub.add_parser("sync-materials", help="更新本机 Windows 源码包的固定指纹").add_argument("commit")
@@ -462,19 +520,15 @@ def main():
     refresh_input.add_argument("--published", nargs=2, metavar=("原件", "回执"))
     refresh_input.add_argument("--batch", type=Path, help="只回写批次验收清单中的归档")
     refresh.add_argument("--dry-run", action="store_true", help="预览批次回写")
-    for mode, default in (("list", 13), ("take", 1)):
-        command = sub.add_parser(mode)
-        command.add_argument("keyword", nargs="?", default="", help="文件名或编号中的关键词")
-        command.add_argument("--count", type=int, default=default)
-        command.add_argument("--match", default="*", help="原件名通配符")
-        command.add_argument("--status", default=ledger.WAITING, help="GitHub 或 Mac 状态，可用 全部")
-        command.add_argument("--local-ready", action="store_true", help="只选已有本机备料记录的原件")
-        command.add_argument("--json", action="store_true", help="输出适合自动化传递的工单 JSON")
-        if mode == "take":
-            command.add_argument("--owner", default="主控")
-            command.description = "旧式手工领单。主控持续调度使用 controller.py start/refill"
+    listing = sub.add_parser("list", help="只读查询本地 2A")
+    listing.add_argument("keyword", nargs="?", default="", help="文件名或编号中的关键词")
+    listing.add_argument("--count", type=int, default=13)
+    listing.add_argument("--match", default="*", help="原件名通配符")
+    listing.add_argument("--status", default=ledger.WAITING, help="GitHub 或 Mac 状态，可用 全部")
+    listing.add_argument("--local-ready", action="store_true", help="只查已有本机备料记录的原件")
+    listing.add_argument("--json", action="store_true", help="输出查询结果 JSON")
     stage = sub.add_parser("set", help="批量回写同一工单状态")
-    stage.add_argument("status", choices=ledger.STAGES)
+    stage.add_argument("status", choices=[state for state in ledger.STAGES if state != ledger.ACTIVE])
     stage.add_argument("names", nargs="+", metavar="名称或编号")
     stage.add_argument("--note", default="")
     release = sub.add_parser("release", help="核对旧占位后解除领取或暂缓状态")

@@ -5,7 +5,6 @@ import argparse
 import json
 import re
 import sys
-from collections import Counter
 from hashlib import sha256 as bytes_sha256
 from pathlib import Path
 
@@ -96,6 +95,20 @@ def load_chains(index, entries):
     return chains
 
 
+def pending_steps(steps):
+    pending = set()
+    for original, step in steps.items():  # load_chains puts prerequisites first.
+        if step["verified_state"] != "已核对" or pending.intersection(step["after"]):
+            pending.add(original)
+    return pending
+
+
+def restricted_originals(chains):
+    # Open dependency contracts stay in the dependency pool, including those
+    # with missing evidence or material and those that failed preparation.
+    return {original for chain in chains for original in pending_steps(chain["steps"])}
+
+
 def dependency_basis(evidence, step, steps):
     parents = [(original, steps[original].get("verified"), steps[original]["verified_state"])
                for original in step["after"]]
@@ -107,7 +120,10 @@ def baseline_replay(entry):
     link = entry.get("archive", {}).get("link")
     if not link:
         return None
-    archive = local_path((dispatch.OFFICIAL.relative_to(PROJECT) / relative_path(link)).as_posix()).parent.parent
+    try:
+        archive = local_path((dispatch.OFFICIAL.relative_to(PROJECT) / relative_path(link)).as_posix()).parent.parent
+    except ValueError:
+        return None
     catalog = archive / "Mac成果/验收/复验清单.json"
     if not catalog.is_file():
         return None
@@ -139,7 +155,10 @@ def describe(chain, sid, steps, entries, materials):
             "chain": chain["id"], "mac_status": ledger.mac_status(entry), "github_status": entry["github"],
             "github_folder": entry["folder"],
             "local_material": local_ready, "state": ready, "waiting_for": [key[:12] for key in after],
-            "scope": step["scope"], "acceptance": step["acceptance"],
+            "scope": step["scope"], "acceptance": step["acceptance"], "chain_evidence": chain["evidence"],
+            "prerequisites": [{"sha256": key, "name": entries[key]["name"],
+                               "state": steps[key]["verified_state"], "verification": steps[key].get("verified")}
+                              for key in step["after"]],
             "required_inputs": step["inputs"], "downstream_checks": step.get("downstream_checks", []),
             "dependency_basis": step.get("dependency_basis"),
             "verification": step.get("verified"), "baseline_replay": baseline_replay(entry)}
@@ -148,8 +167,11 @@ def describe(chain, sid, steps, entries, materials):
 def plan(chains, entries, materials, count, *, ready_only=False, handled=None):
     selected, deferred = {}, []
     for chain in chains:
+        pending = pending_steps(chain["steps"])
         for sid, step in chain["steps"].items():
             row = describe(chain, sid, chain["steps"], entries, materials)
+            if ready_only and row["state"] == "可开工" and pending.intersection(step["after"]):
+                row |= {"state": "等前置", "waiting_for": [key[:12] for key in step["after"] if key in pending]}
             if row["state"] == "已用新成品验证":
                 continue
             if handled and handled(row):
@@ -192,21 +214,12 @@ def catalog_materials(original, entry, cases):
     return result
 
 
-def registration_current(job, original, entry, cases):
-    if "materials" not in job:  # Legacy independent jobs already pin their evidence separately.
-        return True
-    try:
-        return job["materials"] == catalog_materials(original, entry, cases)
-    except (KeyError, TypeError, ValueError):
-        return False
-
-
 def file_identity(path):
     info = path.stat()
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
 
 
-def candidate_record(original, entry, cases):
+def candidate_basis(original, entry, cases):
     archive = entry.get("archive", {}).get("archive_fingerprint")
     materials, identities = [], []
     state = "待核对"
@@ -217,132 +230,8 @@ def candidate_record(original, entry, cases):
         state = "缺本地蓝本"
     except (OSError, KeyError, TypeError, ValueError):
         state = "备料清单或路径待核查"
-    basis = digest_json([original, entry["name"], entry["path"], ledger.mac_status(entry),
-                         archive, materials, identities, state])
-    return {"case": original, "basis": basis, "name": entry["name"], "original_path": entry["path"],
-            "mac_status": ledger.mac_status(entry), "materials": materials, "material_state": state,
-            "previous_archive_sha256": archive, "archive_link": entry.get("archive", {}).get("link")}
-
-
-def check_candidate_material(row, entry, cases):
-    if row["material_state"] != "待核对":
-        return row
-    try:
-        valid = all(sha256(material_file(PROJECT, relative_path(material["path"]))) == material["sha256"]
-                    for material in row["materials"])
-    except (OSError, ValueError):
-        valid = False
-    if candidate_record(row["case"], entry, cases)["basis"] != row["basis"]:
-        return row | {"material_state": "核对期间材料已变化"}
-    return row | {"material_state": "已核对" if valid else "素材指纹待核查"}
-
-
-def discovery_indexes(index, chains):
-    if index["version"] != 1:
-        raise ValueError("不支持此独立工单清单版本")
-    tracked = {original for chain in chains for original in chain["steps"]}
-    registered = {job["case"]: job for job in index["items"]}
-    if len(registered) != len(index["items"]):
-        raise ValueError("独立工单编号重复")
-    reviewed = {row["case"]: row for row in index.get("reviews", [])}
-    return tracked, registered, reviewed
-
-
-def discover_candidates(board, catalog, chains, index, *, originals=(), excluded=(), limit=10):
-    """Screen the indexed 2A rows and hash only the bounded shortlist."""
-    if type(limit) is not int or limit < 0:
-        raise ValueError("候选清单数量须为非负整数")
-    entries, cases = board["entries"], catalog["cases"]
-    tracked, registered, reviewed = discovery_indexes(index, chains)
-    omitted = tracked | set(excluded)
-    summary, pending, snapshot = Counter(), [], []
-    requested = set(originals)
-    for original, entry in ledger.select(entries, "全部", "", "*", False):
-        if original in omitted or (requested and original not in requested):
-            continue
-        if not ledger.can_take(entry):
-            state = ledger.mac_status(entry)
-            summary[state] += 1
-            snapshot.append((original, state))
-            continue
-        if entry["upstream_status"] != ledger.STATIC_OK or original not in cases:
-            summary["缺已核对 Windows 蓝本"] += 1
-            snapshot.append((original, entry["upstream_status"], "缺已核对 Windows 蓝本"))
-            continue
-        row = candidate_record(original, entry, cases)
-        job, review = registered.get(original), reviewed.get(original, {})
-        if (job and job.get("previous_archive_sha256") == row["previous_archive_sha256"]
-                and registration_current(job, original, entry, cases)):
-            state = "已登记独立工单"
-        elif review.get("basis") == row["basis"] and review["decision"] in ("defer", "reject"):
-            state = "已暂缓" if review["decision"] == "defer" else "已核对范围"
-        else:
-            state = "待判断"
-            pending.append(row)
-        summary[state] += 1
-        snapshot.append((original, row["basis"], state))
-    pending.sort(key=lambda row: (row["case"] not in registered, row["material_state"] != "待核对"))
-    return {"items": [check_candidate_material(row, entries[row["case"]], cases) for row in pending[:limit]],
-            "unreviewed": len(pending), "summary": dict(summary),
-            "snapshot": digest_json([board["commit"], snapshot, dict(summary)])}
-
-
-def review_candidate(board, catalog, chains, index, request):
-    original, basis, action = (request[key] for key in ("case", "basis", "decision"))
-    if not FULL_ID.fullmatch(original) or not FULL_ID.fullmatch(basis):
-        raise ValueError("独立工单审查须使用完整原件和候选摘要")
-    entries, cases = board["entries"], catalog["cases"]
-    tracked, registered, reviewed = discovery_indexes(index, chains)
-    entry = entries.get(original)
-    if not entry or original in tracked or entry["upstream_status"] != ledger.STATIC_OK:
-        raise ValueError("2A 当前状态或调用链范围不允许独立登记")
-    prior = registered.get(original, {})
-    previous = reviewed.get(original, {})
-    if action == "register" and previous.get("decision") == action and previous.get("basis") == basis:
-        fields = ("scope", "acceptance", "required_inputs")
-        normalized = request | {key: request[key].strip() for key in fields[:2] if isinstance(request.get(key), str)}
-        if all(key in prior and prior[key] == normalized.get(key) for key in fields):
-            return index  # The subsequent refill may already have claimed this item.
-    if not ledger.can_take(entry):
-        raise ValueError("2A 当前状态不允许独立登记")
-    row = check_candidate_material(candidate_record(original, entry, cases), entry, cases)
-    if row["basis"] != basis or row["material_state"] == "核对期间材料已变化":
-        raise ValueError("候选依据已变化，请重新发现并核对")
-
-    record = {"case": original, "basis": basis, "decision": action}
-    if action == "register":
-        scope, acceptance, requirements = (request[key] for key in ("scope", "acceptance", "required_inputs"))
-        if (row["material_state"] != "已核对" or not isinstance(scope, str) or not scope.strip()
-                or not isinstance(acceptance, str) or not acceptance.strip()
-                or not isinstance(requirements, list) or not requirements or request.get("after")
-                or any(not item["name"].strip() or item["state"] != "已核对" for item in input_states(requirements))):
-            raise ValueError("独立登记须提供已核对蓝本、独立范围、验收目标及带指纹的验收输入")
-        job = {"case": original, "scope": scope.strip(), "acceptance": acceptance.strip(),
-               "required_inputs": requirements, "previous_archive_sha256": row["previous_archive_sha256"],
-               "materials": row["materials"]}
-        if prior == job:
-            return index
-        if (prior and prior.get("previous_archive_sha256") == row["previous_archive_sha256"]
-                and registration_current(prior, original, entry, cases)):
-            raise ValueError("当前版本已有独立范围，请先核对已登记工单")
-        index = index | {"items": [item for item in index["items"] if item["case"] != original] + [job]}
-        if prior:
-            record["previous_job"] = prior
-    elif action in ("defer", "reject", "reopen"):
-        reason = request["reason"].strip()
-        condition = request.get("resume_when", "").strip()
-        if not reason or (action == "defer" and not condition):
-            raise ValueError("须写明核对结果，暂缓时还须写明恢复条件")
-        if action == "reopen" and previous.get("decision") == "reopen" and previous.get("basis") == basis:
-            return index
-        if action == "reopen" and previous.get("decision") not in ("defer", "reject"):
-            raise ValueError("该候选没有待恢复的审查记录")
-        record |= {"reason": reason, "resume_when": condition}
-    else:
-        raise ValueError("未知候选审查操作")
-    if record == reviewed.get(original):
-        return index
-    return index | {"reviews": index.get("reviews", []) + [record]}
+    return digest_json([original, entry["name"], entry["path"], ledger.mac_status(entry),
+                        archive, materials, identities, state])
 
 
 def downstream(chains, seeds, entries, materials):

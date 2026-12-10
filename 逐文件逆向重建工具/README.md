@@ -2,7 +2,7 @@
 
 先运行脚本准备已核对的 Windows 蓝本。第一阶段用 `prepare`、`archive` 和 `replay` 备料、构建、检查并逐件归档。全部文件归档后，按原版调用关系组装 Mac Aspen，跑通代表性工程。第二阶段从组装好的 Mac Aspen 正常入口运行验收算例并核对结果。
 
-主控按依赖和验收条件安排聊天。派发、交接与逐件说明遵循同一套项目规范。
+主控运行统一选件脚本，按返回的工单创建独立 Codex 聊天，并负责逐件收件。
 
 | 目录 | 职责 |
 | --- | --- |
@@ -10,72 +10,87 @@
 | [校验](校验/) | 核对 Git blob、SHA-256、ZIP 内容和归档清单，运行脱敏扫描 |
 | [构建](构建/) | 调用各件的构建脚本，独立构建两次，检查 Mach-O 后运行已有验收 |
 | [归档](归档/) | 写入原始素材、源码、成品、验收记录和 SHA-256 清单，成功后原子落盘 |
-| [批处理](批处理/) | 查询阻塞和下游，按 本地 `清单.json` 并发运行各件并汇总结果 |
+| [批处理](批处理/) | 统一选件、持续补位、独立收件、查询阻塞和下游 |
 | 发布 | 复跑单件归档，扫描待发布源码，推送工作分支并回读校验 |
 
 ## 本地主控默认操作
 
-用户说「按规矩开工」「按规定开发」时，默认持续维持十路。用 `--count N` 指定持续目标与上限。待派、执行、返修、验收、归档与回写共用工单名额，调查、补证、独立复核、工具修复等用 `slot` 登记。前置已满足的调用链优先，其次是已核对的独立 2A 工单。
+用户说「按规矩开工」「按规定开发」时，默认持续维持十路。用 `--count N` 指定持续目标与上限。待派、执行、返修、验收、归档与回写共用工单名额，调查、补证、独立复核、工具修复等用 `slot` 登记。脚本在同一把写锁内核对全局 2A、历史在途工单和当前轮次，按完整原件 SHA-256 计算实际缺额。先从依赖清单提取前置和验收输入已就绪的工单，再在同一次调用中从 2A 随机补齐。两个来源按完整指纹共用排重和备料，同一原件一次只领一张工单。备料失败会记下原因，继续试其余候选。
+
+随机池限于已有固定 Windows 蓝本的 Mac 待重建、候选待核验、候选待补、归档指纹通过和待补或待核查的 Mac 行为复核项。脚本排除已占位、已领取、本轮已处理、仍有未完成依赖范围的原件，以及已对同一归档完成收件的历史原件。已核验通过、归档待核查及明确暂缓的件也被排除。
 
 ~~~sh
 controller='逐文件逆向重建工具/批处理/controller.py'
-round_dir='逐件工作区/本轮'
-python3 "$controller" start --round "$round_dir"
+python3 "$controller" start
+# 指定其他并发目标时使用 start --count N。
 ~~~
 
-新开工使用逐件工作区的直接子目录。只有明确要求单轮、固定件数、试跑或不补位才加 `--once`。用 `--chain`、`--item` 确定本轮范围，需 GNU Fortran 时设 `ASPEN_FC` 并传 `--fortran`。`start` 按本次指令和默认值核对已有轮次，冲突时输出保存配置并拒绝改写。中断后用 `status` 检查，`refill` 按保存配置接续。明确切换时用新目录 `start --takeover`。旧轮次保留在途工作及收件入口，其占用继续计数，由新轮次配置决定上限。
+脚本返回工作区相对路径 `round`、统一工单表 `dispatch`、可派工单 `items`、本次实际领取 `reserved_now` 和剩余 `shortfall`。有缺额时查 `shortfall_reason`、`selection_summary` 和 `blocked`。本次两种来源的领取数、依赖暂缓项和备料失败记录见 `selection` 指向的 `选件.json`。
+
+省略 `--round` 时复用配置相同的开放轮次。配置变化、上一轮已关闭或首次开工时自动创建新轮次。显式指定轮次时使用逐件工作区的直接子目录，沿用原有配置检查和 `--takeover` 规则。旧轮次保留收件入口和在途名额。只有明确要求单轮、固定件数、试跑或不补位才加 `--once`。明确限定调用链时用 `--chain`，只在该范围内选件。明确指定原件时用 `--item`，两种来源均受该范围限制。需 GNU Fortran 时设 `ASPEN_FC` 并传 `--fortran`。中断后用返回的轮次路径执行 `status`、`refill`。
 
 ### 派工、核对和收件
 
-1. 读取 `start` 或 `scheduling` 的 `items`。每件先用 `send --round "$round_dir" --item "$original_sha256"` 落盘派发凭据。仅当 `dispatch_now: true` 时立即在同一 Aspen 项目调用执行端，任务提示包含 `ticket`、工作路径、范围及验收目标。取得真实工作者 ID 后立刻用 `bind --round "$round_dir" --item "$original_sha256" --ticket "$ticket" --worker "$worker"` 绑定。处理补位输出时同样执行。
+1. 读取 `start` 或 `scheduling` 的 `items`。每件先用 `send --round "$round_dir" --item "$original_sha256"` 落盘派发凭据。仅当 `dispatch_now: true` 时立即在同一 Aspen 项目创建该件的独立 Codex 聊天，并使用[标准逐件派工提示](#标准逐件派工提示)。取得真实工作者 ID 后立刻用 `bind --round "$round_dir" --item "$original_sha256" --ticket "$ticket" --worker "$worker"` 绑定。处理补位输出时同样执行。
 2. 主控使用执行端的等待和状态工具短等。Codex 每次 `wait_threads` 最多八个目标。派发后中断、工作者标识缺失、结束消息遗漏时，按凭据及工单核对执行端。用 `observe --round "$round_dir" --item "$original_sha256" --ticket "$ticket" --state ended --worker "$worker" --reason '执行端回读依据'` 登记结束。其他状态为 `running`、`not-sent`、`unknown`。只有确认未发送才登记 `not-sent`，允许取得新凭据。无派发凭据的历史记录省略 `--ticket`。时间、未绑定或暂无交付只能提示核对。
 3. 工作者在该工单目录写 `交付.json`，包含 `original_sha256`、`status`、`summary`、`gap`、`dependency_verified`。状态用「候选待核验」或「候选待补」，「候选待补」填写缺项。源码、验收和 `本件清单.json` 保持工单目录结构。工作者结束后用 `finish --round "$round_dir" --item "$original_sha256"` 验收。省略 `--item` 时按 `ready_to_finish` 收一件。独立构建、脱敏扫描、归档回读、复跑和 2A 回写完成后释放名额。用 `--verified "$original_sha256"` 之前核对整项依赖的实测证据，才允许下游解锁。
 4. 继续处理 `scheduling.items`。收旧轮次时也处理返回的 `current_scheduling`。候选、名额或依赖接通后用 `refill` 重算。按 `actions`、`states` 和 `shortfall_reason` 接续。已通过收件且补位失败时保留验收结论，修复调度条件后使用 `refill`。
 
 开工输出包含模式、范围、目标、实际占用、缺额和历史异常。用 `audit` 核对历史及 2A 占位。仍在执行、派发结果不明或待收件的记录继续计数。已核对结束且无需收件时，用 `release --round "$round_dir" --item "$original_sha256" --confirmed-inactive --reason '核对结果'` 交还。旧格式占位在当前轮次加 `--historical --evidence 工作区相对路径`，有交付则从原表收件。旧托管轮次在其原目录核对和释放。
 
+### 标准逐件派工提示
+
+用 `send` 返回的 `ticket` 和工单的 `name`、`sha256`、`work` 替换占位符。有本轮追加条件时放在提示末尾。
+
+> 你负责 Aspen Mac 单件 `<name>`，完整原件 SHA-256 为 `<sha256>`，派发凭据为 `<ticket>`。从项目根打开 `<work>/工单.md`，按[执行者领单与交付](#执行者领单与交付)读取本件素材、当前归档和报告，完成实测并交回 `交付.json` 的路径、结论和剩余缺口。
+
+### 执行者领单与交付
+
+- 从工单读取本件身份、固定蓝本、当前归档、最近可用报告和已登记的缺口。现有 Mac 复核补充证据由 2A 本件记录引用。素材和成果只沿工单给出的本件入口取用。
+- **依赖提取型独立工单**按卡内已核对的前置、范围、验收目标和证据开展工作。只有实际跑通整项依赖时，在 `交付.json` 将 `dependency_verified` 置为 `true`，并保留本件的实测依据。
+- **随机抽卡型独立工单**由执行者核对现有成果和材料，自行选定可复现的工作范围与验收目标。新发现的必要依赖随证据写入交付，供主控核实并登记。`dependency_verified` 填 `false`。
+- 两类工单均在本件工作目录完成源码、构建、验收和说明。在原件目录的上一级写 `交付.json`。遇阻时记录已经尝试的办法、实测结果、缺口及恢复条件，随本件已有材料交回。
+
 ### 缺额、返修与恢复
 
-- 缺额时看 `discovery.items`、`unreviewed`、`summary`、`blocked` 和 `selection_summary`。脚本只查当前 2A、固定备料目录和已登记清单，短名单逐件核对指纹。AI 查明独立范围、依赖关系和验收目标，再用 `review --round "$round_dir" --decision 工作区相对JSON` 登记。记录填写短名单的 `case`、`basis`、`decision`。`register` 加 `scope`、`acceptance` 及带路径和指纹的 `required_inputs`。`defer` 加 `reason`、`resume_when`，`reject` 或 `reopen` 写实际依据。依赖件按调用链登记。缺少真实材料或工具时，按需要登记调查、补证或工具修复的 `slot --task 任务 --kind 类型`，取得 `active` 后开工，实际结束后 `slot --task 任务 --done`。
+- 缺额表示脚本已遍历当前范围内仍有资格的候选。查看未满足的依赖、全局占位和 `blocked`，需要时按实际问题登记调查、补证或工具修复的 `slot --task 任务 --kind 类型`。取得 `active` 后开工，实际结束后用 `slot --task 任务 --done`。条件变化后用 `refill` 继续补位。旧 `独立工单.json` 留存既有评估和历史记录，正常抽卡不读它。
 - `finish` 返回证据、环境、验收、入档冲突或回写阶段。返修前将原工作者的执行状态登记为待核对，按失败证据把可修的差异交回，结束后再收。新交付进入独立验收版本，原交付摘要、指纹、归档和复跑回执保留。未变化的失败尝试返回原结果。外部条件已变且交付无需改动时，用 `finish --item 编号 --retry-evidence 工作区相对路径` 接续。备料的外部问题处理后用 `refill --retry-preparation 工作区相对路径`。归档或回写中断时运行同一 `finish`，沿已冻结的提交选择和归档指纹恢复。
 - 有真实外部阻塞时，核实执行端结束，使用 `release --confirmed-inactive --hold --reason 原因 --evidence 工作区相对路径 --resume-when 恢复条件`。已进入归档回写事务的交付继续用 `finish`。满足条件后用 `resume --item 编号 --reason 核对结果 --evidence 新证据路径` 解除暂缓，旧轮次记录可传 `--source-round`，重新选中后使用新工单目录。
 
 ### 停派和磁盘清理
 
-用户要求停止时用 `stop --kind user --reason 原因`，脚本释放确认未发出的名额，已派和派发结果不明的工单继续核对，已完成的工单照常收件。无可执行工作或全局阻塞时分别用 `--kind exhausted` 或 `--kind blocked`，并提供 `--evidence 工作区相对路径`。耗尽前核对候选摘要、备料失败和辅助工作，脚本重新选件并拒绝在仍有名额占用、可派件或待查候选时登记耗尽。结束前运行 `check-exit --round "$round_dir"`，取得 `exit_allowed: true` 才结案。最终汇总见 `主控收尾.json`。
+用户要求停止时用 `stop --kind user --reason 原因`，脚本释放确认未发出的名额，已派和派发结果不明的工单继续核对，已完成的工单照常收件。无可执行工作或全局阻塞时分别用 `--kind exhausted` 或 `--kind blocked`，并提供 `--evidence 工作区相对路径`。耗尽前核对选件摘要、备料失败和辅助工作。脚本重新选件，在仍有占用、可派件、有待排查的备料失败或无法核对历史记录时拒绝登记耗尽。结束前运行 `check-exit --round "$round_dir"`，取得 `exit_allowed: true` 才结案。最终汇总见 `主控收尾.json`。
 
 明确的一次性输出用 `批处理/task_temp.py` 绑定轮次、原件和任务。先 `init --round 轮次 --sha256 原件`，再 `register --round 轮次 --sha256 原件 --task 任务标识 --stage unpack|build|verify|archive 文件名...`，然后才在返回的 `scratch` 中写入。返修另开临时任务。成果、实测证据、复跑素材和用途未明的文件保留。确认该阶段闲置后，用 `clean --round 轮次 --sha256 原件 --task 任务标识 --stage 阶段 --confirmed-idle` 预检，确认路径和指纹后以 `--apply 计划SHA-256` 执行。归档阶段还须通过正式归档指纹回读。清理时发现路径换件，脚本保留换入的文件并登记隔离位置。用 `stats --round 轮次` 读本轮登记文件新增、预计可清理、实删和状态不明字节数。固定版工具自管的短时暂存沿原生命周期清理，这部分未计入登记统计。
 
-## 按依赖选件和复验下游
+## 登记依赖和复验下游
 
-主控从 本地 `依赖清单.json` 找已复现的阻塞。`dependencies.py` 按 2A 原件编号核对状态、当前本地素材和证据指纹，给出可开工项、等前置项及实际验收目标。JSON 输出包含完整原件指纹、原路径、来源和各件的旧归档复跑参数。以下命令从项目根目录运行。
+开工和补位由主控脚本自动读取本地 `依赖清单.json`。诊断和验收时可按需查询具体调用链。`dependencies.py` 按 2A 原件编号核对状态、当前本地素材和证据指纹，给出可开工项、等前置项及实际验收目标。JSON 输出包含完整原件指纹、原路径、来源和各件的旧归档复跑参数。以下命令从项目根目录运行。
 
 ```sh
 python3 逐文件逆向重建工具/批处理/dependencies.py list
 python3 逐文件逆向重建工具/批处理/dependencies.py --json plan --count 10
 python3 逐文件逆向重建工具/批处理/dependencies.py downstream f378e325d7b9
-python3 逐文件逆向重建工具/批处理/dispatch.py take f378e325d7b9 --status 全部 --local-ready --json
 ```
 
-`plan` 只给调用链建议。主控开工时将链内建议与 2A 独立工单一并核对，以 `派工.json` 中成功领取的件数和缺额为准。等前置的件要等上游实测交验后再领。`list` 和 `plan` 可用 `--chain sdf-dms-write` 查看一条调用链。`downstream` 按原件编号或唯一文件名查直接和间接受影响的件，并给出正常入口的验收目标。JSON 中的 `baseline_replay` 用来复跑旧归档；验收修复时，从工作目录用新版的实际 Mac 成品接入调用方，并按对应目标重新构建、运行和归档。
+`list`、`plan` 和 `downstream` 为只读诊断。前置未满足的件留在依赖池等待上游实测通过。`list` 和 `plan` 可用 `--chain sdf-dms-write` 查看一条调用链。`downstream` 按原件编号或唯一文件名查直接和间接受影响的件，并给出正常入口的验收目标。JSON 中的 `baseline_replay` 用来复跑旧归档；验收修复时，从工作目录用新版的实际 Mac 成品接入调用方，并按对应目标重新构建、运行和归档。
 
-每条已核对的调用链在 `依赖清单.json` 登记 `blocker` 和 `evidence`。证据用工作区相对路径及完整 SHA-256 固定。`steps` 用 2A 编号登记要改的件，按前置件在前的顺序写入，每件注明 `scope`、`acceptance` 和 `after`。用新成品实际达到验收目标后，主控给相应工单填 `verified`。其 `path` 和 `sha256` 指向本轮 `run.py archive` 或 `replay` 的通过回执。工具同时核对回执中的原件名和通过状态。已有归档的状态仍由 2A 总账管理。证据变化时先重核断点和验收范围，再更新清单。复跑出现的新阻塞沿实际调用点登记，供下一轮查询。
+每条已核对的调用链在 `依赖清单.json` 登记 `blocker` 和 `evidence`。证据用工作区相对路径及完整 SHA-256 固定。`steps` 用 2A 编号登记要改的件，按前置件在前的顺序写入，每件注明 `scope`、`acceptance` 和 `after`。用新成品实际达到验收目标后，主控给相应工单填 `verified`。其 `path` 和 `sha256` 指向本轮 `run.py archive` 或 `replay` 的通过回执。工具同时核对回执中的原件名和通过状态。已有归档的状态仍由 2A 总账管理。证据变化时先重核断点和验收范围，再更新清单。从执行者和验收证据发现新的必要前置时，沿实际调用点更新清单。已核实的新阻塞在运行会自动补位的 `finish` 之前登记。后续选件采用清单的新关系。
 
-已确认缺少的验收输入可在工单的 `required_inputs` 登记。每项填写 `name`，取得并核对原始材料后将 `evidence` 从 `null` 更新为包含工作区相对 `path` 和完整 `sha256` 的记录。主控开工前查证据并在收件前复核。缺少输入的工单显示「缺验收输入」。
+已确认缺少的验收输入可在工单的 `required_inputs` 登记。每项填写 `name`，取得并核对原始材料后将 `evidence` 从 `null` 更新为包含工作区相对 `path` 和完整 `sha256` 的记录。脚本在选件时检查指纹，主控在收件时复核。缺少输入的工单显示「缺验收输入」。
 
 已有真实下游回归的工单可在 `downstream_checks` 登记调用方名称、复验清单中使用 `{artifact}` 的完整 `command`，以及验收脚本的 `script_sha256`。脚本断言预期读回值。主控复跑后从本件的通过回执核对这条命令和脚本指纹，再把成品、验收输入与复跑回执指纹写入收件回执的 `downstream_checks`。整项依赖仍由主控按验收目标确认。
 
-## 快速选件与领单
+## 2A 台账查询和回写
 
 从项目根目录运行。`sync` 从 GitHub 主干导入 2A 清单，更新 `逐文件逆向重建/2A待工作清单.md`。同一原件的安装位置收在同一条工单里，同名且指纹不同的原件各有编号。`GitHub 尚无源码` 对应该版 2A 在主干没有源码归档记录。正式归档通过文件指纹校验后，显示「Mac 归档指纹通过」。主控登记单件或联调的实际检查范围、接入说明和待补项，整套组装后再记录第二阶段的结果验收。
 
 ```sh
 python3 逐文件逆向重建工具/批处理/dispatch.py list pol
-python3 逐文件逆向重建工具/批处理/dispatch.py take pol --count 3 --json
 python3 逐文件逆向重建工具/批处理/dispatch.py list --status 'GitHub 尚无源码'
 ```
 
-`list` 和 `take` 从本地总账查询和手工选件。主控启动调度后由 `start/refill` 统一领单。关键词匹配文件名或编号，默认筛 `待重建` 并按名称排序。`--status 全部` 可查所有状态，`--match 'pol_*.dll'` 可按文件名通配符筛选，`--local-ready` 只取已有已核对素材的件。`take` 把选中项标为 `进行中` 并返回名称和编号。派工时可把 `--json` 的输出交给自动化流程。
+`list` 查询本地总账，默认筛 `待重建`，关键词匹配文件名或编号。用 `--status 全部` 查询所有状态，用 `--match 'pol_*.dll'` 按文件名通配符筛选，用 `--local-ready` 只查询已有本机备料记录的件。领单统一使用 `controller.py start/refill`。旧式手工占位仍可核查、释放和收件。
 
 手工工单可用 `set 候选待补 名称或编号… --note '缺项'` 回写状态。修改已占用的旧工单须核对执行端，并传 `--confirmed-inactive` 和原因，例如 `release 原件编号 --confirmed-inactive --note '核对结果'`。持续调度中的派工与回写统一使用主控入口。同名项用编号。正式归档完成后运行 `refresh`，工具校验归档，并将链接、缺口、回读提交和更新时间写入 `逐文件逆向重建/2A待工作清单.md`。原件指纹相同的工单在 `sync` 后保留行为复核记录。经复核的归档或关联 Windows 源码包指纹变化时，工单显示「Mac 复核待核查」，已有结论仍可查阅。
 
@@ -124,7 +139,7 @@ python3 逐文件逆向重建工具/批处理/run.py replay
 
 ## 批次开工、收件和回写
 
-以下是历史批次或独立复验的低层入口。日常主控由 `controller.py finish` 生成收件表和批次验收清单。从项目根运行，先在本轮工作目录记录验收环境，固定验收脚本、Python、编译和验证工具的指纹。需要 GNU Fortran 时，将 `ASPEN_FC` 设为编译器的绝对路径，在开工命令加 `--fortran`。现有的 `dispatch.py take --json` 输出可保存为派工表。
+以下是历史批次或独立复验的低层入口。日常主控由 `controller.py finish` 生成收件表和批次验收清单。从项目根运行，先在本轮工作目录记录验收环境，固定验收脚本、Python、编译和验证工具的指纹。需要 GNU Fortran 时，将 `ASPEN_FC` 设为编译器的绝对路径，在开工命令加 `--fortran`。已有历史派工表仍可按原批次路径收件。
 
 ~~~sh
 round_dir='逐件工作区/本轮'
@@ -163,7 +178,7 @@ python3 逐文件逆向重建工具/批处理/batch.py recheck \
 
 ### 接入本地 Mac 工作区
 
-从已核对的 GitHub 提交获取本目录的脚本和手册，覆盖前核对本地修改。保留现有 `清单.json`、`排工清单.json`、`依赖清单.json`、`独立工单.json`、本地 2A 和本地核对过的归档扫描例外。新工作区按 Mac 流程建立本地配置和素材目录。Windows 静态逆向使用项目仓库 `docs/project-operating-rules.md` 的对应流程。
+从已核对的 GitHub 提交获取本目录的 Mac 脚本和手册，覆盖前核对本地修改。将仓库 `逐文件逆向重建工具/Mac工作区模板/AGENTS.md` 放到 Mac 工作区根目录，合并保留当地已有指令。保留现有 `清单.json`、`排工清单.json`、`依赖清单.json`、`独立工单.json`、本地 2A 和本地核对过的归档扫描例外。新工作区按 Mac 流程建立本地配置和素材目录。没有已知依赖的新工作区可将 `依赖清单.json` 初始化为 `{"version": 1, "chains": []}`。Windows 静态逆向使用项目仓库 `docs/project-operating-rules.md` 的对应流程。
 
 ## 首批十件的实测
 
