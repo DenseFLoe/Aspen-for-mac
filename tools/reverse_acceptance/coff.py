@@ -92,9 +92,9 @@ def _slice(data, start, length):
     return data[start:start + length]
 
 
-def _parse(data, expected_machine=0x8664):
+def _parse(data, expected_machine=0x8664, *, max_size=MAX_OBJECT):
     """Decode ordinary COFF with short section names and simple auxiliary records."""
-    if len(data) > MAX_OBJECT:
+    if len(data) > max_size:
         raise ValueError("COFF exceeds the object size limit")
     machine, count, _, symoff, nsyms, optional, flags = struct.unpack_from("<HHIIIHH", data)
     if (machine, optional, flags) != (expected_machine, 0, 0) or not 0 < count <= 96:
