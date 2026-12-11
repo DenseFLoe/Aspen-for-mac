@@ -1,6 +1,6 @@
 # Aspen 项目导航
 
-本机 Aspen Plus 和独立 Aspen Properties 正处于逐件静态逆向归档阶段。2A 是逐件状态主账，按完整原件 SHA-256 核对身份。同名异版本分开处理。包内件同时核对外层身份、成员位置和成员指纹。确认属许可证范围即停件并报主控[用脚本转入 2B](docs/project-operating-rules.md#主控转入-2b)。数值和行为对照留到 Windows 重建阶段。
+本机 Aspen Plus 和独立 Aspen Properties 正处于逐件静态逆向归档阶段。按完整原件 SHA-256 核对身份。同名异版本分开处理。包内件同时核对外层身份、成员位置和成员指纹。2A 工作中确认属许可证范围即停件并报主控[用脚本转入 2B](docs/project-operating-rules.md#主控转入-2b)。数值和行为对照留到 Windows 重建阶段。
 
 ## 开工只读本角色入口
 
@@ -9,16 +9,19 @@
 | macOS 本地逐件主控 | [Mac 持续调度](逐文件逆向重建工具/README.md#本地主控默认操作) |
 | Codex 主控 | [Codex 调度](router/Codex总控任务指示.md) |
 | DSH 或 Claude Code 主控 | [子智能体调度](<DSH 操作流程.md>) |
-| 逐件执行、独立复核、验收归档 | 按任务卡读取相应的[角色章节](docs/project-operating-rules.md#逐件派工与交接)和适用判据 |
+| 用户明确指定 2B 工作 | [DSH 2B 独立入口](<DSH 操作流程2b.md>) |
+| 逐件执行、独立复核、验收归档 | 按本线任务卡读取角色章节和适用判据。[2A 角色章节](docs/project-operating-rules.md#逐件派工与交接) |
 | DSH 工具 Issue | [工具 Issue 派工](docs/dsh-tool-issue-workflow.md) |
 
-逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch` 领卡并自动自检。开工读本件卡、同一脚本 `role item` 输出的逐件段落和 `evidence.report` 指向的已有报告。其他角色用 `controller`、`review`、`archive`。按实际工作阶段用 `role --section '路径#完整标题'` 取适用章节。需要选择验收路线时，依项目判据和任务卡 `verifier.readme` 指向的固定版说明处理。
+2B 任务从独立入口及本线任务卡获取领卡命令、角色章节、工具 Issue、验收归档及发布指引。本页原有流程直链用于 2A。
+
+2A 逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch` 领卡并自动自检。开工读本件卡、同一脚本 `role item` 输出的逐件段落和 `evidence.report` 指向的已有报告。其他角色用 `controller`、`review`、`archive`。按实际工作阶段用 `role --section '路径#完整标题'` 取适用章节。需要选择验收路线时，依项目判据和任务卡 `verifier.readme` 指向的固定版说明处理。
 
 ### 不可省略的约束
 
 数据库与公式资产永久保留且仅存本地。禁止删除、清空或覆盖受保护目录与备份，禁止递归清理整个 `.local/` 或使用 `git clean -fdx`、`git clean -ffdx`。涉及清理、资产或范围不明时查[完整约束](docs/project-operating-rules.md#不可省略的约束)。
 
-逐件留新报告，冻结交付按指纹送验。依[静态验收要求](docs/static-acceptance.md)核对，适用时由独立人员复核。主控统一回写 2A。
+逐件留新报告，冻结交付按指纹送验。依[静态验收要求](docs/static-acceptance.md)核对，适用时由独立人员复核。主控统一回写本线台账。两条工作线分别管理工作对象、派工、台账、成果及发布范围，共用工作要求和验收标准。
 
 输出创建前区分成果、证据和临时文件。只有本次任务写入前明确登记的一次性文件可按阶段清理，归档阶段须等指纹回读成功。[临时文件登记与清理](docs/project-operating-rules.md#本次任务的临时文件)
 
@@ -30,4 +33,4 @@
 
 影响判定或验证的变更在提交前按[独立评审要求](docs/project-operating-rules.md#验收器更新的独立评审)处理。
 
-[安装总清单](docs/installed-baseline.md) · [2A](工程台账/current/2A-需要逆向.csv) · [2B](工程台账/current/2B-许可证相关.csv) · [无需逆向](工程台账/current/3-无需逆向.csv) · [逐件成果](<逐文件逆向成果（2A）/00-README.md>) · [成果索引](逆向成果/README.md) · [交接](验收与交接记录/README.md) · [工具](逐文件逆向重建工具/00-README.md) · [开发总纲](docs/development-requirements.md)
+[安装总清单](docs/installed-baseline.md) · [2A](工程台账/current/2A-需要逆向.csv) · [2B 分类表](工程台账/current/2B-许可证相关.csv) · [无需逆向](工程台账/current/3-无需逆向.csv) · [2A 逐件成果](<逐文件逆向成果（2A）/00-README.md>) · [成果索引](逆向成果/README.md) · [交接](验收与交接记录/README.md) · [工具](逐文件逆向重建工具/00-README.md) · [开发总纲](docs/development-requirements.md)
