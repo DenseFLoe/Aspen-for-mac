@@ -2,6 +2,17 @@
 
 - [aspen_work_summary.py](../../tools/aspen_work_summary.py)
 
+## 选件审计与历史派工
+
+[dsh_update_2a.py](../../tools/dsh_update_2a.py) 随机抽取未通过且没有实际占位的 2A 原件。`receive` 登记正式报告，原件继续占位。回写和核验 2A 成功后，条目移入 `released_items`。未通过件可以再次抽取。
+
+~~~powershell
+py -3 -B -X utf8 tools/dsh_update_2a.py audit
+py -3 -B -X utf8 tools/dsh_update_2a.py audit --all
+~~~
+
+审计只读。输出已通过数、未通过总数、可派数和排除数。`reason` 为 `occupied`（仍有占位）、`license`（已属 2B）或 `pending_2b`（正在转入 2B）。默认列出排除项，`--all` 同时列出可派件。
+
 ## 批次验收清单
 
 从项目根运行，将参数替换为本轮派工表及已有工作目录中的新文件名。
@@ -35,6 +46,20 @@ py -3 -B -X utf8 tools/aspen_work_summary.py batch-acceptance --dispatch work/�
 适用独立复核时在 `independent_review` 列出复核证据。直接提交的报告或派工条目至少提供一处证据或复核位置。报告可同时登记 `round`、`delivery_sha256`、`receipt_sha256` 和 `receipt_status`。旧报告支持明确的原件指纹标签、送验目录表格行及自动回执、主控复核链接。缺项按错误提示补录。
 
 包内件在派工表登记外层路径 `installed_path`、`container_sha256` 和 `container_member`，多位置时用 `selected_location` 选定。脚本直接核对 ZIP、XLS 和 COFF 归档里的成员。核对 XLS 需要本机的 `olefile`，COFF 成员位置须保留台账登记的归档偏移。其他容器格式会报错。
+
+### 任务卡的历史派工汇总
+
+`aspen_work_summary.py card` 的 `evidence.prior` 由脚本按完整原件 SHA-256 自动汇总，执行方无需手工检索：
+
+| 字段 | 内容 |
+| --- | --- |
+| `2a_status` | 当前 2A 状态 |
+| `folder` | 2A `文件夹` |
+| `status_source` | 2A `状态来源` |
+| `attempts` | 已结束的历史派工，含 `round`、`outcome`、`thread`、`report`、`gap` |
+| `last_delivery_sha256` | 上次登记的交付指纹 |
+
+具体失败原因、能力缺口和后续建议见原件自己的报告和证据。
 
 ### 读取结果
 

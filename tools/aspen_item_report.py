@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from aspen_work_summary import emit, sha_arg, summarize_report
 from dsh_archive_item import component, material_identity, relative_path, source_path
-from dsh_pick_items import fingerprint, load_dispatch, read_license_fingerprints
+from dsh_update_2a import fingerprint, load_dispatch, read_license_fingerprints
 from dsh_transfer_2b import B_CSV, ROOT, digest, json_bytes, ledger_directories, long_path, project_path, require
 
 

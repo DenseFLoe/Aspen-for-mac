@@ -10,8 +10,8 @@ macOS 本地逐件开发从[Mac 持续调度](逐文件逆向重建工具/README
 
 - **DSH** 在本机 Aspen 项目会话使用下方的[桌面调度入口](#dsh-桌面调度入口)。**Claude Code** 在 Claude Desktop 的本机 Code 会话打开 Aspen 项目目录，按实际子智能体名额调度。主控直接采用用户为当前会话选定的模型和推理档位。
 - 逐件任务一件一路，默认并发目标 10 路，按本次用户指令和执行端实际名额调度。另派的复核和工具修复也占实际名额。单轮只派本轮登记对象。
-- 按 `role controller` 的命令准备轮次，通过后用同一派工表选件和补位。从 JSON 取 `dispatch`、`items[].name` 和 `items[].sha256`，套用[标准逐件派工提示](docs/project-operating-rules.md#标准逐件派工提示)。用 `dsh_pick_items.py bind`、`show`、`release` 回填、单件查询和释放，直接采用脚本的单行 JSON。若集中提供回编工具，主控在派工表记路径、版本和指纹，执行方首次使用时从本会话试跑。[共享命令](docs/project-operating-rules.md#主控派工)
-- 等待或收件失败时，用 `show` 和本端会话工具核对原任务，状态未清时保留占位。优先让原子智能体按本次增量续作，无法续用时按[接续和返修](docs/project-operating-rules.md#接续和返修)派接手卡。收到 `tools/aspen_item_report.py` 的交件 JSON 后，核对报告并用 `release --outcome completed --report` 登记，再生成[批次验收清单](逐文件逆向重建工具/工作进度与报告汇总/README.md)。仅准备的实验使用共享规则的 `preparation-only` 条件。
+- 按 `role controller` 的命令准备轮次，通过后用同一派工表随机选件和补位，用 `audit` 只读查看可派数与占位。从 JSON 取 `dispatch`、`items[].name` 和 `items[].sha256`，套用[标准逐件派工提示](docs/project-operating-rules.md#标准逐件派工提示)。用 `dsh_update_2a.py bind`、`show`、`receive` 回填、单件查询和收件，直接采用脚本的单行 JSON。若集中提供回编工具，主控在派工表记路径、版本和指纹，执行方首次使用时从本会话试跑。[共享命令](docs/project-operating-rules.md#主控派工)
+- 等待或收件失败时，用 `show` 和本端会话工具核对原任务，状态未清时保留占位。优先让原子智能体按本次增量续作，无法续用时按[接续和返修](docs/project-operating-rules.md#接续和返修)派接手卡。收到 `tools/aspen_item_report.py` 的交件 JSON 后，核对报告并用 `receive --report` 登记待验并腾出执行名额，保留原件占位，再生成[批次验收清单](逐文件逆向重建工具/工作进度与报告汇总/README.md)。仅准备的实验使用共享规则的 `preparation-only` 条件。
 - 主控确认卡在固定验收器的能力缺口时，已完成的制作可冻结交件并登记待复验，其他可推进的件照常补位。同轮要先验材料齐备的件时，用 `batch-acceptance --ready-only`。换版时由主控确定复验件，再用 `tools/aspen_recheck.py` 按原登记及冻结交付生成复验派工记录。[命令及收件规则](docs/project-operating-rules.md#验收器受限时的收件和换版复验)
 - 按实际动作取[临时文件规则](docs/project-operating-rules.md#本次任务的临时文件)。创建一次性文件前查登记，满足最后使用阶段的条件时查清理。仅在本件已登记一次性文件时随交件附清理任务标识。归档阶段的清理须等指纹回读成功。
 - 主控按静态判据核验，可将具体核验工作交未参与制作的子智能体。适用的独立复核须按同一冻结交付单独留证。确认状态和材料分类后，从清单生成裁定、预检并归档。用同一归档回执回写 2A，并将审核过的材料范围交具备认证 GitHub 连接器的会话生成发布清单、预检、提交并回读。[运行逐件归档](docs/project-operating-rules.md#运行逐件归档) · [回写和发布](docs/project-operating-rules.md#回写和发布)
@@ -28,4 +28,4 @@ macOS 本地逐件开发从[Mac 持续调度](逐文件逆向重建工具/README
 3. **核对会话身份并绑定**。若当前会话提供 `session_trace` 和 `session_search`，用 `session_trace` 取得当前主控会话 ID，再按该父 ID 和本件完整原件 SHA-256 查询，核对实际子会话及其派工表路径。若工具未公开或查询结果不足，主控可用本机 Node 26 从 DSH 会话存储（默认 `~/.dsh/sessions`）定位身份。按当前工作区、创建时间和本轮唯一子智能体名称定点查找 `session.v4.jsonl.zstd`，从父会话的 `subagent/catalog` 事件取匹配名称的 `childId`，核对子会话的 `session.id` 和 `parentSession`。
 
    将核实的子会话 ID 填入 `--thread-id`。本地 `spawn` 子智能体与主控在同一台机器运行，`--host-id` 用该机器的 `hostname`，一轮核对一次后复用。用本件完整原件 SHA-256 执行 `bind`，并可用 `show` 核对占位。身份暂未核实时保留原占位，待能核对时绑定原会话。
-4. **等待和收件**。DSH 向主控投递子智能体消息和完成通知。仅需等待时可结束当前轮并等通知，或调用 `wait_agent` 等待输入。用 `list_agents` 定点确认原任务状态，`inactive` 只表示没有执行中的轮次。核对实际交件内容、报告路径和停止状态后才执行相应的 `release`。需续作时用原名称调用 `send_message`。可用名额无法核实时保留待派，已有投递状态未清时保留占位。
+4. **等待和收件**。DSH 向主控投递子智能体消息和完成通知。仅需等待时可结束当前轮并等通知，或调用 `wait_agent` 等待输入。用 `list_agents` 定点确认原任务状态，`inactive` 只表示没有执行中的轮次。核对实际交件内容、报告路径和停止状态后才执行 `receive`。需续作时用原名称调用 `send_message`。可用名额无法核实时保留待派，已有投递状态未清时保留占位。

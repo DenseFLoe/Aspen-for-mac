@@ -11,12 +11,11 @@ from aspen_batch_acceptance import (
 )
 from aspen_prepare_round import prepared
 from dsh_archive_item import source_path
-from dsh_pick_items import (
-    ROOT, UNFINISHED, dispatch_is_closed, dispatch_path, emit, load_dispatch, other_dispatches,
-    read_candidates, read_license_fingerprints, require_open_dispatch,
+from dsh_update_2a import (
+    ROOT, UNFINISHED, dispatch_path, dispatch_scan, emit, load_dispatch, lock_writer,
+    read_candidates, read_license_fingerprints, replace_ledger, require_open_dispatch,
 )
 from dsh_transfer_2b import A_CSV, B_CSV, json_bytes, ledger_directories, pending_transactions, require
-from dsh_update_2a import lock_writer, replace_ledger
 
 
 DEFAULT_GAP = "用本轮固定验收器复验已有冻结交付，生成本轮回执和逐件报告。"
@@ -101,23 +100,27 @@ def register(root, source, target, requested, gap, *, dry_run=False):
         require(prior_verifier["source_tree_sha256"] != new_verifier["source_tree_sha256"],
                 "两轮的验收器源码树指纹相同，请用原轮次续作")
         require(new.get("recheck_only") is True or not new["items"], "请选择空的已准备派工表或专用复验表")
-        old_rows = batch.index(old["items"], "原派工表")
+        old_rows = {
+            fingerprint(row.get("sha256")): row
+            for row in [*old["items"], *old.get("released_items", [])]
+            if row.get("dispatch_outcome") == "completed"
+        }
         existing = batch.index(new["items"], "复验派工表")
-        _, indexed = batch.receipt_index(old, old_rows)
+        indexed_rows = {fingerprint(row.get("sha256")): row
+                        for row in [*old.get("released_items", []), *old["items"]]}
+        _, indexed = batch.receipt_index(old, indexed_rows)
         current = {row["sha256"]: row for row in read_candidates(root / ledgers[0] / A_CSV)}
         excluded = {path.parent.name for path in pending_transactions(root)}
         for directory in ledgers:
             excluded.update(read_license_fingerprints(root / directory / B_CSV))
-        active = {fingerprint(row.get("sha256")) for _, dispatch in other_dispatches(target, root)
-                  if not dispatch_is_closed(dispatch)
-                  for row in dispatch["items"] if row.get("dispatch_outcome") != "completed"}
+        active, _ = dispatch_scan(target, root=root)
 
         additions, chosen = [], []
         for sha in requested:
             require(sha not in excluded, f"{sha} 已属 2B 或正在转入 2B")
             require(sha in current and current[sha]["status"] in UNFINISHED, f"{sha} 不在当前 2A 未通过件中")
             row = old_rows.get(sha)
-            require(row and row.get("dispatch_outcome") == "completed", f"{sha} 须先在原派工表正式收件")
+            require(row and row.get("dispatch_outcome") == "completed", f"{sha} 须先在原派工表正式结案")
             require(sha not in active, f"{sha} 在其他轮次仍有在途任务")
             selected = original_location(row, current[sha])
             report, delivery, tree, archive = frozen_delivery(batch, row, indexed.get(sha, {}), sha,
@@ -145,6 +148,7 @@ def register(root, source, target, requested, gap, *, dry_run=False):
 
         if additions and not dry_run:
             new["recheck_only"] = True
+            new["writeback_required"] = True
             new["items"].extend(additions)
             updated = json_bytes(new)
             replace_ledger(target, original, updated, label="复验派工表")
