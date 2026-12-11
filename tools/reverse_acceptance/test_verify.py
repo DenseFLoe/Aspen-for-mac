@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import verify
+from test_native_sites import tiny_pe
 
 
 class WholeItemTests(unittest.TestCase):
@@ -34,6 +35,33 @@ class WholeItemTests(unittest.TestCase):
         result = self.evaluate()
         self.assertEqual(result["status"], "inconclusive")
         self.assertEqual(result["findings"][0]["code"], "original_identity_mismatch")
+
+    def test_cli_walk_budget_changes_evidence_only_when_walk_finishes(self):
+        data, call = tiny_pe(tail=b"\x90\xff\xe0")
+        self.original.write_bytes(data)
+        digest = verify.digest_file(self.original)
+        (self.delivery / "code").mkdir()
+        (self.delivery / "code/native.asm").write_text(f"00001000  {call.hex(' ')}  call [slot]\n", encoding="utf-8")
+        (self.delivery / "calls.csv").write_text(
+            "kind,caller,callee,class,listing,note\nnative,0x1000,X.dll!#5,external,code/native.asm#L1,\n",
+            encoding="utf-8")
+        command = [sys.executable, "-B", str(verify.HERE / "verify.py"), "item", "--original", str(self.original),
+                   "--sha256", digest, "--delivery", str(self.delivery)]
+        for budget, exhausted, level in ((1, True, "inconclusive"), (3, False, "fail")):
+            with self.subTest(budget=budget):
+                run = subprocess.run([*command, "--native-walk-limit", str(budget)], capture_output=True)
+                report = json.loads(run.stdout)
+                reach = next(check["original_reachability"] for check in report["checks"]
+                             if "original_reachability" in check)
+                self.assertEqual(reach["instruction_limit"], budget)
+                self.assertIs(reach["budget_exhausted"], exhausted)
+                self.assertEqual(report["status"], level)
+                if not exhausted:
+                    self.assertEqual(reach["unlisted_transfers"][0]["status"], "fail")
+        invalid = subprocess.run([*command, "--native-walk-limit", "1000001"], capture_output=True)
+        self.assertEqual(invalid.returncode, 2)
+        self.assertFalse(invalid.stdout)
+        self.assertIn(b"1000000", invalid.stderr)
 
     def test_historical_reference_is_explicit_and_bound_to_the_original(self):
         self.original.write_bytes(b"MZ" + bytes(64))

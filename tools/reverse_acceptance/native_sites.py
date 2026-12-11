@@ -26,7 +26,14 @@ ALIASES = {"retn": "ret", "retq": "ret", "callq": "call", "jmpq": "jmp", "jz": "
            "jpe": "jp", "jpo": "jnp", "jnge": "jl", "jnl": "jge", "jng": "jle", "jnle": "jg",
            "loopz": "loope", "loopnz": "loopne"}
 DISPLAY_PREFIX = re.compile(r"^(?:(?:rep(?:e|ne|z|nz)?|lock|bnd|notrack|data16|addr32)[.\s]+)*", re.I)
-ORIGINAL_WALK_LIMIT = 200_000
+ORIGINAL_WALK_LIMIT = 500_000
+MAX_ORIGINAL_WALK_LIMIT = 1_000_000
+
+
+def validate_walk_limit(limit):
+    if type(limit) is not int or not 1 <= limit <= MAX_ORIGINAL_WALK_LIMIT:
+        raise ValueError(f"native walk limit must be an integer from 1 to {MAX_ORIGINAL_WALK_LIMIT}")
+    return limit
 
 
 def parse_ref(value):
@@ -73,8 +80,9 @@ def complete_exception_entries(pe):
 
 
 def original_reachability(pe, bits, x86, mapped, decode, listed, result, *, handler_edges=None, paths=None,
-                          original=None):
+                          original=None, instruction_limit=None):
     """Compare original-rooted instruction boundaries to the verified delivery listings."""
+    limit = ORIGINAL_WALK_LIMIT if instruction_limit is None else validate_walk_limit(instruction_limit)
     roots, ends = {}, set()
     stops = {}
 
@@ -126,7 +134,7 @@ def original_reachability(pe, bits, x86, mapped, decode, listed, result, *, hand
     queue = deque(predecessors)
     nodes = {}
     rejected = set()
-    while queue and len(nodes) < ORIGINAL_WALK_LIMIT:
+    while queue and len(nodes) < limit:
         rva = queue.popleft()
         ins = decode(rva)
         nodes[rva] = (1, (), None)
@@ -178,7 +186,8 @@ def original_reachability(pe, bits, x86, mapped, decode, listed, result, *, hand
     # Remove both starts and re-establish reachability, so their descendants need an independent path.
     conflicts = set()
     active = []
-    for rva in sorted(nodes):
+    ordered = sorted(nodes)
+    for rva in ordered:
         active = [(addr, end) for addr, end in active if end > rva]
         if active:
             conflicts.add(rva)
@@ -229,7 +238,8 @@ def original_reachability(pe, bits, x86, mapped, decode, listed, result, *, hand
 
     records = []
     confirmed_indirect = 0
-    for site, (_, _, kind) in sorted(nodes.items()):
+    for site in ordered:
+        kind = nodes[site][2]
         if kind is None:
             continue
         certain = site in confirmed
@@ -265,7 +275,7 @@ def original_reachability(pe, bits, x86, mapped, decode, listed, result, *, hand
                  "fallthrough, including potential return from calls. Indirect destinations and runtime execution are unknown. "
                  "An unlisted failure requires a path from the PE entry or a valid runtime-function entry avoiding "
                  "overlapping original boundaries. Export-only paths, conflicts and a capped walk are provisional.",
-        "instruction_limit": ORIGINAL_WALK_LIMIT, "examined_starts": len(nodes), "budget_exhausted": capped,
+        "instruction_limit": limit, "examined_starts": len(nodes), "budget_exhausted": capped,
         "roots_by_kind": dict(Counter(roots.values())), "diagnostics": stops, "unlisted_transfers": records}
     unlisted = sum(item["status"] == "fail" for item in records)
     result["metrics"].update(original_reachable_indirect_sites=confirmed_indirect,
@@ -315,7 +325,7 @@ def provider_exports(provider, pefile, result):
         return {}
 
 
-def check(original: bytes, delivery: Path, provider=None, historical_listing=None) -> dict:
+def check(original: bytes, delivery: Path, provider=None, historical_listing=None, instruction_limit=None) -> dict:
     result = {"status": "inconclusive", "scope": SCOPE, "findings": [], "metrics": {}}
     try:
         import iced_x86 as x86
@@ -332,7 +342,10 @@ def check(original: bytes, delivery: Path, provider=None, historical_listing=Non
             return result
         with pe:
             _audit(original, delivery.resolve(), pe, 64 if machine == 0x8664 else 32, x86, result,
-                   provider_exports(provider, pefile, result), historical_listing)
+                   provider_exports(provider, pefile, result), historical_listing, instruction_limit)
+    except MemoryError:
+        result["findings"].append({"severity": "inconclusive", "code": "native_walk_memory_exhausted",
+                                   "message": "Insufficient memory to finish the native audit at the requested budget."})
     except (OSError, UnicodeError, ValueError, csv.Error, pefile.PEFormatError) as err:
         result["findings"].append({"severity": "fail", "code": "invalid_input", "message": str(err)})
     levels = {row["severity"] for row in result["findings"]}
@@ -340,7 +353,7 @@ def check(original: bytes, delivery: Path, provider=None, historical_listing=Non
     return result
 
 
-def _audit(original, root, pe, bits, x86, result, provider, historical_listing):
+def _audit(original, root, pe, bits, x86, result, provider, historical_listing, instruction_limit):
     findings, metrics = result["findings"], result["metrics"]
 
     def report(level, code, message, site=None, line=None):
@@ -529,7 +542,8 @@ def _audit(original, root, pe, bits, x86, result, provider, historical_listing):
         by_file[name] = (line_numbers, sites, num if line_numbers else 0)
     metrics.update(instruction_sites=len(instructions), native_call_rows=len(rows), listing_files=len(files))
     paths = {} if historical_listing is not None else None
-    proven_lengths = original_reachability(pe, bits, x86, mapped, decode, instructions, result, paths=paths, original=original)
+    proven_lengths = original_reachability(pe, bits, x86, mapped, decode, instructions, result, paths=paths,
+                                           original=original, instruction_limit=instruction_limit)
     proven_starts = proven_lengths.keys()
     if not instructions:
         report("inconclusive", "no_native_listing", "No independently decodable instruction sites available.")
@@ -847,7 +861,7 @@ def _audit(original, root, pe, bits, x86, result, provider, historical_listing):
                     prerequisite = row.get("prerequisite_rva")
                     edges[int(row["handler_thunk_rva"], 16)][target].add(int(prerequisite, 16) if prerequisite else None)
             proven_lengths = original_reachability(pe, bits, x86, mapped, decode, instructions, None,
-                                                   handler_edges=edges, paths=paths)
+                                                   handler_edges=edges, paths=paths, instruction_limit=instruction_limit)
         history = compare_historical_listing(historical_listing, pe, x86, decode, instructions, proven_lengths, report)
         history["exception_continuations"] = [row for records in scopes.values() for row in records]
         for row in history["exception_continuations"]:

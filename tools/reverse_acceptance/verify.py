@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 APPROVALS = json.loads((HERE / "accepted_archives.json").read_text(encoding="utf-8"))
 EXIT = {"pass": 0, "fail": 1, "inconclusive": 2}
 VERSION = "1.0"
-IMPLEMENTATION = "1.12"
+IMPLEMENTATION = "1.13-dev.3"
 ARCHIVE_REPLAY_BASIS = "previous_whole_item_static_acceptance_replayed"
 FRESH_BUILD_BASIS = "fresh_source_build_full_file_exact_and_item_evidence"
 MANAGED_IL_BASIS = "managed_il_equivalent_rebuild"
@@ -367,7 +367,7 @@ def has_callback_witness(files):
 
 
 def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product=None, original_path=None, provider=None,
-             delivery_sha256=None, reference_evidence=None):
+             delivery_sha256=None, reference_evidence=None, native_walk_limit=None):
     expected = digest_arg(expected)
     result = {"schema": VERSION, "scope": "whole_item_static", "expected_sha256": expected,
               "status": "inconclusive", "checks": [], "findings": []}
@@ -455,7 +455,8 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
 
     if data.startswith(b"MZ") and ("instruction_listing" in references or files.keys() & {
             "calls.csv", "target-evidence.json", "code/indirect.csv", "code/indirect-resolved.csv", "code/import-callers.csv"}):
-        checks.append(component("native_sites", data, delivery, provider, references.get("instruction_listing")))
+        walk_args = () if native_walk_limit is None else (native_walk_limit,)
+        checks.append(component("native_sites", data, delivery, provider, references.get("instruction_listing"), *walk_args))
     if data.startswith(b"MZ") and "s5/business-evidence.json" in files:
         checks.append(component("native_exports", data, delivery, assembler))
     if data.startswith(b"MZ") and ("s13/callee-evidence.json" in files or
@@ -538,10 +539,10 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
 
 
 def item(original, expected, delivery, rebuilt=None, assembler=None, product=None, original_path=None, provider=None,
-         delivery_sha256=None, reference_evidence=None):
+         delivery_sha256=None, reference_evidence=None, native_walk_limit=None):
     try:
         return evaluate(original, expected, delivery, rebuilt, assembler, product, original_path, provider, delivery_sha256,
-                        reference_evidence)
+                        reference_evidence, native_walk_limit)
     except (OSError, UnicodeError, ValueError, csv.Error, ImportError) as exc:
         return {"schema": VERSION, "scope": "whole_item_static", "status": "inconclusive",
                 "expected_sha256": expected, "findings": [finding("unverifiable_input", message=str(exc))],
@@ -599,7 +600,7 @@ def complete_denominator(folder, expected):
     return summary, origins
 
 
-def project(inventory_path, inventory_sha, input_path, assembler, source_scopes=None):
+def project(inventory_path, inventory_sha, input_path, assembler, source_scopes=None, native_walk_limit=None):
     expected = inventory(inventory_path, inventory_sha)
     input_inventory_rows = len(expected)
     scope = "all_rows_of_pinned_inventory"
@@ -647,7 +648,8 @@ def project(inventory_path, inventory_sha, input_path, assembler, source_scopes=
             parent = input_path.resolve().parent
             rebuilt = parent / bound["rebuilt"] if "rebuilt" in bound else None
             proof = item(parent / bound["original"], digest, parent / bound["delivery"], rebuilt, assembler,
-                         product, path, provider, delivery_sha256=bound.get("delivery_sha256"), reference_evidence=reference)
+                         product, path, provider, delivery_sha256=bound.get("delivery_sha256"),
+                         reference_evidence=reference, native_walk_limit=native_walk_limit)
             row.update(status=proof["status"], proof=proof)
             if proof["status"] == "pass":
                 pass_by_basis[proof["basis"]] += 1
@@ -662,6 +664,14 @@ def project(inventory_path, inventory_sha, input_path, assembler, source_scopes=
 
 
 def main():
+    from native_sites import MAX_ORIGINAL_WALK_LIMIT, ORIGINAL_WALK_LIMIT, validate_walk_limit
+
+    def walk_limit(value):
+        try:
+            return validate_walk_limit(int(value))
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from exc
+
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     single = sub.add_parser("item", help="check an existing delivery against one reference original")
@@ -683,6 +693,8 @@ def main():
     batch.add_argument("--source-scopes", type=Path, help="directory with plus/properties/shared-scope.csv from the pinned original inventories")
     for cmd in (single, batch):
         cmd.add_argument("--assembler", type=Path, help="trusted Zig for COFF reassembly and native export comparison")
+        cmd.add_argument("--native-walk-limit", type=walk_limit, metavar="INSTRUCTIONS",
+                         help=f"native reachability budget (default {ORIGINAL_WALK_LIMIT}, maximum {MAX_ORIGINAL_WALK_LIMIT})")
     args = parser.parse_args()
     verifier = verifier_identity()
     try:
@@ -690,9 +702,10 @@ def main():
             provider = provider_binding(args.provider, args.provider_sha256)
             reference = reference_binding(args.reference_evidence, args.reference_evidence_sha256)
             result = item(args.original, args.sha256, args.delivery, args.rebuilt, args.assembler, args.product,
-                          args.original_path, provider, args.delivery_sha256, reference)
+                          args.original_path, provider, args.delivery_sha256, reference, args.native_walk_limit)
         else:
-            result = project(args.inventory, args.inventory_sha256, args.inputs, args.assembler, args.source_scopes)
+            result = project(args.inventory, args.inventory_sha256, args.inputs, args.assembler, args.source_scopes,
+                             args.native_walk_limit)
     except (OSError, UnicodeError, ValueError, csv.Error) as exc:
         result = {"schema": VERSION, "scope": args.command, "status": "inconclusive",
                   "findings": [finding("invalid_verification_inputs", message=str(exc))]}
