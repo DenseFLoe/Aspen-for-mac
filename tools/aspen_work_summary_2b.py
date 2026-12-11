@@ -382,7 +382,6 @@ def task_card(digest, dispatch, digest_file=None, *, table=None,
     prior = {"2b_status": candidate["status"], "attempts": history["attempts"]}
     for key, value in (("folder", location.get("archive_dir")),
                        ("status_source", location.get("status_source")),
-                       ("blocked", history.get("blocked")),
                        ("last_delivery_sha256", history.get("last_delivery_sha256"))):
         if value:
             prior[key] = value

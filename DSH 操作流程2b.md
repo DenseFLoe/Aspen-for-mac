@@ -12,11 +12,11 @@ DSH 或 Claude Code 主控从项目根运行 `py -3 -B -X utf8 tools/aspen_work_
 
 - **DSH** 在本机 Aspen 项目会话使用下方的[桌面调度入口](#dsh-桌面调度入口)。**Claude Code** 在 Claude Desktop 的本机 Code 会话打开 Aspen 项目目录，按实际子智能体名额调度。主控直接采用用户为当前会话选定的模型和推理档位。
 - 逐件任务一件一路，默认并发目标 10 路，按本次用户指令和执行端实际名额调度。另派的复核和工具修复也占实际名额。单轮只派本轮登记对象。
-- 按 `role controller` 的命令准备轮次，通过后用同一派工表选件和补位。从 JSON 取 `dispatch`、`items[].name` 和 `items[].sha256`，套用[标准逐件派工提示](docs/project-operating-rules-2b.md#标准逐件派工提示)。用 `dsh_update_2b.py bind`、`show`、`receive` 回填、单件查询和收件，直接采用脚本的单行 JSON。若集中提供回编工具，主控在派工表记路径、版本和指纹，执行方首次使用时从本会话试跑。[共享命令](docs/project-operating-rules-2b.md#主控派工)
+- 按 `role controller` 的命令准备轮次，通过后用同一派工表随机选件和补位，用 `audit` 只读查看可派数与占位。从 JSON 取 `dispatch`、`items[].name` 和 `items[].sha256`，套用[标准逐件派工提示](docs/project-operating-rules-2b.md#标准逐件派工提示)。用 `dsh_update_2b.py bind`、`show`、`receive` 回填、单件查询和收件，直接采用脚本的单行 JSON。若集中提供回编工具，主控在派工表记路径、版本和指纹，执行方首次使用时从本会话试跑。[共享命令](docs/project-operating-rules-2b.md#主控派工)
 - 等待或收件失败时，用 `show` 和本端会话工具核对原任务，状态未清时保留占位。优先让原子智能体按本次增量续作，无法续用时按[接续和返修](docs/project-operating-rules-2b.md#接续和返修)派接手卡。收到 `tools/aspen_item_report_2b.py` 的交件 JSON 后，核对报告并用 `receive --report` 登记待验并腾出执行名额，保留原件占位，再生成[批次验收清单](逐文件逆向重建工具/工作进度与报告汇总/README-2b.md)。仅准备的实验使用共享规则的 `preparation-only` 条件。
-- 主控确认卡在固定验收器的能力缺口时，已完成的制作可冻结交件并登记待复验，其他可推进的件照常补位。同轮要先验材料齐备的件时，用 `batch-acceptance --ready-only`。换版时由主控确定复验件，再用 `tools/aspen_recheck_2b.py` 按原登记及冻结交付生成复验派工记录。[命令及收件规则](docs/project-operating-rules-2b.md#验收器受限时的收件和换版复验)
+- 主控确认卡在固定验收器的能力缺口时，已完成的制作可冻结交件并登记待复验，按共享规则从当前候选池随机补位，具体卡点写入逐件报告。同轮要先验材料齐备的件时，用 `batch-acceptance --ready-only`。换版时由主控确定复验件，再用 `tools/aspen_recheck_2b.py` 按原登记及冻结交付生成复验派工记录。[命令及收件规则](docs/project-operating-rules-2b.md#验收器受限时的收件和换版复验)
 - 按实际动作取[临时文件规则](docs/project-operating-rules-2b.md#本次任务的临时文件)。创建一次性文件前查登记，满足最后使用阶段的条件时查清理。仅在本件已登记一次性文件时随交件附清理任务标识。归档阶段的清理须等指纹回读成功。
-- 主控按共用静态验收标准核验，可将具体核验工作交未参与制作的子智能体。适用的独立复核须按同一冻结交付单独留证。确认状态和材料分类后，从清单生成裁定、预检并归档。用同一归档回执回写 2B，并将审核过的材料范围交具备认证 GitHub 连接器的会话生成发布清单、预检、提交并回读。[静态验收](docs/static-acceptance-2b.md#一件怎么验) · [运行逐件归档](docs/project-operating-rules-2b.md#运行逐件归档) · [回写和发布](docs/project-operating-rules-2b.md#回写和发布)
+- 主控按共用静态验收标准核验，可将具体核验工作交未参与制作的子智能体。适用的独立复核须按同一冻结交付单独留证。确认状态和材料分类后，从清单生成裁定、预检并归档。用原派工表和归档回执回写核验 2B 并释放本件占位，再将审核过的材料范围交具备认证 GitHub 连接器的会话生成发布清单、预检、提交并回读。[静态验收](docs/static-acceptance-2b.md#一件怎么验) · [运行逐件归档](docs/project-operating-rules-2b.md#运行逐件归档) · [回写和发布](docs/project-operating-rules-2b.md#回写和发布)
 - 批量共享工具 Issue 按[工具 Issue 派工](docs/dsh-tool-issue-workflow-2b.md)处理。
 
 ## DSH 桌面调度入口

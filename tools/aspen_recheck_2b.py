@@ -100,18 +100,20 @@ def register(root, source, target, requested, gap, *, dry_run=False):
         require(prior_verifier["source_tree_sha256"] != new_verifier["source_tree_sha256"],
                 "两轮的验收器源码树指纹相同，请用原轮次续作")
         require(new.get("recheck_only") is True or not new["items"], "请选择空的已准备派工表或专用复验表")
-        completed = [row for row in old.get("released_items", []) if row.get("dispatch_outcome") == "completed"]
-        old_rows = batch.index([*old["items"], *completed], "原派工表及其结案历史")
+        old_rows = {
+            fingerprint(row.get("sha256")): row
+            for row in [*old["items"], *old.get("released_items", [])]
+            if row.get("dispatch_outcome") == "completed"
+        }
         existing = batch.index(new["items"], "复验派工表")
-        finalized = {fingerprint(row.get("sha256")) for row in new.get("released_items", [])
-                     if row.get("dispatch_outcome") == "completed"}
-        _, indexed = batch.receipt_index(old, old_rows)
+        indexed_rows = {fingerprint(row.get("sha256")): row
+                        for row in [*old.get("released_items", []), *old["items"]]}
+        _, indexed = batch.receipt_index(old, indexed_rows)
         current = {row["sha256"]: row for row in read_candidates(ledger)}
-        active, _ = dispatch_scan(target, root=root, ttl=float("inf"))
+        active, _ = dispatch_scan(target, root=root)
 
         additions, chosen = [], []
         for sha in requested:
-            require(sha not in finalized, f"{sha} 已在本复验轮次结案")
             require(sha in current and current[sha]["status"] in UNFINISHED, f"{sha} 不在当前 2B 未通过件中")
             row = old_rows.get(sha)
             require(row and row.get("dispatch_outcome") == "completed", f"{sha} 须先在原派工表正式结案")

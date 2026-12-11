@@ -4,14 +4,14 @@
 
 ## 选件审计与历史派工
 
-历史派工记录永久保留。[dsh_update_2b.py](../../tools/dsh_update_2b.py) 的 `receive` 登记正式报告并保留待验占位；回写和核验 2B 后，脚本将已结案条目从 `items` 移入 `released_items`。超过 TTL 的执行占位默认仍不可派。派工前后运行只读审计核对可派件和占位。
+[dsh_update_2b.py](../../tools/dsh_update_2b.py) 随机抽取未通过且没有实际占位的 2B 原件。`receive` 登记正式报告，原件继续占位。回写和核验 2B 成功后，条目移入 `released_items`。未通过件可以再次抽取。
 
-```powershell
-py -3 -B -X utf8 tools/dsh_update_2b.py audit --dispatch work/2b/本轮/dispatch.json --gap <本轮缺口>
-py -3 -B -X utf8 tools/dsh_update_2b.py audit --dispatch work/2b/本轮/dispatch.json --gap <本轮缺口> --all
-```
+~~~powershell
+py -3 -B -X utf8 tools/dsh_update_2b.py audit
+py -3 -B -X utf8 tools/dsh_update_2b.py audit --all
+~~~
 
-输出一行 JSON，默认只列不可派件，并给出总数、可派数、不可派数和按原因计数；`--all` 同时列出可派件。`reason` 为 `blocked`、`occupied`、`stale_occupied`、`attempt_cap`、`no_progress`、`no_progress_unknown`、`excluded` 或 `registered`，与 `selection`/`register` 同口径。占位条目附 `holder`（含表龄 `age_hours`），过期占位在条目上标 `stale`。表已结案或缺验收器身份时输出 `verifier_identity: "unknown"`，有历史尝试的件报 `no_progress_unknown`；补位前必须带本轮 `--dispatch` 和 `--gap`，裸 `audit` 不能作为补位依据，可用 `--verifier-tree` 显式提供源码树。验收器能力阻塞用 `block`、`unblock` 管理 `.local/dsh-2b/verifier-blocked.json`，清障必须由主控显式执行。
+审计只读。输出已通过数、未通过总数、可派数和排除数。`reason` 为 `occupied` 时表示仍有占位。默认列出排除项，`--all` 同时列出可派件。
 
 ## 批次验收清单
 
@@ -56,11 +56,10 @@ py -3 -B -X utf8 tools/aspen_work_summary_2b.py batch-acceptance --dispatch work
 | `2b_status` | 当前 2B 状态 |
 | `folder` | 2B `文件夹` |
 | `status_source` | 2B `状态来源` |
-| `attempts` | 历史 `completed`、`preparation-only` 派工，以及超期未释放的 `bound`/`reserved`（`outcome` 为空），含 `round`、`outcome`、`thread`、`report`、`gap` |
-| `blocked` | 已登记的验收器、原因和证据 |
+| `attempts` | 已结束的历史派工，含 `round`、`outcome`、`thread`、`report`、`gap` |
 | `last_delivery_sha256` | 上次登记的交付指纹 |
 
-只有非空项写入卡内。新登记条目同时带 `attempt`、`prior_report`、`prior_gap`、`prior_delivery_sha256` 和 `registered_at`。
+具体失败原因、能力缺口、验收发现和后续建议见原件自己的报告和证据。
 
 ### 读取结果
 
