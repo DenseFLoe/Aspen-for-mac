@@ -27,10 +27,7 @@ if ROOT.name == "逐文件逆向重建工具":
 ROUTER = STATE
 DEFAULT_DISPATCH = WORK / "current/dispatch.json"
 PICK_LOCK = STATE / ".dispatch-pick.lock"
-BLOCKS = STATE / "verifier-blocked.json"
-DEFAULT_GAP = "按本轮派工范围核对本件已有材料与本次交付。"
-DEFAULT_TTL_SECONDS = 24 * 60 * 60
-MAX_ATTEMPTS = 3
+DEFAULT_GAP = "按当前 2B 状态及已有证据核对静态验收缺口，补齐适用交付与回执。"
 RELEASED_OUTCOMES = ("completed", "preparation-only")
 RECEIVED = "received"
 UNFINISHED = (
@@ -170,12 +167,16 @@ def plan_dispatch_completion(path, dispatch, sha, status, report, report_ref, fo
 
     report_sha = hashlib.sha256(native_path(report).read_bytes()).hexdigest()
     writeback = {"status": status, "report": report_ref, "report_sha256": report_sha, "folder": folder}
-    pending = [item for item in dispatch["items"] if item["sha256"].strip().lower() == sha]
+    matching = [item for item in dispatch["items"] if item["sha256"].strip().lower() == sha]
     released = dispatch.get("released_items", [])
     validate_dispatch(path, {"items": released})
-    if not pending and any(item["sha256"].strip().lower() == sha and item.get("2b_writeback") == writeback
-                           for item in released):
+    if any(item["sha256"].strip().lower() == sha and item.get("2b_writeback") == writeback
+           for item in released):
         return None
+    pending = [item for item in matching if holds_reservation(dispatch, item)]
+    if not pending:
+        # A legacy table may still carry a formal receipt marked completed.
+        pending = [item for item in matching if item.get("dispatch_outcome") == "completed"]
     if len(pending) != 1 or pending[0].get("dispatch_outcome") not in {RECEIVED, "completed"}:
         raise ValueError("派工表须有本件唯一的已收件条目，请核对原轮次和正式报告")
     entry = pending[0]
@@ -253,10 +254,12 @@ def writeback_main(argv):
                 dispatch_before = dispatch.read_bytes()
                 dispatch_after = plan_dispatch_completion(dispatch, load_dispatch(dispatch, dispatch_before),
                                                           sha256, args.status, report, report_ref, folder)
+                if dispatch_after is not None and sha256 in dispatch_scan(dispatch)[0]:
+                    raise ValueError("本件在另一轮次仍有占位，请先核对本次裁定所属的派工表")
             else:
-                _, history = dispatch_scan()
-                if any(record["outcome"] == RECEIVED for record in history.get(sha256, ())):
-                    raise ValueError("本件已正式收件，须同时指定其原派工表 --dispatch")
+                occupancy, _ = dispatch_scan()
+                if sha256 in occupancy:
+                    raise ValueError("本件已有派工占位，须同时指定其原派工表 --dispatch")
 
             original = ledger.read_bytes()
             updated, result = plan_update(original, *update_args, allow_already_written=dispatch is not None)
@@ -276,9 +279,12 @@ def writeback_main(argv):
                     raise ValueError(f"2B 落盘核对失败（原件 {sha256}），请确认当前落盘状态：{error}") from error
                 verification = "passed"
                 if dispatch_after is not None:
-                    replace_ledger(dispatch, dispatch_before, dispatch_after, label="派工表")
-                    if dispatch.read_bytes() != dispatch_after:
-                        raise ValueError("派工表移除条目后回读不一致，请重跑回写核对")
+                    try:
+                        replace_ledger(dispatch, dispatch_before, dispatch_after, label="派工表")
+                        if dispatch.read_bytes() != dispatch_after:
+                            raise ValueError("派工表回读不一致")
+                    except (OSError, ValueError) as error:
+                        raise ValueError(f"2B 已回读核验，请用本次原命令重试派工收尾：{error}") from error
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
 
@@ -341,16 +347,6 @@ def load_dispatch(path, content=None):
     return validate_dispatch(path, json.loads(content.decode("utf-8-sig")), require_stage=True)
 
 
-def dispatch_fingerprints(dispatch):
-    completed = [item for item in dispatch.get("released_items", [])
-                 if item.get("dispatch_outcome") == "completed"]
-    return {item["sha256"].strip().lower() for item in [*dispatch["items"], *completed]}
-
-
-def read_dispatch(path):
-    return dispatch_fingerprints(load_dispatch(path))
-
-
 def dispatch_table_paths(path=None, root=None, include_target=False):
     """列出项目内全部派工表；同一次扫描只读每张表一次。"""
     root = (ROOT if root is None else Path(root)).resolve()
@@ -370,11 +366,6 @@ def dispatch_table_paths(path=None, root=None, include_target=False):
         yield other
 
 
-def other_dispatches(path, root=None):
-    for other in dispatch_table_paths(path, root):
-        yield other, load_dispatch(other)
-
-
 def dispatch_item_state(item):
     if item.get("dispatch_outcome"):
         return item["dispatch_outcome"]
@@ -390,11 +381,6 @@ def dispatch_is_finished(dispatch):
     return bool(dispatch.get("endedAt") or dispatch.get("state") in {"closed", "finished"})
 
 
-def table_verifier(dispatch):
-    identity = dispatch.get("verifier_identity") or dispatch.get("verifierIdentity") or {}
-    return identity.get("source_tree_sha256") if isinstance(identity, dict) else None
-
-
 def item_report(item):
     for key in ("latest_report", "finalReport", "report", "implementation_report", "preparation_report"):
         value = item.get(key)
@@ -403,231 +389,91 @@ def item_report(item):
     return None
 
 
-def dispatch_scan(path=None, *, root=None, include_target=False, ttl=DEFAULT_TTL_SECONDS, now=None):
-    """一次扫描全部派工表，返回有效占位和历史派工记录。"""
+def holds_reservation(dispatch, item):
+    outcome = item.get("dispatch_outcome")
+    # Older tables used the round's finish marker to close execution-only entries.
+    return outcome == RECEIVED or (
+        outcome not in RELEASED_OUTCOMES
+        and (dispatch.get("writeback_required") or not dispatch_is_finished(dispatch))
+    )
+
+
+def dispatch_scan(path=None, *, root=None, include_target=False):
+    """Read active reservations separately from dispatch history."""
     root = (ROOT if root is None else Path(root)).resolve()
-    now = time.time() if now is None else now
     occupancy, history = {}, {}
+    now = time.time()
     for table in dispatch_table_paths(path, root, include_target=include_target):
         dispatch = json.loads(table.read_text(encoding="utf-8-sig"))
         if isinstance(dispatch, dict) and "issue" in dispatch and "items" not in dispatch:
             continue
         validate_dispatch(table, dispatch)
-        released = dispatch.get("released_items") or []
+        released = dispatch.get("released_items", [])
         validate_dispatch(table, {"items": released})
-        table = table.resolve()
         mtime = table.stat().st_mtime
-        closed = dispatch_is_finished(dispatch) and not dispatch.get("writeback_required")
-        stale = not closed and now - mtime > ttl
-        verifier = table_verifier(dispatch)
-        try:
-            reference = table.relative_to(root).as_posix()
-        except ValueError:
-            reference = str(table)
-        entries = list(enumerate(dispatch["items"]))
-        offset = len(entries)
-        entries.extend((offset + number, item) for number, item in enumerate(released))
-        for order, item in entries:
+        active = dispatch["items"]
+        for order, item in enumerate([*active, *released]):
             sha = item["sha256"].strip().lower()
-            outcome = item.get("dispatch_outcome")
-            item_stale = stale and outcome != RECEIVED
-            if outcome in RELEASED_OUTCOMES:
-                state = outcome
-            elif outcome:
-                state = str(outcome)
-            else:
-                state = "bound" if item.get("threadId") and item.get("hostId") else "reserved"
+            held = order < len(active) and holds_reservation(dispatch, item)
             record = {
-                "dispatch": reference, "round": dispatch.get("round"), "outcome": outcome,
-                "state": state, "closed": closed, "stale": item_stale,
-                "thread": item.get("threadId"), "host": item.get("hostId"),
+                "dispatch": table.relative_to(root).as_posix(),
+                "round": dispatch.get("round"),
+                "outcome": item.get("dispatch_outcome"),
+                "state": dispatch_item_state(item),
+                "thread": item.get("threadId"),
+                "host": item.get("hostId"),
                 "report": item_report(item),
-                "gap": (item.get("gap") or "").strip() or None,
+                "gap": item.get("gap"),
                 "delivery_sha256": item.get("delivery_sha256") or item.get("deliverySha256"),
-                "verifier": verifier, "mtime": mtime, "order": order,
+                "mtime": mtime,
+                "order": order,
                 "age_hours": round((now - mtime) / 3600.0, 2),
             }
-            history.setdefault(sha, []).append(record)
-            if outcome == RECEIVED or (not closed and outcome not in RELEASED_OUTCOMES and not item_stale):
-                current = occupancy.get(sha)
-                if current is None or (record["mtime"], record["order"]) >= (current["mtime"], current["order"]):
-                    occupancy[sha] = record
+            if held:
+                occupancy.setdefault(sha, record)
+            else:
+                history.setdefault(sha, []).append(record)
     return occupancy, history
-
-
-def ordered_records(records):
-    return sorted(records, key=lambda record: (record["mtime"], record["order"]))
-
-
-def completed_records(records):
-    return [record for record in ordered_records(records) if record["outcome"] == "completed"]
-
-
-def stale_records(records):
-    return [record for record in ordered_records(records)
-            if record["stale"] and record["outcome"] not in RELEASED_OUTCOMES]
-
-
-def attempt_count(records):
-    return len(completed_records(records)) + len(stale_records(records))
-
-
-def registered_elsewhere(path, root=None, ttl=DEFAULT_TTL_SECONDS):
-    occupancy, _ = dispatch_scan(path, root=root, ttl=ttl)
-    return set(occupancy)
-
-
-def blocker_file(root=None):
-    return state_path(ROOT if root is None else Path(root), BLOCKS)
-
-
-def load_blockers(root=None):
-    path = blocker_file(root)
-    if not path.is_file():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
-    blocks = data.get("blocks") if isinstance(data, dict) else None
-    if not isinstance(blocks, dict):
-        raise ValueError(f"{path} 须包含 blocks 对象")
-    result = {}
-    for sha, block in blocks.items():
-        if not isinstance(block, dict):
-            raise ValueError(f"{path} 的 {sha} 阻塞登记必须是对象")
-        result[fingerprint(sha, f"{path} 的阻塞登记 ")] = block
-    return result
-
-
-def save_blockers(blocks, root=None):
-    path = blocker_file(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = (json.dumps({"blocks": blocks}, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    replace_ledger(path, path.read_bytes() if path.exists() else None, payload, label="阻塞登记")
-    if path.read_bytes() != payload:
-        raise ValueError("阻塞登记写入后回读不一致，请核对")
 
 
 def iso_now():
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def block_action(action, args):
-    sha = fingerprint(args.sha256, "原件")
-    path = blocker_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lock = state_path(ROOT, path.with_name(f".{path.name}.lock"))
-    with lock.open("a+b") as stream:
-        lock_writer(stream, label="阻塞登记")
-        blocks = load_blockers()
-        if action == "block":
-            reason = (args.reason or "").strip()
-            if not reason:
-                raise ValueError("请提供具体的阻塞原因")
-            entry = {"kind": args.kind, "reason": reason, "since": args.since or iso_now()}
-            if args.verifier:
-                entry["verifier"] = args.verifier
-            if args.source_tree:
-                entry["source_tree_sha256"] = fingerprint(args.source_tree, "--source-tree ")
-            if args.evidence:
-                entry["evidence"] = [project_reference_text(value) for value in args.evidence]
-            changed = blocks.get(sha) != entry
-            blocks[sha] = entry
-            if changed:
-                save_blockers(blocks)
-            return {"sha256": sha, "blocked": entry, "changed": changed}
-        changed = sha in blocks
-        removed = blocks.pop(sha, None)
-        if changed:
-            save_blockers(blocks)
-        return {"sha256": sha, "blocked": None, "removed": removed, "changed": changed}
-
-
-def project_reference_text(value):
-    return material_path(ROOT, value).relative_to(ROOT).as_posix()
-
-
-def positive_hours(value):
-    try:
-        number = float(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError("TTL 须为小时数") from None
-    if number <= 0:
-        raise argparse.ArgumentTypeError("TTL 须为正数")
-    return number
-
-
-def ttl_seconds(args):
-    hours = getattr(args, "ttl_hours", None)
-    return DEFAULT_TTL_SECONDS if hours is None else float(hours) * 3600.0
-
-
 def round_gap(args, dispatch):
-    gap = (getattr(args, "gap", None) or "").strip()
-    if not gap:
-        gap = str((dispatch or {}).get("gap") or "").strip()
-    return gap or DEFAULT_GAP
+    return (args.gap or dispatch.get("gap") or "").strip() or DEFAULT_GAP
 
 
-def no_progress(records, gap, verifier):
-    completed = completed_records(records)
-    if not completed or not verifier:
-        return False
-    last = completed[-1]
-    return last["gap"] == gap and last["verifier"] == verifier
-
-
-def prior(sha256, *, root=None, ttl=DEFAULT_TTL_SECONDS):
-    """按完整原件指纹汇总历史派工、阻塞和上次交付指纹。"""
+def prior(sha256, *, root=None):
+    """Read historical reports and the last delivery fingerprint for the task card."""
     sha = fingerprint(sha256, "原件")
-    _, history = dispatch_scan(None, root=root, ttl=ttl)
-    records = ordered_records(history.get(sha, ()))
+    _, history = dispatch_scan(root=root)
+    records = sorted(history.get(sha, ()), key=lambda record: (record["mtime"], record["order"]))
     result = {
         "attempts": [
-            {"round": record["round"], "outcome": record["outcome"], "thread": record["thread"],
-             "report": record["report"], "gap": record["gap"]}
+            {key: record[key] for key in ("round", "outcome", "thread", "report", "gap")}
             for record in records
-            if record["outcome"] in RELEASED_OUTCOMES
-            or (record["stale"] and record["outcome"] not in RELEASED_OUTCOMES)
         ],
     }
     delivery = next((record["delivery_sha256"] for record in reversed(records)
                      if record["delivery_sha256"]), None)
     if delivery:
         result["last_delivery_sha256"] = delivery
-    blocker = load_blockers(root).get(sha)
-    if blocker:
-        result["blocked"] = blocker
     return result
 
 
-def assess_candidate(item, *, occupancy, history, blockers, gap, verifier, force_gap=False,
-                     current=(), reserved=(), include_stale=False,
-                     max_attempts=MAX_ATTEMPTS):
-    sha = item["sha256"]
-    records = history.get(sha, ())
-    attempts = attempt_count(records)
-    blocked = blockers.get(sha)
-    holder = occupancy.get(sha)
-    stale = stale_records(records)
-    reason = None
-    if blocked is not None:
-        reason = "blocked"
-    elif sha in reserved:
-        reason = "excluded"
-    elif sha in current:
-        reason = "registered"
-    elif attempts >= max_attempts:
-        reason = "attempt_cap"
-    elif not force_gap and no_progress(records, gap, verifier):
-        reason = "no_progress"
-    elif holder is not None:
-        reason = "occupied"
-    elif stale and not include_stale:
-        reason = "stale_occupied"
-    if holder is None and stale and reason is not None:
-        holder = stale[-1]
-    return {"sha256": sha, "name": item["name"], "status": item["status"],
-            "eligible": reason is None, "reason": reason, "holder": holder,
-            "blocked": blocked, "attempts": attempts}
+def assess_candidates(ledger):
+    occupancy, _ = dispatch_scan()
+    candidates = read_candidates(ledger)
+    entries = []
+    for item in candidates:
+        if item["status"] not in UNFINISHED:
+            continue
+        sha = item["sha256"]
+        holder = occupancy.get(sha)
+        reason = "occupied" if holder is not None else None
+        entries.append((item, reason, holder))
+    return len(candidates) - len(entries), entries
 
 
 def read_candidates(path, *, include_evidence=False):
@@ -674,57 +520,8 @@ def positive_count(value):
     return number
 
 
-def reason_summary(assessments):
-    counts = Counter(item["reason"] for item in assessments if not item["eligible"])
-    return "，".join(f"{reason} {count}" for reason, count in sorted(counts.items())) or "无可派件"
-
-
-def selection(args, dispatch, *, reserved=(), register=False, occupancy=None, history=None):
-    ttl = ttl_seconds(args)
-    scan_path = getattr(args, "dispatch", None)
-    if occupancy is None or history is None:
-        occupancy, history = dispatch_scan(scan_path, ttl=ttl)
-    excluded = {fingerprint(value, "--exclude ") for value in args.exclude}
-    excluded.update(reserved)
-    current = dispatch_fingerprints(dispatch)
-    gap = round_gap(args, dispatch)
-    verifier = table_verifier(dispatch)
-    force_gap = bool(getattr(args, "force_gap", False))
-    include_stale = bool(getattr(args, "include_stale", False))
-    blockers = load_blockers()
-    wanted = (args.status,) if args.status else UNFINISHED
-    assessments = []
-    candidates = {}
-    for item in read_candidates(args.ledger):
-        if item["status"] not in wanted:
-            continue
-        if args.sha256 is not None and item["sha256"] != args.sha256:
-            continue
-        candidates[item["sha256"]] = item
-        assessments.append(assess_candidate(
-            item, occupancy=occupancy, history=history, blockers=blockers, gap=gap,
-            verifier=verifier, force_gap=force_gap, current=current,
-            reserved=excluded, include_stale=include_stale))
-    available = [item for item in assessments if item["eligible"]]
-    if register:
-        count = getattr(args, "count", None)
-        if count is not None and len(available) < count:
-            raise ValueError(f"要求登记 {count} 件，当前仅有 {len(available)} 件可派（{reason_summary(assessments)}）")
-        chosen = random.sample(available, min(args.limit, len(available)))
-        items = [item | {"locations": candidates[item["sha256"]]["locations"]} for item in chosen]
-    else:
-        available.sort(key=lambda item: wanted.index(item["status"]))
-        shown = available if args.all else available[:args.limit]
-        items = [{**item, "reason": None} for item in shown]
-    return {
-        "status_filter": args.status,
-        "available": len(available),
-        "items": items,
-        "excluded": [{"sha256": item["sha256"], "name": item["name"], "reason": item["reason"],
-                      "holder": item["holder"]} for item in assessments if not item["eligible"]],
-        "reasons": dict(sorted(Counter(item["reason"] for item in assessments
-                                       if not item["eligible"]).items())),
-    }
+def exclusion_counts(entries):
+    return dict(sorted(Counter(reason for _, reason, _ in entries if reason).items()))
 
 
 def dispatch_path(value=None, *, root=ROOT):
@@ -769,25 +566,26 @@ def register(args):
         if dispatch.get("recheck_only"):
             raise ValueError("复验派工表只接续已登记原件，请用日常派工表选新件")
         prepared(dispatch)
-        ttl = ttl_seconds(args)
-        occupancy, history = dispatch_scan(path, ttl=ttl)
-        items = selection(args, dispatch, register=True,
-                          occupancy=occupancy, history=history)["items"]
-        if not items:
-            return {"dispatch": str(path), "items": []}
+        _, entries = assess_candidates(ledger)
+        available = [item for item, reason, _ in entries if reason is None]
+        if len(available) < args.count:
+            counts = exclusion_counts(entries)
+            reasons = "，".join(f"{reason} {count}" for reason, count in counts.items())
+            raise ValueError(f"要求登记 {args.count} 件，当前仅有 {len(available)} 件可派（{reasons or '无其他候选'}）")
+        items = random.sample(available, args.count)
 
         work_root = path.parent
         if dispatch.get("work_root") and work_path(ROOT, dispatch["work_root"]) != work_root:
             raise ValueError("2B 工作目录须为本轮派工表所在目录")
         dispatch.setdefault("work_root", work_root.relative_to(ROOT).as_posix())
-        dispatch["writeback_required"] = True
-
         gap = round_gap(args, dispatch)
         registered_at = iso_now()
+        legacy = [item for item in dispatch["items"] if not holds_reservation(dispatch, item)]
+        if legacy:
+            dispatch.setdefault("released_items", []).extend(legacy)
+            dispatch["items"] = [item for item in dispatch["items"] if holds_reservation(dispatch, item)]
+        dispatch["writeback_required"] = True
         for item in items:
-            records = history.get(item["sha256"], ())
-            completed = completed_records(records)
-            previous = completed[-1] if completed else None
             workdir = work_path(ROOT, work_root / item["sha256"])
             locations = item["locations"]
             if len(locations) == 1 or not any(loc["container_member"] for loc in locations):
@@ -800,72 +598,32 @@ def register(args):
             item.update(
                 workdir=workdir.relative_to(ROOT).as_posix(),
                 gap=gap,
-                attempt=attempt_count(records) + 1,
-                prior_report=previous["report"] if previous else None,
-                prior_gap=previous["gap"] if previous else None,
-                prior_delivery_sha256=previous["delivery_sha256"] if previous else None,
                 registered_at=registered_at,
             )
         dispatch["items"].extend(items)
         updated = (json.dumps(dispatch, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         replace_ledger(path, original, updated, label="派工表")
+        if path.read_bytes() != updated:
+            raise ValueError("派工表写入后回读不一致，请核对后再继续")
         return {"dispatch": str(path),
                 "items": [{"sha256": item["sha256"], "name": item["name"]} for item in items]}
 
 
-def audit_verifier(dispatch, args):
-    """已结案表或缺少身份的派工表不能代表现役验收器。"""
-    override = getattr(args, "verifier_tree", None)
-    if override:
-        return fingerprint(override, "--verifier-tree ")
-    if not dispatch or dispatch_is_closed(dispatch):
-        return None
-    return table_verifier(dispatch)
-
-
 def audit(args):
-    path = dispatch_path(args.dispatch)
-    ttl = ttl_seconds(args)
-    dispatch = load_dispatch(path) if path.is_file() else {}
-    occupancy, history = dispatch_scan(path, include_target=True, ttl=ttl)
-    blockers = load_blockers()
-    current = dispatch_fingerprints(dispatch) if dispatch else set()
-    reserved = {fingerprint(value, "--exclude ") for value in getattr(args, "exclude", ())}
-    gap = round_gap(args, dispatch)
-    verifier = audit_verifier(dispatch, args)
-    force_gap = bool(getattr(args, "force_gap", False))
-    include_stale = bool(getattr(args, "include_stale", False))
-    entries = []
-    for item in read_candidates(args.ledger):
-        if item["status"] not in UNFINISHED:
-            continue
-        verdict = assess_candidate(
-            item, occupancy=occupancy, history=history, blockers=blockers, gap=gap,
-            verifier=verifier, force_gap=force_gap, current=current,
-            reserved=reserved, include_stale=include_stale)
-        reason = verdict["reason"]
-        if reason is None and verifier is None and verdict["attempts"]:
-            reason = "no_progress_unknown"
-        entries.append({"sha": verdict["sha256"], "name": verdict["name"], "status": verdict["status"],
-                        "eligible": reason is None, "reason": reason,
-                        "holder": verdict["holder"], "blocked": verdict["blocked"],
-                        "attempts": verdict["attempts"],
-                        "stale": any(record["stale"] and record["outcome"] not in RELEASED_OUTCOMES
-                                     for record in history.get(verdict["sha256"], ()))})
-    ineligible = [entry for entry in entries if not entry["eligible"]]
+    passed, entries = assess_candidates(args.ledger)
+    reasons = exclusion_counts(entries)
+    ineligible = sum(reasons.values())
     return {
-        "dispatch": str(path),
-        "dispatch_round": dispatch.get("round"),
-        "dispatch_closed": bool(dispatch_is_closed(dispatch)) if dispatch else None,
-        "verifier_identity": verifier or "unknown",
-        "no_progress_guard": verifier is not None,
-        "gap": gap,
-        "ttl_hours": round(ttl / 3600.0, 2),
+        "passed": passed,
         "total": len(entries),
-        "eligible": len(entries) - len(ineligible),
-        "ineligible": len(ineligible),
-        "reasons": dict(sorted(Counter(entry["reason"] for entry in ineligible).items())),
-        "items": entries if getattr(args, "all", False) else ineligible,
+        "eligible": len(entries) - ineligible,
+        "ineligible": ineligible,
+        "reasons": reasons,
+        "items": [
+            {"sha": item["sha256"], "name": item["name"], "status": item["status"],
+             "eligible": reason is None, "reason": reason, "holder": holder}
+            for item, reason, holder in entries if args.all or reason is not None
+        ],
     }
 
 
@@ -894,8 +652,10 @@ def dispatch_action(action, args):
         dispatch = load_dispatch(path, original)
         history = dispatch.get("released_items", [])
         validate_dispatch(path, {"items": history})
-        active = [item for item in dispatch["items"] if item["sha256"].strip().lower() == sha]
+        matching = [item for item in dispatch["items"] if item["sha256"].strip().lower() == sha]
+        active = [item for item in matching if holds_reservation(dispatch, item)]
         past = [item for item in history if item["sha256"].strip().lower() == sha]
+        past.extend(item for item in matching if not holds_reservation(dispatch, item))
         if len(active) > 1 or not (active or past):
             raise ValueError(f"{path} 未找到唯一派工条目：{sha}")
         item = (active or past)[-1]
@@ -919,10 +679,21 @@ def dispatch_action(action, args):
                     item.update(threadId=thread, hostId=host)
                     changed = True
             else:
+                from aspen_batch_acceptance import native_path
+
                 report = report_reference(args.report)
                 if previous is not None:
-                    if args.outcome != "preparation-only" or previous.get("preparation_report") != report:
-                        raise ValueError("该聊天的占位已释放，结案类型或准备报告与既有记录不一致")
+                    if args.outcome == "preparation-only":
+                        matches_report = previous.get("preparation_report") == report
+                    else:
+                        matches_report = (
+                            previous.get("dispatch_outcome") == "completed"
+                            and previous.get("latest_report") == report
+                            and previous.get("latest_report_sha256")
+                            == hashlib.sha256(native_path(ROOT / report).read_bytes()).hexdigest()
+                        )
+                    if not matches_report:
+                        raise ValueError("该聊天的占位已释放，结案类型或报告与既有记录不一致")
                     item = previous
                 elif not active or owner != (thread, host):
                     raise ValueError("收件须匹配本件已登记的聊天和主机标识")
@@ -936,8 +707,6 @@ def dispatch_action(action, args):
                     dispatch.setdefault("released_items", history).append(item)
                     changed = True
                 else:
-                    from aspen_batch_acceptance import native_path
-
                     previous_report = item.get("latest_report")
                     report_sha = hashlib.sha256(native_path(ROOT / report).read_bytes()).hexdigest()
                     if previous_report == report and item.get("latest_report_sha256") not in (None, report_sha):
@@ -978,36 +747,12 @@ def action_args(action, argv):
         parser.error(str(error))
 
 
-def block_args(action, argv):
-    parser = argparse.ArgumentParser(prog=f"dsh_update_2b.py {action}")
-    parser.add_argument("sha256", help="被阻塞原件的完整 SHA-256")
-    if action == "block":
-        parser.add_argument("--reason", required=True, help="具体且可复核的阻塞原因")
-        parser.add_argument("--kind", default="verifier-capability", help="阻塞类别")
-        parser.add_argument("--verifier", help="固定验收器版本或身份")
-        parser.add_argument("--source-tree", help="固定验收器源码树 SHA-256")
-        parser.add_argument("--evidence", action="append", default=[], metavar="PATH", help="证据路径，可重复指定")
-        parser.add_argument("--since", help="阻塞起始时间，默认当前时间")
-    try:
-        return block_action(action, parser.parse_args(argv))
-    except (OSError, ValueError) as error:
-        parser.error(str(error))
-
-
 def audit_args(argv):
-    parser = argparse.ArgumentParser(prog="dsh_update_2b.py audit")
-    parser.add_argument("--dispatch", type=Path, default=DEFAULT_DISPATCH, help="用于判定无进展的派工表")
-    parser.add_argument("--ledger", type=Path, help="2B 工作台账 CSV")
-    parser.add_argument("--gap", help="拟用缺口，用于无进展判定")
-    parser.add_argument("--ttl-hours", type=positive_hours, help="占位有效期，默认 24 小时")
-    parser.add_argument("--force-gap", action="store_true", help="忽略无进展判定")
-    parser.add_argument("--include-stale", action="store_true", help="显式放行超过 TTL 仍未释放的占位")
-    parser.add_argument("--verifier-tree", help="显式提供现役验收器源码树 SHA-256")
-    parser.add_argument("--exclude", action="append", default=[], metavar="SHA256", help="额外排除一个原件，可重复指定")
+    parser = argparse.ArgumentParser(prog="dsh_update_2b.py audit", description="只读核对当前 2B 未通过件。")
     parser.add_argument("--all", action="store_true", help="同时列出可派件")
     args = parser.parse_args(argv)
     try:
-        args.ledger = ledger_path(ROOT, args.ledger)
+        args.ledger = ledger_path(ROOT)
         return audit(args)
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
@@ -1015,41 +760,16 @@ def audit_args(argv):
 
 def pick_args(argv):
     parser = argparse.ArgumentParser(
-        prog="dsh_update_2b.py pick", description="从当前 2B 选件，或按件数登记派工。")
-    parser.add_argument("count", nargs="?", type=positive_count, help="选件并登记的件数")
-    parser.add_argument("--status", choices=UNFINISHED, help="只选该状态，登记时默认从所有未通过状态随机抽取")
-    size = parser.add_mutually_exclusive_group()
-    size.add_argument("--limit", type=positive_count, help="旧入口最多返回的件数，默认 1")
-    size.add_argument("--all", action="store_true", help="返回全部符合条件的件")
-    parser.add_argument("--dispatch", type=Path, help=f"本轮派工表，登记时默认 {DEFAULT_DISPATCH.as_posix()}")
-    parser.add_argument("--register", action="store_true", help="沿用 --limit 的登记方式")
+        prog="dsh_update_2b.py pick", description="从未通过且无占位的 2B 原件中随机抽取并登记。")
+    parser.add_argument("count", type=positive_count, help="选件并登记的件数")
+    parser.add_argument("--dispatch", type=Path, default=DEFAULT_DISPATCH, help="已经准备的本轮派工表")
     parser.add_argument("--gap", help="登记时共同适用的本轮缺口或任务范围")
-    parser.add_argument("--force-gap", action="store_true", help="显式声明新证据，忽略无进展判定")
-    parser.add_argument("--ttl-hours", type=positive_hours, help="占位有效期，默认 24 小时")
-    parser.add_argument("--include-stale", action="store_true", help="显式放行超过 TTL 仍未释放的占位")
-    parser.add_argument("--sha256", help="只选这个完整原件 SHA-256")
-    parser.add_argument("--exclude", action="append", default=[], metavar="SHA256", help="额外排除一个原件，可重复指定")
-    parser.add_argument("--ledger", type=Path, help="2B 工作台账 CSV")
     args = parser.parse_args(argv)
-    if args.count is not None and (args.limit is not None or args.all):
-        parser.error("件数不能与 --limit 或 --all 同时使用")
-    if args.register and args.all:
-        parser.error("登记派工时请指定件数")
-    args.limit = args.count or args.limit or 1
-
     try:
-        args.ledger = ledger_path(ROOT, args.ledger)
-        if args.sha256 is not None:
-            args.sha256 = fingerprint(args.sha256, "--sha256 ")
-        if args.count is not None or args.register:
-            result = register(args)
-        else:
-            dispatch = load_dispatch(dispatch_path(args.dispatch)) if args.dispatch else {"items": []}
-            result = selection(args, dispatch)
+        args.ledger = ledger_path(ROOT)
+        return register(args)
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
-
-    emit(result)
 
 
 def emit(result):
@@ -1061,12 +781,10 @@ def main():
     action = argv[0] if argv else None
     if action in {"show", "bind", "receive"}:
         emit(action_args(action, argv[1:]))
-    elif action in {"block", "unblock"}:
-        emit(block_args(action, argv[1:]))
     elif action == "audit":
         emit(audit_args(argv[1:]))
     elif action == "pick":
-        pick_args(argv[1:])
+        emit(pick_args(argv[1:]))
     else:
         writeback_main(argv)
 
