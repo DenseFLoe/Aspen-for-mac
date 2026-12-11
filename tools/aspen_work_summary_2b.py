@@ -20,6 +20,11 @@ REPORT_DATE = re.compile(r"(?<!\d)(20\d{2})-?(\d{2})-?(\d{2})(?!\d)")
 SHA_DIRECTORY = re.compile(r"[0-9a-fA-F]{64}")
 ROLE_SECTIONS = {"controller": "主控派工", "item": "逐件执行", "review": "独立复核", "archive": "验收归档"}
 OPERATING_RULES = "docs/project-operating-rules-2b.md"
+STATIC_ACCEPTANCE = "docs/static-acceptance.md"
+SHARED_RULE_SECTIONS = {
+    STATIC_ACCEPTANCE: "一件怎么验",
+    "docs/reverse-execution-reference.md": "3.1 完成判定",
+}
 MARKDOWN_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)\s*$")
 MARKDOWN_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 MATERIAL_OVERVIEW_MAX_ENTRIES = 16
@@ -428,11 +433,18 @@ def card(args):
 def read_rule_section(reference, *, include_subsections=False):
     filename, separator, title = reference.partition("#")
     path = project_path(filename)
-    if path and (path == ROOT / "docs/project-operating-rules.md" or path == ROOT / "AGENTS.md"
-                 or path == ROOT / "docs/static-acceptance.md" or path == ROOT / "docs/reverse-execution-reference.md"):
-        raise ValueError("请使用 2B 工作线的规则和专项判据章节")
     if not separator or not title or not path or path.suffix.lower() != ".md":
         raise ValueError("规则章节请使用项目内 Markdown 路径#完整标题")
+    if path == ROOT / "docs/static-acceptance-2b.md" and title == SHARED_RULE_SECTIONS[STATIC_ACCEPTANCE]:
+        path = project_path(STATIC_ACCEPTANCE)
+        if not path:
+            raise ValueError("共用静态验收判据须位于项目内")
+    if path in {ROOT / "docs/project-operating-rules.md", ROOT / "AGENTS.md"}:
+        raise ValueError("请使用 2B 工作线的规则章节")
+    shared_title = SHARED_RULE_SECTIONS.get(path.relative_to(ROOT).as_posix())
+    if shared_title is not None and title != shared_title:
+        raise ValueError(f"2B 从该文档读取共用章节：{shared_title}")
+
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     headings = []
     fence = ""
@@ -454,7 +466,11 @@ def read_rule_section(reference, *, include_subsections=False):
     start, level, _ = headings[match]
     end = next((line for line, depth, _ in headings[match + 1:]
                 if not include_subsections or depth <= level), len(lines))
-    return "\n".join(lines[start:end]).rstrip()
+    section = "\n".join(lines[start:end]).rstrip()
+    if path == ROOT / STATIC_ACCEPTANCE:
+        section = section.replace("(project-operating-rules.md#生成逐件报告及同名说明)",
+                                  "(project-operating-rules-2b.md#生成逐件报告及同名说明)")
+    return section
 
 
 def show_role(args):

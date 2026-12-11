@@ -1,6 +1,6 @@
 # DSH 2B 子智能体逐件操作流程
 
-本入口处于待启用状态。当前仅使用隔离副本和合成数据演练。正式派工等待 2B 台账整备、专项工作要求和验收口径确定后另行启动。
+2B 面向独立登记的一批工作对象，完整沿用现行 2A 的逐件工作方法、目标和验收标准。2B 保持待启用，当前仅用隔离副本和合成数据演练。正式派工随台账整备及后续启用指令办理。
 
 DSH 或 Claude Code 主控从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary_2b.py role controller`。正常开工只读本页、该命令返回的[主控派工](docs/project-operating-rules-2b.md#主控派工)及当步脚本和调度工具的返回。遇明确报错、资料缺项或身份冲突时，按返回的路径和完整原件 SHA-256 定点扩读。逐件执行、独立复核和归档按任务卡和实际动作取各自的[角色章节](docs/project-operating-rules-2b.md#逐件派工与交接)。
 
@@ -16,7 +16,7 @@ DSH 或 Claude Code 主控从项目根运行 `py -3 -B -X utf8 tools/aspen_work_
 - 等待或收件失败时，用 `show` 和本端会话工具核对原任务，状态未清时保留占位。优先让原子智能体按本次增量续作，无法续用时按[接续和返修](docs/project-operating-rules-2b.md#接续和返修)派接手卡。收到 `tools/aspen_item_report_2b.py` 的交件 JSON 后，核对报告并用 `receive --report` 登记待验并腾出执行名额，保留原件占位，再生成[批次验收清单](逐文件逆向重建工具/工作进度与报告汇总/README-2b.md)。仅准备的实验使用共享规则的 `preparation-only` 条件。
 - 主控确认卡在固定验收器的能力缺口时，已完成的制作可冻结交件并登记待复验，其他可推进的件照常补位。同轮要先验材料齐备的件时，用 `batch-acceptance --ready-only`。换版时由主控确定复验件，再用 `tools/aspen_recheck_2b.py` 按原登记及冻结交付生成复验派工记录。[命令及收件规则](docs/project-operating-rules-2b.md#验收器受限时的收件和换版复验)
 - 按实际动作取[临时文件规则](docs/project-operating-rules-2b.md#本次任务的临时文件)。创建一次性文件前查登记，满足最后使用阶段的条件时查清理。仅在本件已登记一次性文件时随交件附清理任务标识。归档阶段的清理须等指纹回读成功。
-- 主控按本阶段确定的专项判据核验，可将具体核验工作交未参与制作的子智能体。适用的独立复核须按同一冻结交付单独留证。确认状态和材料分类后，从清单生成裁定、预检并归档。用同一归档回执回写 2B，并将审核过的材料范围交具备认证 GitHub 连接器的会话生成发布清单、预检、提交并回读。[运行逐件归档](docs/project-operating-rules-2b.md#运行逐件归档) · [回写和发布](docs/project-operating-rules-2b.md#回写和发布)
+- 主控按共用静态验收标准核验，可将具体核验工作交未参与制作的子智能体。适用的独立复核须按同一冻结交付单独留证。确认状态和材料分类后，从清单生成裁定、预检并归档。用同一归档回执回写 2B，并将审核过的材料范围交具备认证 GitHub 连接器的会话生成发布清单、预检、提交并回读。[静态验收](docs/static-acceptance-2b.md#一件怎么验) · [运行逐件归档](docs/project-operating-rules-2b.md#运行逐件归档) · [回写和发布](docs/project-operating-rules-2b.md#回写和发布)
 - 批量共享工具 Issue 按[工具 Issue 派工](docs/dsh-tool-issue-workflow-2b.md)处理。
 
 ## DSH 桌面调度入口
