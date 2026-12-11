@@ -12,7 +12,7 @@ import stat
 import sys
 import uuid
 
-from dsh_pick_items import fingerprint
+from dsh_update_2a import fingerprint
 from dsh_transfer_2b import ROOT, digest, entry_type, json_bytes, long_path, require
 
 

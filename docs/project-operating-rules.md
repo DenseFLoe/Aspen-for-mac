@@ -4,7 +4,7 @@
 
 ## 现阶段核心工作
 
-只从[2A 开发主账](../inventories/current/2A-需要逆向.csv)选件、派工和接续。按 2A 的验收状态选件，从逐件目录取归档和报告。按[静态验收要求](static-acceptance.md)开展工作。每次结束在[对应原文件名目录](<../逐文件逆向成果（2A）/00-README.md#每次工作结束留报告>)留新报告，按原件回写 A 的进度、验收状态和证据。
+只从[2A 开发主账](../工程台账/current/2A-需要逆向.csv)选件、派工和接续。按 2A 的验收状态选件，从逐件目录取归档和报告。按[静态验收要求](static-acceptance.md)开展工作。每次结束在[对应原文件名目录](<../逐文件逆向成果（2A）/00-README.md#每次工作结束留报告>)留新报告，按原件回写 A 的进度、验收状态和证据。
 
 ## 不可省略的约束
 
@@ -33,9 +33,9 @@
 
 ### 主控派工
 
-用户安排 macOS 本地逐件开发时，「按规矩开工」「按规定开发」默认走[Mac 持续调度](../逐文件逆向重建工具/README.md#本地主控默认操作)。默认十路，用户指定的并发数用 `--count` 设为持续目标与上限。每件收完立即补位，批次验收、归档、回写和发布完成后继续调度。只有用户明确要求单轮、固定件数、试跑或不补位时才加 `--once`。以下命令适用于 Windows 静态逆向。
-
 正常开工只读本执行端调度页、本节的 `role controller` 输出及当步脚本和调度工具的返回。静态验收判据、其他角色和阶段章节按实际动作读取。主控直接采用用户已为当前会话选定的模型和推理档位，无需再次检查、确认或回读。逐件执行、复验及独立评审等子任务的模型和推理档位由主控按任务难度和用户指令决定。明确报错、资料缺项或身份冲突时，先用返回的路径和完整原件 SHA-256 定位。追加搜索限定到具体文件或小目录，只取少量命中，证据不足再扩读相关段落。脚本源码、派工表正文和执行端安装资料用于具体问题排查。
+
+undefined
 
 每轮开工时从项目根运行准备脚本，再按实际空闲名额选件。两个命令传入同一派工表路径。
 
@@ -43,20 +43,29 @@
 $dispatch = '.local/codex-router/round-<轮次>/dispatch.json'
 py -3 -B -X utf8 tools/aspen_prepare_round.py --dispatch $dispatch
 if ($LASTEXITCODE) { throw '开工准备失败' }
-py -3 -B -X utf8 tools/dsh_pick_items.py 3 --dispatch $dispatch
+py -3 -B -X utf8 tools/dsh_update_2a.py pick 3 --dispatch $dispatch
 ~~~
 
 准备脚本从 GitHub 主干固定本轮提交，把验收器和目录外覆盖助手按原路径存到 `.local/aspen-verifier/<提交>/`，校验 Git blob 和 SHA-256。脚本实际启动 Python 3.11 或更新版本，核对固定依赖的版本和导入，再调用验收器自身的 `verifier_identity()`。全通过后一次写入派工表，记录主干提交、验收器入口、版本、文件及源码树指纹、解释器绝对路径和验收命令。需要指定解释器时给准备脚本加 `--python`。已有固定轮次重跑时核对同一提交和原指纹。检查失败时把脚本错误交主控处理。
 
-省略 `--dispatch` 时两个命令均使用 `.local/codex-router/dispatch.json`。也可使用 `work/<轮次>/dispatch.json`。补位只运行选件命令。选件脚本在同一写锁内重读当前 2A、2B 和本机派工表，按完整原件 SHA-256 排除已通过、2B、已登记及正在转入 2B 的原件，从其余原件中随机抽取，再一次落盘。自动核对范围包括 `.local/<轮次>/dispatch.json`、`work/<轮次>/dispatch.json`、`.local/codex-router/round-*/dispatch.json` 和项目根的 `dispatch.json`，含已结束轮次。各端新增原件统一走脚本。件数不足时取消整批登记。写锁忙时等当前操作结束后重试。
+省略 `--dispatch` 时两个命令均使用 `.local/codex-router/dispatch.json`。也可使用 `work/<轮次>/dispatch.json`。补位只运行选件命令。2A 台账的五种原件状态为「静态验收通过」「待静态验收」「静态验收未通过」「未成功」「尚无主干结论」。后四种进入正常候选池。选件脚本在同一写锁内重读 2A、2B 和派工表，按完整原件 SHA-256 排重，排除仍有实际占位及已属或正在转入 2B 的原件，从剩余候选中随机抽取指定数量，一次登记。件数不足时整批取消。自动核对项目根 `dispatch.json`、`.local/<轮次>/dispatch.json`、`work/<轮次>/dispatch.json` 和 `.local/codex-router/round-*/dispatch.json`。各执行端统一用此入口。写锁忙时等待当前操作结束后重试。
+
+派工占位保存在 `items`。主控正式收件后条目标记为 `received`，腾出执行名额，原件继续占位。回写及回读核验成功后，脚本将条目移入 `released_items`。旧表中的 `completed` 和 `preparation-only` 也属于历史。停派标记只关闭新增登记，执行及待裁定占位继续保护。报告、交付、失败原因、验收器能力缺口及后续建议写入原件自己的目录和逐件报告。历史派工和尝试次数供接续时查阅，未通过件解除占位后即可重新抽取。
+
+~~~powershell
+py -3 -B -X utf8 tools/dsh_update_2a.py audit
+py -3 -B -X utf8 tools/dsh_update_2a.py audit --all
+~~~
+
+只读审计与随机选件使用同一资格判定。`passed` 统计已通过原件，`total` 统计未通过原件，`eligible` 和 `ineligible` 给出未通过件中的可派数和排除数。默认列出排除项，`--all` 同时列出可派件。排除原因包括 `occupied`（有占位）、`license`（已属 2B）和 `pending_2b`（转入 2B 的事务在途）。占位附派工表路径、派工状态和已登记的聊天标识，表龄仅供核对。
 
 选件返回一行 JSON。取 `dispatch` 和 `items` 中本次新增的完整 `sha256`、`name`，套用[标准逐件派工提示](#标准逐件派工提示)。执行方用 `card` 领卡。批次已积压候选时，优先安排验收名额。
 
-多个原件复现同一工具缺陷、交付模板错误或验收限制时，暂停按原路线补派受影响的同类件。已在跑的任务保留现场，请执行方交回原件与交付指纹、可复现命令和回执。用空出的名额验证代表件、修工具或安排返修，其他可推进的任务照常调度。代表件复验确认修法有效后再扩大派工。涉及判定的改动按[验收器更新的独立评审](#验收器更新的独立评审)处理。
+多个原件复现同一工具缺陷、交付模板错误或验收限制时，已在跑的任务保留现场，在各自报告记录原件与交付指纹、可复现命令和回执。主控可用空出的名额修工具或安排返修。涉及判定的改动按[验收器更新的独立评审](#验收器更新的独立评审)处理。
 
 #### 验收器受限时的收件和换版复验
 
-主控根据固定版回执或工具日志、复现命令和交付证据确认卡点。实证指向交付缺口时按原流程返修。确认当前固定验收器的能力缺口阻断正式验收时，继续可以独立推进的制作，已完成的制作可冻结交件。逐件报告记录原件及交付完整指纹、固定验收器身份、回执或错误日志、已确认卡点和复验条件。执行方结束后按[正常收件](#回填核对与释放占位)登记报告、释放执行名额。整件结论无法确认的保留待验，其他可推进的件照常补位和验收。相同冻结输入在同一固定版复现卡点后，后续复验等条件变化再安排。
+主控根据固定版回执或工具日志、复现命令和交付证据确认卡点。实证指向交付缺口时按原流程返修。确认当前固定验收器的能力缺口阻断正式验收时，继续可以独立推进的制作，已完成的制作可冻结交件。逐件报告记录原件及交付完整指纹、固定验收器身份、回执或错误日志、已确认卡点和复验条件。执行方结束后按[正常收件](#回填核对与释放占位)登记报告、释放执行名额。整件结论无法确认的保留待验，其他可推进的件照常补位和验收。复验所需的条件变化写入逐件报告。
 
 若同轮有缺少有效回执的条目，可在原派工表下先验材料齐备的件。`--ready-only` 逐件执行现有核验，把可送归档的件写入同目录的新清单，其余件列在清单的 `blocked` 中，附完整原件 SHA-256 和原因。没有可验的件时，命令报告卡点并停止生成。后续收件仍按原派工表登记。
 
@@ -65,7 +74,7 @@ $checklist = Join-Path (Split-Path -Parent $dispatch) ('batch-acceptance-ready-'
 py -3 -B -X utf8 tools/aspen_work_summary.py batch-acceptance --dispatch $dispatch --output $checklist --ready-only
 ~~~
 
-新版经独立评审通过并可从主干固定后，主控为本次复验准备单独的派工表。`$sha` 用主控选定的已正式收件原件的完整 SHA-256。可以重复传 `--sha256` 一次登记多件，也可先加 `--dry-run` 核对。脚本核对原报告、现行 2A/2B、冻结交付及新旧验收器身份，登记原任务关系和新工作目录。旧轮正式收件即使缺少回执，只要同一冻结交付已在逐件报告及归档材料中绑定指纹，仍可登记复验。
+新版经独立评审通过并可从主干固定后，主控为本次复验准备单独的派工表。新流程下原派工须先回写 2A 并移入历史。确认需换版且因固定验收器能力缺口无法生成正式归档回执时，主控可依据已核对的报告，用 `--sha256 $sha --status 待静态验收 --report $report --dispatch $dispatch` 回写待验裁定。随后可准备复验轮次。可以重复传 `--sha256` 一次登记多件，提交前可加 `--dry-run`。脚本核对原报告、现行 2A/2B、冻结交付及新旧验收器身份。旧表中的 `completed` 收件记录也可作为复验来源。
 
 ~~~powershell
 $recheck = 'work/<复验轮次>/dispatch.json'
@@ -81,16 +90,17 @@ py -3 -B -X utf8 tools/aspen_recheck.py --source $dispatch --dispatch $recheck -
 `$dispatch` 沿用本轮派工表，`$sha` 用本件完整原件指纹。按本执行端调度页核实 `$threadId` 和 `$hostId`。创建结果若只给出排队标识，等实际聊天可查后再回填。派工表通过下列命令操作，每次只返回本件一行 JSON。
 
 ~~~powershell
-py -3 -B -X utf8 tools/dsh_pick_items.py bind $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId
-py -3 -B -X utf8 tools/dsh_pick_items.py show $sha --dispatch $dispatch
-py -3 -B -X utf8 tools/dsh_pick_items.py release $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId --outcome completed --report $report
-py -3 -B -X utf8 tools/dsh_pick_items.py release $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId --outcome preparation-only --report $report
+py -3 -B -X utf8 tools/dsh_update_2a.py bind $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId
+py -3 -B -X utf8 tools/dsh_update_2a.py show $sha --dispatch $dispatch
+py -3 -B -X utf8 tools/dsh_update_2a.py receive $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId --report $report
+py -3 -B -X utf8 tools/dsh_update_2a.py receive $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId --outcome preparation-only --report $report
 ~~~
 
 - **投递成功**：用 `bind` 回填。读取 JSON 中的 `state: bound` 和聊天、主机标识。相同绑定可重试，已有其他标识时脚本拒绝覆盖。
 - **投递状态不明**：保留占位，用 `show` 查本件。`reserved` 表示尚未回填完整标识，不能据此判断是否已投递。按本端调度核对原聊天。确认已投递就回填原聊天，确认未创建才复用这条登记投递。状态仍不明时继续保留，禁止另开同件聊天。接续和返修复用原登记。
-- **正常收件**：确认工作者已结束并核对其正式报告后，用 `completed` 释放执行名额。脚本填入报告并保留原登记供批次验收、返修及跨轮次排重。待验与正式结案分开。原聊天返修再次交件且报告路径变更时，先用 `show` 读取 `report`，再在 `release` 加 `--previous-report` 传入该值。
-- **仅准备的实验结束**：确认工作者已停止，且无正式交付、回编或验收，核对准备报告后用 `preparation-only`。脚本保留试跑记录，释放选件占位，使本件以后可正常选派。实验报告不进入批次验收。两种释放都不回写正式台账，也不删除文件。
+- **正常收件**：确认工作者已结束并核对正式报告后，用 `receive` 记报告路径和 SHA-256，读取返回的 `state: received`。执行名额已腾出，原件继续占位并待验。返修换报告时先用 `show` 读取 `report`，再给 `receive` 传 `--previous-report` 原值。
+- **仅准备的实验结束**：确认工作者已停止，且无正式交付、回编或验收，核对准备报告后用 `receive --outcome preparation-only`。该试跑记录直接移入历史，不作为正式收件或 2A 回写。
+- **结案后的重派**：正式占位随 2A 回写与回读核验解除。未通过件解除占位后即可重新参与随机抽取，任务卡 `evidence.prior` 汇总 2A 和历史材料。
 
 准备创建一次性文件时查[登记一次性文件](#登记一次性文件)，满足最后使用阶段的清理条件时查[清理已登记文件](#清理已登记文件)。只有本件已登记一次性文件时，交件才附清理任务标识。归档阶段的清理须等指纹回读成功。正式报告、交付及复跑证据按原规则保留。
 
@@ -107,6 +117,8 @@ py -3 -B -X utf8 tools/dsh_pick_items.py release $sha --dispatch $dispatch --thr
 ### 逐件执行
 
 从项目根领卡，再取逐件段落。按 `evidence.report` 读取本件已有报告，按卡内证据和缺口开工。
+
+查看历史阶段成果中的生成器用法时，先读源码或随附说明，确认脚本确实解析 `--help`。需要复跑时，先确认输出路径，将工作根和输出放在本轮本件目录。脚本若把输出写死在历史阶段目录，先复制到本轮本件目录并调整输出路径，再执行。
 
 ~~~powershell
 py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch
@@ -266,17 +278,17 @@ if ($LASTEXITCODE) { throw '清理停止，请按输出核对' }
 
 ### 接续和返修
 
-按完整原件 SHA-256 优先续用原聊天或子智能体。续作消息给本次缺口、相应证据、需复验项目和通过条件。交付、工具或工作目录有变化时，给变化后的路径和指纹。交付返修且沿用同一固定验收器时，回原批次复验。验收器换版时按[换版复验流程](#验收器受限时的收件和换版复验)另立复验批次。需要换人时，更新本次派工行的缺口与已有证据，发派工表路径和完整 SHA-256 供接手方领卡，记录前后任务关系。
+按完整原件 SHA-256 优先续用原聊天或子智能体。续作消息给本次缺口、相应证据、需复验项目和通过条件。交付、工具或工作目录有变化时，给变化后的路径和指纹。交付返修且沿用同一固定验收器时，回原批次复验。结案释放占位后，未通过件可再次随机选中并派给独立工作者。任务卡 `evidence.prior` 提供历史派工和交付线索。验收器换版时按[换版复验流程](#验收器受限时的收件和换版复验)另立复验批次。需要换人时，更新本次派工行的缺口与已有证据，发派工表路径和完整 SHA-256 供接手方领卡，记录前后任务关系。
 
 执行名额和结案分开登记。只报待验或提前退出时，从已落盘证据决定续作、复验或真实阻塞。持续收件到通过确认、无可执行下一步或达到本轮停止条件。工具修复另目录交付改动和验证结果，影响判定的改动按项目要求送独立双评审，通过后在后续轮次启用。本轮继续用固定版本。
 
 ### 回写和发布
 
-主控核对裁定后运行 `py -3 -B -X utf8 tools/dsh_update_2a.py --archive $archiveReceipt`。脚本从[逐件归档回执](#运行逐件归档)校验并继承原件指纹、裁定、正式报告和归档目录。预览加 `--dry-run`。
+主控核对裁定后运行 `py -3 -B -X utf8 tools/dsh_update_2a.py --archive $archiveReceipt --dispatch $dispatch`。脚本校验归档执行回执，并核对原派工表内的完整原件 SHA-256 和正式收件报告指纹。预览加 `--dry-run`。没有派工占位的独立台账修正可省略 `--dispatch`。
 
-正式回写在写锁内重读落盘 2A，核对全部匹配行的数量、状态、报告路径（`状态来源`）、归档路径（`文件夹`）及整份台账的 SHA-256。省略 `--folder` 时按各行原有路径核对。即使本次无字段变化，也执行落盘核对。
+正式回写在写锁内重读落盘 2A，核对全部匹配行的数量、状态、报告路径（`状态来源`）、归档路径（`文件夹`）及整份台账的 SHA-256。省略 `--folder` 时按各行原有路径核对。即使本次无字段变化，也执行落盘核对。 2A 回读成功后，脚本才把本件从 `items` 移到 `released_items`，历史记录保留裁定和报告指纹。同一回写中途失败时用原命令和原归档回执重试。台账已经落盘时，重试会先回读核验，再释放对应的未结束占位。旧命令的重试只确认其原裁定，后续派工继续占位。
 
-主控直接读取脚本的 JSON。`verification` 为 `passed` 表示核对通过，`archive_folders` 按匹配行顺序列出归档路径，`ledger_sha256_after` 为实读台账指纹，无需重复手动查表。预览输出 `not_run` 和拟写指纹。落盘核对失败时，脚本报告原因并以非零状态退出，主控处理错误后再办发布。保留在途任务和复跑材料，按[保护约束](#不可省略的约束)核对清理范围。
+主控直接读取脚本的 JSON。`verification` 为 `passed` 表示核对通过，`archive_folders` 按匹配行顺序列出归档路径，`ledger_sha256_after` 为实读台账指纹，`dispatch_state` 为 `released` 或 `already_released` 表示本件已解除占位；两项均可从同一条回执核对。预览输出 `not_run` 和拟写指纹。落盘核对失败时，脚本报告原因并以非零状态退出，主控处理错误后再办发布。保留在途任务和复跑材料，按[保护约束](#不可省略的约束)核对清理范围。
 
 本轮有新通过件时，在回写后、结案前按[仓库工作流](#仓库工作流)发布。主控审核归档回执里的材料范围，脚本从正式归档和 GitHub `main` 生成发布清单。用 `dryRun: true` 核查目标分支、差异、指纹和范围，再以 `dryRun: false` 提交。已发布的相同交付按指纹引用。回读分支、提交和成果清单后记入批次报告。连接器失败时保留本地交付，记录具体阻塞。[发布清单与命令](../逐文件逆向重建工具/GitHub发布/README.md)
 

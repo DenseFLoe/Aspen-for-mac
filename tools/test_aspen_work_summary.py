@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 import aspen_work_summary as summary
 import aspen_prepare_round as preparation
-import dsh_pick_items as picker
+import dsh_update_2a as picker
 
 
 class TaskCardTests(unittest.TestCase):
@@ -175,6 +175,8 @@ class TaskCardTests(unittest.TestCase):
         self.assertEqual(card["evidence"], {
             "report": report, "source_packages": [package], "stage_results": [stage],
             "rebuilt": [rebuilt], "historical_archive": historic, "supplemental_evidence": [older],
+            "prior": {"2a_status": "待静态验收", "folder": archive, "status_source": "当前记录",
+                      "attempts": []},
             "material_overview": {
                 "directories": {
                     stage: ["candidate.zip"],
@@ -224,6 +226,48 @@ class TaskCardTests(unittest.TestCase):
         self.assertLessEqual(len(summary.compact_json(overview).encode("utf-8")),
                              summary.MATERIAL_OVERVIEW_MAX_BYTES)
 
+    def test_card_prior_summarizes_history_blocker_and_last_delivery(self):
+        self.record.update({"状态": "静态验收未通过", "状态来源": "2026-12-09 复验报告",
+                            "文件夹": "逐文件逆向成果（2A）/sample.dll"})
+        self.write_table(self.table, [self.record])
+        self.write("work/old/dispatch.json", json.dumps({
+            "round": "2026-12-09-old",
+            "items": [
+                {"sha256": self.sha, "name": "sample.dll", "dispatch_outcome": "completed",
+                 "threadId": "chat-old", "hostId": "local", "gap": "旧缺口",
+                 "latest_report": "work/old/report.md", "delivery_sha256": "c" * 64},
+                {"sha256": self.other_sha, "name": "sample.dll", "dispatch_outcome": "completed",
+                 "threadId": "chat-other", "hostId": "local", "gap": "别的缺口"},
+                {"sha256": self.sha, "name": "sample.dll", "dispatch_outcome": "preparation-only",
+                 "threadId": "chat-prep", "hostId": "local",
+                 "preparation_report": "work/old/preparation.md"},
+            ],
+            "verifier_identity": {"source_tree_sha256": "e" * 64},
+        }))
+        blocked = {"kind": "verifier-capability", "verifier": "1.12",
+                   "reason": "MAX_LINES 65536 < 459,165", "source_tree_sha256": "f" * 64,
+                   "evidence": ["work/old/item.json"], "since": "2026-12-10T22:30:00+08:00"}
+        self.write(".local/verifier-blocked.json", json.dumps({"blocks": {self.sha: blocked}}))
+
+        prior = self.card()["evidence"]["prior"]
+
+        self.assertEqual(prior, {
+            "2a_status": "静态验收未通过",
+            "folder": "逐文件逆向成果（2A）/sample.dll",
+            "status_source": "2026-12-09 复验报告",
+            "attempts": [
+                {"round": "2026-12-09-old", "outcome": "completed", "thread": "chat-old",
+                 "report": "work/old/report.md", "gap": "旧缺口"},
+                {"round": "2026-12-09-old", "outcome": "preparation-only", "thread": "chat-prep",
+                 "report": "work/old/preparation.md", "gap": None},
+            ],
+            "last_delivery_sha256": "c" * 64,
+        })
+
+    def test_card_prior_without_history_keeps_2a_status(self):
+        self.assertEqual(self.card()["evidence"]["prior"],
+                         {"2a_status": "待静态验收", "status_source": "当前记录", "attempts": []})
+
     def test_register_then_read_verified_card(self):
         from argparse import Namespace
 
@@ -231,10 +275,11 @@ class TaskCardTests(unittest.TestCase):
         config.update(items=[], work_root="work")
         self.dispatch.write_text(json.dumps(config), encoding="utf-8")
         args = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
-                         gap="核对归档差异", status=None, sha256=self.sha, exclude=[], all=False, limit=1)
+                         gap="核对归档差异", count=1)
         with patch.object(picker, "ROOT", self.root):
             self.assertEqual(picker.register(args)["items"], [{"sha256": self.sha, "name": "sample.dll"}])
-            self.assertEqual(picker.register(args)["items"], [])
+            with self.assertRaisesRegex(ValueError, "当前仅有 0 件"):
+                picker.register(args)
         card = summary.task_card(self.sha, self.dispatch, table=self.table, licenses=self.licenses, index=self.index)
         self.assertEqual(card["verifier"]["startup_preparation"]["status"], "passed")
         self.assertEqual(card["verifier"]["readme"],
@@ -254,16 +299,18 @@ class TaskCardTests(unittest.TestCase):
 
         other = {**self.record, "原件SHA256": self.other_sha, "状态": "尚无主干结论"}
         self.write_table(self.table, [self.record, other])
-        self.write("work/old/dispatch.json", json.dumps({"state": "closed", "items": [self.task]}))
+        self.write("work/old/dispatch.json", json.dumps({
+            "round": "old-round", "items": [{**self.task, "threadId": "chat", "hostId": "local"}],
+            "verifier_identity": {"source_tree_sha256": "e" * 64}}))
         self.prepared_dispatch([])
         original = self.dispatch.read_bytes()
         args = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
-                         gap=None, status=None, sha256=None, exclude=[], all=False, limit=2, count=2)
+                         gap=None, count=2)
         with patch.object(picker, "ROOT", self.root):
             with self.assertRaisesRegex(ValueError, "当前仅有 1 件"):
                 picker.register(args)
             self.assertEqual(self.dispatch.read_bytes(), original)
-            args.count = args.limit = 1
+            args.count = 1
             self.assertEqual(picker.register(args)["items"],
                              [{"sha256": self.other_sha, "name": "sample.dll"}])
             with self.assertRaisesRegex(ValueError, "当前仅有 0 件"):
@@ -291,11 +338,11 @@ class TaskCardTests(unittest.TestCase):
         report = self.write("work/one/result.md")
         newer = self.write("work/one/retry.md")
         args = Namespace(dispatch=self.dispatch, sha256=self.sha.upper(), thread_id="chat", host_id="local",
-                         outcome="completed", report=report, previous_report=None)
+                         outcome="received", report=report, previous_report=None)
         with patch.object(picker, "ROOT", self.root):
             self.assertEqual(picker.dispatch_action("show", args)["state"], "reserved")
             with self.assertRaisesRegex(ValueError, "聊天和主机标识"):
-                picker.dispatch_action("release", args)
+                picker.dispatch_action("receive", args)
             self.assertEqual(picker.dispatch_action("bind", args)["state"], "bound")
             saved = self.dispatch.read_bytes()
             self.assertFalse(picker.dispatch_action("bind", args)["changed"])
@@ -304,20 +351,19 @@ class TaskCardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "其他派工条目"):
                 picker.dispatch_action("bind", Namespace(**{**vars(args), "sha256": self.other_sha}))
             self.assertEqual(self.dispatch.read_bytes(), saved)
-            released = picker.dispatch_action("release", args)
-            self.assertEqual((released["state"], released["report"]), ("completed", "work/one/result.md"))
-            self.assertFalse(picker.dispatch_action("release", args)["changed"])
-            self.assertEqual(picker.dispatch_fingerprints(picker.load_dispatch(self.dispatch)),
-                             {self.sha, self.other_sha})
+            released = picker.dispatch_action("receive", args)
+            self.assertEqual((released["state"], released["report"]), ("received", "work/one/result.md"))
+            self.assertFalse(picker.dispatch_action("receive", args)["changed"])
+            self.assertEqual(set(picker.dispatch_scan()[0]), {self.sha, self.other_sha})
             with self.assertRaisesRegex(ValueError, "已有正式收件"):
-                picker.dispatch_action("release", Namespace(**{**vars(args), "outcome": "preparation-only"}))
+                picker.dispatch_action("receive", Namespace(**{**vars(args), "outcome": "preparation-only"}))
             replacing = Namespace(**{**vars(args), "report": newer})
             with self.assertRaisesRegex(ValueError, "previous-report"):
-                picker.dispatch_action("release", replacing)
+                picker.dispatch_action("receive", replacing)
             replacing.previous_report = released["report"]
-            self.assertEqual(picker.dispatch_action("release", replacing)["report"], "work/one/retry.md")
+            self.assertEqual(picker.dispatch_action("receive", replacing)["report"], "work/one/retry.md")
             with self.assertRaisesRegex(ValueError, "previous-report"):
-                picker.dispatch_action("release", args)
+                picker.dispatch_action("receive", args)
         saved = picker.load_dispatch(self.dispatch)
         self.assertEqual(saved["items"][1], config["items"][1])
         self.assertEqual(saved["startup_preparation"], config["startup_preparation"])
@@ -328,17 +374,17 @@ class TaskCardTests(unittest.TestCase):
         args = Namespace(dispatch=self.dispatch, sha256=self.sha, thread_id="experiment", host_id="local",
                          outcome="preparation-only", report=report, previous_report=None)
         pick = Namespace(dispatch=self.dispatch, ledger=self.table, licenses=self.licenses,
-                         gap=None, status=None, sha256=self.sha, exclude=[], all=False, limit=1, count=1)
+                         gap=None, count=1)
         ledger, licenses = self.table.read_bytes(), self.licenses.read_bytes()
         with patch.object(picker, "ROOT", self.root):
             picker.dispatch_action("bind", args)
             with self.assertRaisesRegex(ValueError, "当前仅有 0 件"):
                 picker.register(pick)
-            self.assertEqual(picker.dispatch_action("release", args)["state"], "preparation-only")
+            self.assertEqual(picker.dispatch_action("receive", args)["state"], "preparation-only")
             self.assertEqual(picker.dispatch_action("show", args)["report"], "work/one/preparation.md")
-            self.assertEqual(picker.registered_elsewhere(self.root / "work/next/dispatch.json"), set())
+            self.assertNotIn(self.sha, picker.dispatch_scan()[0])
             self.assertEqual(picker.register(pick)["items"][0]["sha256"], self.sha)
-            self.assertFalse(picker.dispatch_action("release", args)["changed"])
+            self.assertFalse(picker.dispatch_action("receive", args)["changed"])
             self.assertEqual(picker.dispatch_action("show", args)["state"], "reserved")
             with self.assertRaisesRegex(ValueError, "占位已释放"):
                 picker.dispatch_action("bind", args)

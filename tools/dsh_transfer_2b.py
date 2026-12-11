@@ -17,7 +17,7 @@ import tempfile
 import zipfile
 
 from aspen_work_summary import check_original
-from dsh_pick_items import fingerprint
+from dsh_update_2a import fingerprint
 from dsh_update_2a import TRANSFER_JOURNALS, lock_writer, replace_ledger
 
 

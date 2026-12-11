@@ -13,7 +13,7 @@ import sys
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from dsh_pick_items import ROOT, dispatch_path, load_dispatch, require_open_dispatch
+from dsh_update_2a import ROOT, dispatch_path, load_dispatch, require_open_dispatch
 from dsh_update_2a import lock_writer, replace_ledger
 
 

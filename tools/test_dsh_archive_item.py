@@ -144,7 +144,8 @@ class ArchiveItemTests(unittest.TestCase):
             "name": "sample.dll", "product": "Plus", "original_path": "install/sample.dll",
             "sha256": self.original_sha, "workdir": "work", "independent_review": ["work/review.md"],
         }]}
-        write_json("work/dispatch.json", dispatch)
+        dispatch_path = "work/fixture-batch/dispatch.json"
+        write_json(dispatch_path, dispatch)
         self.write("work/review.md", b"independent review")
         delivery = self.decision["materials"][-1]
         delivery_path = delivery["path"]
@@ -171,12 +172,17 @@ class ArchiveItemTests(unittest.TestCase):
                 "summary": {"status": "pass"}, "verify_exit": 0,
             })
         report = generate(self.root, SimpleNamespace(
-            sha256=self.original_sha, dispatch="work/dispatch.json", manifest="work/materials.json",
+            sha256=self.original_sha, dispatch=dispatch_path, manifest="work/materials.json",
             narrative="work/narrative.json", receipt=[input_receipt],
         ))
-        dispatch["items"][0]["latest_report"] = report["report"]
-        write_json("work/dispatch.json", dispatch)
-        write_checklist(self.root, "work/dispatch.json", "work/checklist.json")
+        dispatch["items"][0].update(threadId="fixture-worker", hostId="local")
+        write_json(dispatch_path, dispatch)
+        with patch.object(dsh_update_2a, "ROOT", self.root.resolve()):
+            dsh_update_2a.dispatch_action("receive", SimpleNamespace(
+                dispatch=dispatch_path, sha256=self.original_sha, thread_id="fixture-worker", host_id="local",
+                outcome="received", report=self.root / report["report"], previous_report=None,
+            ))
+        write_checklist(self.root, dispatch_path, "work/checklist.json")
         self.cli("--prepare", "--checklist", "work/checklist.json", "--status", archive.PASSED,
                  "--classify", "0=source")
         plan = self.cli("--dry-run")
@@ -191,8 +197,13 @@ class ArchiveItemTests(unittest.TestCase):
             archive.publication_files(self.root, scope)
         ledger = self.root / LEDGERS[0] / archive.A_CSV
         with patch.object(dsh_update_2a, "ROOT", self.root.resolve()), patch.object(
-                sys, "argv", ["update", "--archive", "work/archive.json"]):
+                dsh_update_2a, "DEFAULT_LEDGER", ledger), patch.object(
+                sys, "argv", ["update", "--archive", "work/archive.json", "--dispatch", dispatch_path]):
             dsh_update_2a.main()
+        closed = dsh_update_2a.load_dispatch(self.root / dispatch_path)
+        self.assertEqual(closed["items"], [])
+        item, = closed["released_items"]
+        self.assertEqual(item["2a_writeback"]["report_sha256"], readback["materials"][indices["report"]]["sha256"])
         return readback, indices, scope, ledger, delivery_path
 
     def test_checklist_drives_archive_writeback_and_publication(self):
