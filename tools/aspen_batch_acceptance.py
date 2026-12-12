@@ -321,6 +321,8 @@ class Batch:
 
     def item(self, row, indexed, original_sha, verifier, batch):
         report_path, report, material = self.read_report(row, indexed, original_sha, batch)
+        reconcile("收件报告 SHA-256", [("派工表", row.get("latest_report_sha256")),
+                                     ("报告实算", self.file_hash(report_path))], fingerprint)
         receipts = report.get("receipts")
         receipt_sources = (dispatch_references(row, indexed, "receipt", "latest_receipt")
                            + aliases(report, "逐件报告", "receipt"))
@@ -380,7 +382,7 @@ class Batch:
                 raise ValueError("归档材料未登记 DSH 运行回执") from None
             reconcile("DSH 运行回执指纹", [("归档材料", run_expected), ("实算", self.file_hash(run_path))])
             _, checked_receipt, checked_sha, archive_sha, _ = read_dsh_receipt(
-                self.root, Path(self.reference(run_path)), run, original_sha,
+                native_path(self.root), Path(self.reference(run_path)), run, original_sha,
                 {PureWindowsPath(self.reference(path)): sha for path, sha in registered})
             if self.path(checked_receipt.as_posix()) != receipt_path or checked_sha != receipt_sha:
                 raise ValueError("DSH 原始回执与所选回执不符")

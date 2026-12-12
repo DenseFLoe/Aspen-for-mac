@@ -6,9 +6,12 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
+from aspen_batch_acceptance import Batch, ordinary_path
 from aspen_item_report import generate
+import dsh_update_2a as picker
 from dsh_archive_item import A_CSV, B_CSV, material_identity, run
 from dsh_transfer_2b import LEDGERS, digest, long_path
 
@@ -17,7 +20,7 @@ class ItemReportTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(dir=long_path(Path(tempfile.gettempdir())))
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()
         self.sha = digest(b"original")
         self.write("install/sample.dll", b"original")
         self.write("work/item/source/source.c", b"source")
@@ -30,7 +33,7 @@ class ItemReportTests(unittest.TestCase):
                 writer = csv.DictWriter(stream, record)
                 writer.writeheader()
                 writer.writerow(record)
-        self.verifier = {"version": "1.11", "source_tree_sha256": "1" * 64}
+        self.verifier = {"version": "1.11", "source_tree_sha256": "1" * 64, "unavailable_files": []}
         self.location = {"name": "sample.dll", "product": "Plus", "original_path": "install/sample.dll"}
         self.item = {"name": "sample.dll", "sha256": self.sha, "workdir": "work/item",
                      "locations": [self.location]}
@@ -41,6 +44,7 @@ class ItemReportTests(unittest.TestCase):
         ]})
         self.receipt = {"scope": "whole_item_static", "status": "inconclusive", "expected_sha256": self.sha,
                         "observed_sha256": self.sha, "checks": [], "delivery_sha256": self.delivery_sha,
+                        "delivery_files": 1,
                         "findings": [{"code": "whole_item_proof_outstanding"}], "verifier": self.verifier}
         self.write_json("work/item/receipt.json", self.receipt)
         self.narrative = dict(changes="补充源码", analysis="材料待核", gaps="缺少覆盖证据", next_steps="补证后复验")
@@ -121,10 +125,115 @@ class ItemReportTests(unittest.TestCase):
         another = "work/item/second-run/receipt.json"
         self.write_json(another, self.receipt | {"status": "fail", "findings": [{"code": "test_mismatch"}]})
         self.args.receipt.append(another)
+        with self.assertRaisesRegex(ValueError, "--primary-receipt"):
+            generate(self.root, self.args)
+        self.args.primary_receipt = "receipt.json"
+        with self.assertRaisesRegex(ValueError, "--primary-receipt"):
+            generate(self.root, self.args)
+        self.args.primary_receipt = self.args.receipt[0]
         generated = generate(self.root, self.args)
+        self.assertEqual(generated["primary_receipt"], self.args.receipt[0])
+        self.item["latest_report"] = generated["report"]
+        self.save_dispatch()
+        batch = Batch(self.root).collect(self.args.dispatch, ready_only=True)
+        self.assertEqual(batch["receipt_counts"]["inconclusive"], 1)
         self.assertEqual([entry["status"] for entry in generated["receipts"]], ["inconclusive", "fail"])
         materials = self.check_archive(generated)
         self.assertEqual(len({entry["path"] for entry in materials if entry["role"] == "evidence"}), 2)
+
+    def test_evidence_is_a_verified_snapshot_not_a_live_work_directory(self):
+        self.write("work/item/probe/a.txt", b"initial")
+        self.write("work/item/detail.txt", b"initial")
+        self.write_json("work/item/materials.json", {"materials": [
+            {"role": "source", "path": "work/item/source"},
+            {"role": "evidence", "path": "work/item/probe"},
+            {"role": "evidence", "path": "work/item/detail.txt"},
+        ]})
+        result = generate(self.root, self.args)
+        self.item["latest_report"] = result["report"]
+        self.save_dispatch()
+        self.write("work/item/probe/later.py", b"extra")
+        self.write("work/item/detail.txt", b"updated")
+        item, = Batch(self.root).collect(self.args.dispatch, ready_only=True)["items"]
+        saved = [self.root / ref for ref in item["evidence"]]
+        self.assertEqual(len(saved), 2)
+        self.assertEqual((saved[0] / "a.txt").read_bytes(), b"initial")
+        self.assertFalse((saved[0] / "later.py").exists())
+        self.assertEqual(saved[1].read_bytes(), b"initial")
+        self.check_archive(result)
+        (saved[0] / "unexpected").write_bytes(b"x")
+        with self.assertRaisesRegex(ValueError, "证据 SHA-256"):
+            Batch(self.root).collect(self.args.dispatch)
+
+    def test_receive_legacy_multi_receipt_requires_explicit_selection_and_rechecks_report(self):
+        self.args.dispatch = "work/round/dispatch.json"
+        self.item.update(threadId="worker", hostId="host")
+        table = {"round": "20261209-test", "items": [self.item], "verifier_identity": self.verifier}
+        self.write_json(self.args.dispatch, table)
+        other = "work/item/baseline.json"
+        self.write_json(other, self.receipt | {"status": "fail"})
+        self.args.receipt.append(other)
+        self.args.primary_receipt = other
+        generated = generate(self.root, self.args)
+        path = self.root / generated["report"]
+        heading, metadata, suffix = path.read_text(encoding="utf-8").split("```")
+        old = json.loads(metadata.split("\n", 1)[1])
+        for field in ("receipt", "receipt_sha256", "receipt_status"):
+            old.pop(field)
+        path.write_bytes((heading + "```batch-acceptance\n" + json.dumps(old) + "\n```" + suffix).encode())
+        manifest = json.loads((self.root / generated["materials"]).read_bytes())
+        manifest["materials"][-1]["sha256"] = digest(path.read_bytes())
+        self.write_json(generated["materials"], manifest)
+        args = SimpleNamespace(dispatch=self.args.dispatch, sha256=self.sha, thread_id="worker", host_id="host",
+                               report=Path(generated["report"]), outcome="received", previous_report=None)
+        with patch.object(picker, "ROOT", ordinary_path(self.root)):
+            result = picker.dispatch_action("receive", args)
+            self.assertEqual(result["intake"]["state"], "blocked")
+            self.assertIn("latest_receipt", result["intake"]["reason"])
+            original = (self.root / self.args.dispatch).read_bytes()
+            args.latest_receipt = "work/item/unlisted.json"
+            with self.assertRaisesRegex(ValueError, "未列在"):
+                picker.dispatch_action("receive", args)
+            self.assertEqual((self.root / self.args.dispatch).read_bytes(), original)
+            args.latest_receipt = other
+            ready = picker.dispatch_action("receive", args)
+            self.assertEqual(ready["intake"], {"state": "ready", "receipt_status": "fail"})
+            self.assertFalse(picker.dispatch_action("receive", args)["changed"])
+            self.assertEqual(Batch(self.root).collect(self.args.dispatch)["receipt_counts"]["fail"], 1)
+            newer = generate(self.root, SimpleNamespace(**(vars(self.args) | {
+                "receipt": [self.args.receipt[0]], "primary_receipt": None})))
+            bound = json.loads((self.root / args.dispatch).read_bytes())
+            args.report, args.latest_receipt = Path(newer["report"]), None
+            for key in ("report", "latest_report", "finalReport", "implementation_report"):
+                with self.subTest(key=key):
+                    row = bound["items"][0].copy()
+                    row[key] = row.pop("latest_report")
+                    self.write_json(args.dispatch, bound | {"items": [row]})
+                    before = (self.root / args.dispatch).read_bytes()
+                    args.previous_report = None
+                    with self.assertRaisesRegex(ValueError, "previous-report"):
+                        picker.dispatch_action("receive", args)
+                    self.assertEqual((self.root / args.dispatch).read_bytes(), before)
+                    args.previous_report = picker.dispatch_action("show", args)["report"]
+                    self.assertEqual(args.previous_report, generated["report"])
+                    updated = picker.dispatch_action("receive", args)
+                    self.assertEqual(updated["intake"]["receipt_status"], "inconclusive")
+                    self.assertEqual(updated["latest_receipt"], self.args.receipt[0])
+                    self.assertEqual(Batch(self.root).collect(self.args.dispatch)["receipt_counts"]["inconclusive"], 1)
+            row = bound["items"][0] | {"recheck_of": {"report": "earlier.md"},
+                                      "latest_delivery": "work/item/source"}
+            self.write_json(args.dispatch, bound | {"items": [row]})
+            args.latest_delivery = "work/other"
+            with self.assertRaisesRegex(ValueError, "原登记的冻结交付"):
+                picker.dispatch_action("receive", args)
+            args.latest_delivery = None
+            picker.dispatch_action("receive", args)
+            saved = json.loads((self.root / args.dispatch).read_bytes())
+            self.assertEqual(saved["items"][0]["latest_delivery"], row["latest_delivery"])
+            new_path = self.root / newer["report"]
+            new_path.write_bytes(new_path.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValueError, "SHA-256|指纹"):
+                Batch(self.root).collect(self.args.dispatch)
 
     def test_dsh_run_binds_zip_and_raw_report_with_distinct_hashes(self):
         archive = self.root / "work/item/delivery.zip"
@@ -145,8 +254,13 @@ class ItemReportTests(unittest.TestCase):
                    "archive": str(archive), "archiveSha256": archive_sha, "verify_exit": 2,
                    "summary": {"status": "inconclusive"}}
         self.args.receipt = [run]
+        self.args.primary_receipt = run
         self.write_json(run, binding)
         result = generate(self.root, self.args)
+        self.assertEqual(result["primary_receipt"], raw)
+        self.item["latest_report"] = result["report"]
+        self.save_dispatch()
+        self.assertEqual(Batch(self.root).collect(self.args.dispatch)["items"][0]["receipt"], raw)
         report = (self.root / result["report"]).read_text(encoding="utf-8")
         self.assertIn("实测退出码 <code>2</code>", report)
         self.assertIn(archive_sha, report)

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 import json
 from pathlib import Path, PureWindowsPath
+import shutil
 from uuid import uuid4
 
 from aspen_work_summary import emit, sha_arg, summarize_report
@@ -171,6 +172,33 @@ def render(title, fields, materials, receipts, narratives):
     return "".join(lines).encode("utf-8")
 
 
+def freeze_evidence(root, output_rel, entries, receipts):
+    """Keep subsequent work in the producer's directory out of the archived evidence."""
+    # Verifier and DSH receipts are pinned individually and may contain self-references.
+    pinned = {PureWindowsPath(path) for receipt in receipts for path, _ in receipt["evidence"]}
+    for number, entry in enumerate(entries, 1):
+        if entry["role"] != "evidence":
+            continue
+        rel = Path(entry["path"])
+        if PureWindowsPath(rel) in pinned:
+            continue
+        source = source_path(root, rel)
+        files, expected = material_identity(source)
+        require(expected == entry["sha256"], f"证据在生成报告期间变化：{rel}")
+        frozen = output_rel / "证据" / str(number) / rel.name
+        target = source_path(root, frozen)
+        target.parent.mkdir(parents=True)
+        for name, sha in files.items():
+            destination = target / name
+            if sha is None:
+                destination.mkdir()
+            else:
+                with (source / name).open("rb") as src, destination.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+        require(material_identity(target)[0] == files, f"证据副本回读不一致：{rel}")
+        entry["path"] = frozen.as_posix()
+
+
 def generate(root, args):
     root = long_path(root)
     sha = args.sha256
@@ -201,12 +229,23 @@ def generate(root, args):
     deliveries = {key: entry["sha256"] for key, entry in materials.items() if entry["role"] in {"source", "stage"}}
     receipts = []
     seen_receipts = set()
+    selected = getattr(args, "primary_receipt", None)
+    if len(args.receipt) > 1:
+        require(selected, "多份回执须用 --primary-receipt 明确指定其中一份正式回执")
+    choice = PureWindowsPath(relative_path(root, selected)) if selected is not None else None
+    primary = None
+    raw_receipts = set()
     for value in args.receipt:
         rel = relative_path(root, value)
         key = PureWindowsPath(rel)
         require(key not in seen_receipts, f"重复的回执：{rel}")
         seen_receipts.add(key)
         result = read_receipt(root, rel, sha, verifier, deliveries)
+        raw = PureWindowsPath(result["report"])
+        require(raw not in raw_receipts, f"重复登记同一原始回执：{rel}")
+        raw_receipts.add(raw)
+        if choice is None or choice == key:
+            primary = result
         for source, receipt_sha in result["evidence"]:
             source_key = PureWindowsPath(source)
             existing = materials.get(source_key)
@@ -215,6 +254,7 @@ def generate(root, args):
             materials.setdefault(source_key, {"role": "evidence", "path": source.as_posix(), "sha256": receipt_sha,
                                               "name": f"验收回执-{receipt_sha}.json"})
         receipts.append(result)
+    require(choice is None or primary is not None, "--primary-receipt 必须对应本次 --receipt 输入路径")
 
     now = datetime.now(timezone(timedelta(hours=8)))
     attempt = f"{now:%Y-%m-%d}_{batch}_{now:%H%M%S}_{uuid4().hex[:12]}"
@@ -231,10 +271,13 @@ def generate(root, args):
         ("派工表", dispatch_rel.as_posix()), ("交付清单", manifest_rel.as_posix()),
         ("交付清单 SHA-256", manifest_sha), ("固定验收器版本", verifier["version"]),
         ("验收器源码树 SHA-256", verifier["source_tree_sha256"]),
+        ("正式回执", primary["report"] if primary else None),
     ]
     entries = list(materials.values())
     report_name = f"{attempt}_逐件报告.md"
     evidence = [entry for entry in entries if entry["role"] == "evidence"]
+    output.mkdir(parents=True)
+    freeze_evidence(root, output_rel, entries, receipts)
     material_rel = output_rel / "归档材料.json"
     handoff = {
         "original_sha256": sha, "round": batch,
@@ -245,6 +288,9 @@ def generate(root, args):
         "container_member": original["container_member"],
         "container_sha256": original["container_sha256"],
     }
+    if primary:
+        handoff.update(receipt=primary["report"], receipt_sha256=primary["sha256"],
+                       receipt_status=primary["status"])
     metadata = "\n\x60\x60\x60batch-acceptance\n" + json.dumps(handoff, ensure_ascii=False) + "\n\x60\x60\x60\n"
     files = {Path(report_name): render(f'{original["name"]} 逐件报告', fields, entries, receipts, narrative)
                                   + metadata.encode("utf-8")}
@@ -263,7 +309,6 @@ def generate(root, args):
                                              "materials": [*entries, report]})
 
     # 唯一目录和独占写入保留每次尝试。材料清单最后落盘，作为可交件的标记。
-    output.mkdir(parents=True)
     for rel, content in files.items():
         path = output / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -271,6 +316,7 @@ def generate(root, args):
             stream.write(content)
     return {"sha256": sha, "round": batch, "batch": attempt, "report": report["path"],
             "materials": material_rel.as_posix(),
+            "primary_receipt": handoff.get("receipt"), "receipt_status": handoff.get("receipt_status"),
             "receipts": [{"path": receipt["report"], "status": receipt["status"]} for receipt in receipts]}
 
 
@@ -281,6 +327,7 @@ def main():
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--narrative", required=True)
     parser.add_argument("--receipt", action="append", default=[])
+    parser.add_argument("--primary-receipt", help="多份回执时必填，使用对应的 --receipt 输入路径")
     args = parser.parse_args()
     try:
         emit(generate(ROOT, args))

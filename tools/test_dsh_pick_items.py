@@ -116,6 +116,10 @@ class PickTests(unittest.TestCase):
         ledger_before = self.ledger.read_bytes()
         dispatch_before = args.dispatch.read_bytes()
         self.assertEqual(self.audit()["items"][0]["reason"], "occupied")
+        queue = self.audit()["queues"]["work/old/dispatch.json"]
+        self.assertEqual((queue["received"], queue["blocked"]), (1, 1))
+        with self.assertRaisesRegex(ValueError, "已收未回写 1.*需补件 1.*--ready-only"):
+            self.register()
         self.assertEqual(self.writeback(args, "--dry-run")["dispatch_state"], "planned")
         self.assertEqual(self.ledger.read_bytes(), ledger_before)
         self.assertEqual(args.dispatch.read_bytes(), dispatch_before)
@@ -130,6 +134,27 @@ class PickTests(unittest.TestCase):
         self.assertEqual(archived["2a_writeback"]["report_sha256"], archived["latest_report_sha256"])
         self.assertEqual(self.writeback(args)["dispatch_state"], "already_released")
         self.assertEqual(picker.load_dispatch(args.dispatch), saved)
+
+    def test_receive_detects_racing_report_and_unrelated_identity(self):
+        args, _ = self.receive_for_writeback()
+        before = args.dispatch.read_bytes()
+        args.previous_report = "work/old/report.md"
+        args.report = self.write_json("work/old/new.json", {"original_sha256": "4" * 64})
+        with patch.object(picker, "ROOT", self.root):
+            with self.assertRaisesRegex(ValueError, "原件 SHA-256"):
+                picker.dispatch_action("receive", args)
+            args.report = self.write("work/old/new.md", "new")
+            prepare = picker.prepare_intake
+
+            def race(*values):
+                result = prepare(*values)
+                self.write("work/old/new.md", "changed")
+                return result
+
+            with patch.object(picker, "prepare_intake", side_effect=race):
+                with self.assertRaisesRegex(ValueError, "预检期间"):
+                    picker.dispatch_action("receive", args)
+        self.assertEqual(args.dispatch.read_bytes(), before)
 
     def test_writeback_retries_when_dispatch_write_fails(self):
         args, _ = self.receive_for_writeback()
