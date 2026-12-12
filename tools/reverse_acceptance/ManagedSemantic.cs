@@ -1676,11 +1676,18 @@ public static class ManagedSemantic
     {
         foreach (var row in canon.Declared)
         {
+            // A declared row is table + Sep + id, and the id can be a long signature,
+            // so the receipt keeps at most 400 characters of it. The bound must be the
+            // *remaining* length: a row longer than 400 characters can still have fewer
+            // than 400 left after the table prefix, and slicing 400 unconditionally threw
+            // ArgumentOutOfRangeException straight out of Compare (status=error).
             int index = row.IndexOf(Sep, StringComparison.Ordinal);
+            if (index < 0) index = row.Length;
+            int start = Math.Min(index + 1, row.Length);
             differences.Add(new Dictionary<string, object> {
                 ["kind"] = "declared_missing", ["declared"] = true, ["side"] = side,
                 ["table"] = row.Substring(0, index),
-                ["row"] = row.Length > 400 ? row.Substring(index + 1, 400) : row.Substring(index + 1) });
+                ["row"] = row.Substring(start, Math.Min(400, row.Length - start)) });
         }
     }
 
