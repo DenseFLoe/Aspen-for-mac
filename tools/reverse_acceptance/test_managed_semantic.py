@@ -7,6 +7,7 @@ rejected, so the normalisations introduced for the 1.12 real-file round trip
 cannot degenerate into blanket ignoring.
 """
 from pathlib import Path
+import json
 import os
 import shutil
 import subprocess
@@ -49,6 +50,40 @@ EXTERN = """  .method public static pinvokeimpl("probe.dll" stdcall) void Extern
 """
 CLOSE = "}\n"
 
+# The declared-row receipt guard is private by design: it is an internal
+# formatter, not verifier input. The boundary control reaches it through the
+# compiled reader so the case measures the shipped code, not a Python model.
+PROBE = """
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+Add-Type -Path $env:ASPEN_SEMANTIC_READER
+$canonType = [ManagedSemantic].Assembly.GetType('ManagedSemantic+Canon')
+$canon = [Activator]::CreateInstance($canonType, $true)
+$method = [ManagedSemantic].GetMethod('Declared', [Reflection.BindingFlags]'NonPublic,Static')
+$results = @()
+foreach ($table in 'MemberRef','TypeRef') {
+  foreach ($length in 380..405) {
+    $canon.Declared.Clear()
+    $id = 'i' * $length
+    $canon.Declared.Add($table + [char]4 + $id)
+    $differences = [System.Collections.Generic.List[System.Collections.Generic.Dictionary[string,object]]]::new()
+    $entry = [ordered]@{ table = $table; id_length = $length; ok = $true; error = $null;
+                         reported_table = $null; row = $null }
+    try {
+      $method.Invoke($null, [object[]]@($canon, $differences, 'left')) | Out-Null
+      $entry.reported_table = $differences[0]['table']
+      $entry.row = $differences[0]['row']
+    } catch {
+      $entry.ok = $false
+      $inner = $_.Exception
+      while ($inner.InnerException) { $inner = $inner.InnerException }
+      $entry.error = $inner.GetType().Name + ': ' + $inner.Message
+    }
+    $results += $entry
+  }
+}
+ConvertTo-Json -InputObject $results -Depth 4 -Compress
+"""
 
 def assembly(description=None, call="WriteLine", marshal=None):
     """A tiny whole assembly whose parts can be swapped per test case."""
@@ -153,6 +188,43 @@ class ManagedSemanticPairTests(unittest.TestCase):
         tables = [item.get("table") for item in report["differences"] if item.get("kind") == "table"]
         self.assertIn("MethodDef", tables)
 
+    def declared_rows(self):
+        """Run the private receipt guard over synthetic declared rows."""
+        pwsh = shutil.which("pwsh")
+        with tempfile.TemporaryDirectory(prefix="aspen-declared-") as td:
+            env = {**os.environ,
+                   "ASPEN_SEMANTIC_READER": str(managed_semantic.READER.resolve())}
+            proc = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-Command", PROBE],
+                                  env=env, capture_output=True, cwd=td)
+        if proc.returncode:
+            self.fail(proc.stderr.decode("utf-8", errors="replace")[-1500:])
+        return json.loads(proc.stdout.decode("utf-8-sig"))
+
+    def test_declared_row_truncation_boundary(self):
+        """The 400-character receipt window bounds the id, not the whole row.
+
+        A declared row is table + Sep + id, and only the id is truncated. Guarding
+        on row length alone is wrong: any row longer than 400 characters with fewer
+        than 400 left after the prefix threw out of Declared(), escaped Compare()
+        as status=error and surfaced downstream as an inconclusive
+        managed_il_semantic_reader_incomplete - a submitter-attributed defect for
+        an image the reader had merely failed to format. "MemberRef" + Sep is ten
+        characters and "TypeRef" + Sep eight, so with the old guard a MemberRef id
+        of 391-399 characters and a TypeRef id of 393-399 characters threw, while
+        both lengths at 400 and beyond merely truncated.
+        """
+        cases = {(case["table"], case["id_length"]): case for case in self.declared_rows()}
+        self.assertEqual(len(cases), 52, "every probed length must answer once")
+        for case in cases.values():
+            with self.subTest(table=case["table"], id_length=case["id_length"]):
+                self.assertTrue(case["ok"], case["error"])
+                self.assertEqual(case["reported_table"], case["table"])
+                self.assertEqual(case["row"], "i" * min(400, case["id_length"]))
+        # The boundary ranges that used to throw, both sides included.
+        for table, lengths in (("MemberRef", range(390, 402)), ("TypeRef", range(393, 402))):
+            for length in lengths:
+                with self.subTest(table=table, id_length=length):
+                    self.assertIn((table, length), cases)
 
 if __name__ == "__main__":
     unittest.main()

@@ -125,6 +125,27 @@ class NativeProofTest(unittest.TestCase):
         return verify.item(self.original, self.sha, self.delivery, assembler=ZIG,
                            product="Plus", original_path="Bin/Widget.dll")
 
+    def test_zig_import_operand_must_resolve_to_a_verified_slot(self):
+        from test_native_sites import tiny_pe
+
+        for bits, opt, directories, source in [(32, 224, 96, b"calll *0x402050\nret\n"),
+                                                (64, 240, 112, b"callq *0x104a(%rip)\nret\n")]:
+            image, call = tiny_pe(bits)
+            for delta in (0, bits // 8):
+                raw = bytearray(image)
+                struct.pack_into("<II", raw, 0x98 + directories + 12 * 8, 0x2050, bits // 4)
+                struct.pack_into("<I", raw, 0x98 + opt + 8, len(call) + 1)
+                struct.pack_into("<I", raw, 0x202, int.from_bytes(call[2:], "little") + delta)
+                template = raw.copy()
+                template[0x200:0x207] = bytes(7)
+                operand = source.replace(b"2050", b"2054").replace(b"104a", b"1052") if delta else source
+                self.artifact(native_asm.TEMPLATE, template)
+                self.artifact("native-asm/section-1.s", operand)
+                check = native_asm.check(bytes(raw), verify.tree_files(self.delivery), ZIG, self.delivery)
+                self.assertEqual(check["status"], "inconclusive" if delta else "pass", check)
+                if delta:
+                    self.assertEqual(check["findings"][0]["code"], "native_asm_unproved_transfer")
+
     def test_tls_callback_entries_are_proven_as_additional_code_roots(self):
         for bits, ptr, directory in ((32, ".long", "__tls_used"), (64, ".quad", "_tls_used")):
             cases = (

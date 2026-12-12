@@ -35,6 +35,20 @@ class WholeItemTests(unittest.TestCase):
         result = self.evaluate()
         self.assertEqual(result["status"], "inconclusive")
         self.assertEqual(result["findings"][0]["code"], "original_identity_mismatch")
+        self.assertEqual(result["diagnosis"], {"input_or_environment": ["original_identity_mismatch"]})
+
+    def test_diagnosis_preserves_different_causes_and_severity(self):
+        proof = dict(status="fail", findings=[], checks=[
+            verify.section("build", "inconclusive", [
+                verify.finding("native_asm_code_differs"), verify.finding("native_asm_code_differs")]),
+            verify.section("source", "fail", [
+                verify.finding("source_mismatch"),
+                verify.finding("native_asm_profile_limit", severity="inconclusive"),
+                verify.finding("missing_evidence", severity="inconclusive")])])
+        self.assertEqual(verify.diagnosis(proof), dict(
+            verifier_limit=["native_asm_profile_limit"], evidence_review=["missing_evidence"],
+            delivery_failure=["source_mismatch"], rebuild_difference=["native_asm_code_differs"]))
+        self.assertEqual(self.evaluate()["diagnosis"], {"evidence_review": ["whole_item_proof_outstanding"]})
 
     def test_cli_walk_budget_changes_evidence_only_when_walk_finishes(self):
         data, call = tiny_pe(tail=b"\x90\xff\xe0")

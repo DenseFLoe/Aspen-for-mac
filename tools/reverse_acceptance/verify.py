@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 APPROVALS = json.loads((HERE / "accepted_archives.json").read_text(encoding="utf-8"))
 EXIT = {"pass": 0, "fail": 1, "inconclusive": 2}
 VERSION = "1.0"
-IMPLEMENTATION = "1.13-dev.3"
+IMPLEMENTATION = "1.14-dev.1"
 ARCHIVE_REPLAY_BASIS = "previous_whole_item_static_acceptance_replayed"
 FRESH_BUILD_BASIS = "fresh_source_build_full_file_exact_and_item_evidence"
 MANAGED_IL_BASIS = "managed_il_equivalent_rebuild"
@@ -168,7 +168,7 @@ def verifier_identity():
     # Bind a CLI report to the verifier inputs present at startup on this machine.
     names = ("verify.py", "accepted_archives.json", "coverage_table.py", "native_sites.py", "native_targets.py",
              "target_witness.py", "native_exports.py", "native_regions.py", "clr_fixups.py", "import_routes.py",
-             "com_call_sites.py", "bounded_switches.py",
+             "com_call_sites.py", "bounded_switches.py", "native_ix.py",
              "historical_listing.py", "fh4.py", "mixed_baseline.py", "callback_paths.py",
              "pe_resources.py", "version_resource.py", "fresh_cs.py", "compile_fresh_cs.ps1", "managed.py",
              "ManagedEvidence.cs", "managed_il.py", "native_asm.py", "coff.py", "office_vba.py", "office_forms.py", "biff_workbook.py",
@@ -538,15 +538,51 @@ def evaluate(original, expected, delivery, rebuilt=None, assembler=None, product
     return result
 
 
+def diagnosis(proof):
+    """Summarize actionable causes without promoting, demoting or discarding any result."""
+    if proof["status"] == "pass":
+        return {}
+    categories = {}
+    for check in [*proof["checks"], proof]:
+        if check["status"] == "pass":
+            continue
+        for issue in check["findings"]:
+            code = issue["code"]
+            if code == "whole_item_proof_outstanding":
+                continue  # Fallback only. Do not obscure the specific cause.
+            level = issue.get("severity", issue.get("status", check["status"]))
+            if code in {"inputs_changed_during_verification", "delivery_identity_mismatch",
+                        "original_identity_mismatch", "original_unavailable", "original_is_lfs_pointer",
+                        "delivery_directory_unavailable", "delivery_tree_unverifiable", "unverifiable_input",
+                        "check_unavailable", "invalid_verification_inputs", "native_asm_pinned_assembler_required"}:
+                category = "input_or_environment"
+            elif level == "fail":
+                category = "delivery_failure"
+            elif code in {"native_asm_unsupported_layout", "native_asm_profile_limit", "native_walk_memory_exhausted",
+                          "original_walk_limits", "managed_il_semantic_reader_incomplete",
+                          "unsupported_excel_container", "unsupported_project_root", "native_asm_unproved_transfer"}:
+                category = "verifier_limit"
+            elif code in {"native_asm_code_differs", "native_asm_noncode_image_differs"}:
+                category = "rebuild_difference"
+            else:
+                category = "evidence_review"
+            categories.setdefault(category, set()).add(code)
+    if not categories:
+        categories["evidence_review"] = {"whole_item_proof_outstanding"}
+    return {key: sorted(values) for key, values in categories.items()}
+
+
 def item(original, expected, delivery, rebuilt=None, assembler=None, product=None, original_path=None, provider=None,
          delivery_sha256=None, reference_evidence=None, native_walk_limit=None):
     try:
-        return evaluate(original, expected, delivery, rebuilt, assembler, product, original_path, provider, delivery_sha256,
-                        reference_evidence, native_walk_limit)
+        result = evaluate(original, expected, delivery, rebuilt, assembler, product, original_path, provider,
+                          delivery_sha256, reference_evidence, native_walk_limit)
     except (OSError, UnicodeError, ValueError, csv.Error, ImportError) as exc:
-        return {"schema": VERSION, "scope": "whole_item_static", "status": "inconclusive",
+        result = {"schema": VERSION, "scope": "whole_item_static", "status": "inconclusive",
                 "expected_sha256": expected, "findings": [finding("unverifiable_input", message=str(exc))],
                 "checks": []}
+    result["diagnosis"] = diagnosis(result)
+    return result
 
 
 def inventory(path, expected):
