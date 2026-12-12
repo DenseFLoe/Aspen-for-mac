@@ -27,7 +27,21 @@ py -3 -B -X utf8 tools/aspen_work_summary.py batch-acceptance --dispatch work/�
 
 派工表沿用 `round`、带 `source_tree_sha256` 的固定验收器身份和 `items`。每件已有 `name` 和完整 `sha256`，收件时登记 `report` 或 `latest_report`。可引用已有 `receipt_index`／`receiptIndex`。返修后将本轮报告和回执指针一并更新。
 
-本机使用逐件报告脚本时，清单会读取自动生成的交接段和归档材料。普通交付由回执指纹定位冻结目录，DSH 冻结 ZIP 则通过 `run.json` 绑定原始回执和 ZIP，脚本直接核对 ZIP 指纹及包内文件树。一份报告有多份回执时，在派工条目登记 `latest_receipt`。多个冻结目录指纹匹配时登记 `latest_delivery`。
+本机使用逐件报告脚本时，清单会读取自动生成的交接段和归档材料。普通交付由回执指纹定位冻结目录，DSH 冻结 ZIP 则通过 `run.json` 绑定原始回执和 ZIP，脚本直接核对 ZIP 指纹及包内文件树。
+
+逐件报告有多份回执时，同时指定正式回执。以下示例保留基线和复测记录，以复测回执送验。
+
+~~~powershell
+py -3 -B -X utf8 tools/aspen_item_report.py $sha --dispatch $dispatch --manifest $manifest --narrative $narrative --receipt $baseline --receipt $final --primary-receipt $final
+~~~
+
+旧报告有多份回执时，用原收件命令加 `--latest-receipt` 指定报告中的正式回执路径。DSH 报告生成时选 `run.json`，旧件收件时选交接段内对应的 `item.json`。同一指纹有多个冻结目录时用 `--latest-delivery` 指定。指定材料校验失败时，保留原登记。
+
+~~~powershell
+py -3 -B -X utf8 tools/dsh_update_2a.py receive $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId --report $report --latest-receipt $receipt
+~~~
+
+`receive` 和 `show` 返回收件时的 `intake`。有占位时 `audit.queues` 按派工表统计在途和已收未回写件。已收件分为预检齐备 `ready`、需核查材料 `blocked` 和旧记录未预检 `unchecked`。以重新生成的批次清单为准，预检不代替正式裁定和回写。
 
 直接提交逐件报告时，可在 Markdown 正文后附一个 `batch-acceptance` 围栏，或使用同样字段的 JSON 报告。路径从项目根起算，交付目录填写运行固定验收器时使用的冻结目录。
 

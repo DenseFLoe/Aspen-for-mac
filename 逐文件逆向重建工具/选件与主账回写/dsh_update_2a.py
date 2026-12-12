@@ -16,6 +16,7 @@ import re
 import sys
 import tempfile
 import time
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -433,6 +434,7 @@ def dispatch_scan(path=None, *, root=None, include_target=False):
                 "thread": item.get("threadId"),
                 "host": item.get("hostId"),
                 "report": item_report(item),
+                "intake": item.get("intake"),
                 "gap": item.get("gap"),
                 "delivery_sha256": item.get("delivery_sha256") or item.get("deliverySha256"),
                 "mtime": mtime,
@@ -580,6 +582,37 @@ def require_open_dispatch(path, dispatch):
         raise ValueError(f"{path} 已结案或仅限结案，请指定本轮派工表")
 
 
+def queue_summary(entries):
+    """Summarize reservations without rehashing deliveries under the pick lock."""
+    queues = {}
+    for _, reason, holder in entries:
+        if reason != "occupied":
+            continue
+        queue = queues.setdefault(holder["dispatch"], Counter())
+        if holder["state"] != RECEIVED:
+            queue["in_progress"] += 1
+            continue
+        queue["received"] += 1
+        intake = holder.get("intake") or {}
+        state = intake.get("state")
+        queue[state if state in ("ready", "blocked") else "unchecked"] += 1
+    return queues
+
+
+def queue_hint(entries):
+    queues = queue_summary(entries)
+    if not queues:
+        return ""
+    details = []
+    for path, q in queues.items():
+        details.append(f"{path} 在途 {q['in_progress']}，已收未回写 {q['received']}"
+                       f"（收件预检齐备 {q['ready']}，需补件 {q['blocked']}，未预检 {q['unchecked']}）")
+    if any(q["received"] for q in queues.values()):
+        details.append("已有归档回执先回写 2A，其余按原表用 batch-acceptance --ready-only 送验，"
+                       "按 blocked 补件。回写回读后才释放占位")
+    return "。" + "。".join(details)
+
+
 def register(args):
     from aspen_prepare_round import prepared
     path = dispatch_path(args.dispatch)
@@ -606,7 +639,8 @@ def register(args):
         if len(available) < args.count:
             counts = exclusion_counts(entries)
             reasons = "，".join(f"{reason} {count}" for reason, count in counts.items())
-            raise ValueError(f"要求登记 {args.count} 件，当前仅有 {len(available)} 件可派（{reasons or '无其他候选'}）")
+            raise ValueError(f"要求登记 {args.count} 件，当前仅有 {len(available)} 件可派（{reasons or '无其他候选'}）"
+                             + queue_hint(entries))
         items = random.sample(available, args.count)
 
         work_root = dispatch.get("work_root") or dispatch.get("workdir") or dispatch_work_root(path)
@@ -640,12 +674,14 @@ def audit(args):
     passed, entries = assess_candidates(args.ledger, args.licenses)
     reasons = exclusion_counts(entries)
     ineligible = sum(reasons.values())
+    queues = queue_summary(entries)
     return {
         "passed": passed,
         "total": len(entries),
         "eligible": len(entries) - ineligible,
         "ineligible": ineligible,
         "reasons": reasons,
+        **({"queues": queues} if queues else {}),
         "items": [
             {"sha": item["sha256"], "name": item["name"], "status": item["status"],
              "eligible": reason is None, "reason": reason, "holder": holder}
@@ -664,11 +700,91 @@ def report_reference(value):
     return path.relative_to(root).as_posix()
 
 
+def same_report(reference, report):
+    from aspen_batch_acceptance import native_path
+
+    return bool(reference) and native_path(ROOT / reference).resolve() == native_path(ROOT / report).resolve()
+
+
+def check_intake(dispatch, row, sha, report, args):
+    """Run the same one-item checks as --ready-only, without a dispatch write lock."""
+    from aspen_batch_acceptance import Batch, report_record
+
+    batch = Batch(ROOT)
+    path = batch.path(report)
+    content = batch.text(path)
+    candidate = row.copy()
+    previous = item_report(row)
+    recheck = dispatch.get("recheck_only") or row.get("recheck_of")
+    if previous and not same_report(previous, report):
+        # Explicitly replacing a report must retire its aliases and selection together.
+        for key in ("report", "finalReport", "implementation_report", "latest_receipt", "receipt",
+                    "receipt_sha256", "intake"):
+            candidate.pop(key, None)
+        if not recheck:
+            candidate.pop("latest_delivery", None)
+    candidate.update(dispatch_outcome=RECEIVED, latest_report=report,
+                     latest_report_sha256=batch.file_hash(path))
+    explicit = False
+    for key in ("latest_receipt", "latest_delivery"):
+        value = getattr(args, key, None)
+        if value is not None:
+            selected = batch.path(str(value))
+            if key == "latest_delivery" and recheck and selected != batch.path(row.get(key)):
+                raise ValueError("复验须沿用原登记的冻结交付路径")
+            candidate[key] = batch.reference(selected)
+            explicit = True
+    try:
+        metadata = report_record(path, content)
+    except ValueError:
+        # Older free-text reports are still receivable, but cannot enter the checklist.
+        metadata = {}
+    if metadata.get("original_sha256") is not None and fingerprint(metadata["original_sha256"], "报告") != sha:
+        raise ValueError("逐件报告的原件 SHA-256 与派工不符")
+    if metadata.get("round") is not None and metadata["round"] != dispatch.get("round"):
+        raise ValueError("逐件报告轮次与派工不符")
+    try:
+        _, indexed = batch.receipt_index(dispatch, batch.index(dispatch["items"], "派工表 items"))
+        checked = batch.item(candidate, indexed.get(sha, {}), sha, batch.pinned_verifier(dispatch),
+                             dispatch.get("round"))
+        if "archive_materials" not in checked:
+            raise ValueError("缺少可交归档脚本的材料清单")
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        if explicit:
+            raise ValueError(f"指定交接材料未通过预检，未变更派工：{exc}") from exc
+        candidate["intake"] = {"state": "blocked", "reason": str(exc)}
+    else:
+        candidate["latest_receipt"] = checked["receipt"]
+        candidate["intake"] = {"state": "ready", "receipt_status": checked["receipt_status"]}
+    return candidate
+
+
+def prepare_intake(path, sha, args):
+    dispatch = load_dispatch(path)
+    row = next((r for r in dispatch["items"] if r["sha256"].strip().lower() == sha
+                and holds_reservation(dispatch, r)), None)
+    if not row or (row.get("threadId"), row.get("hostId")) != (args.thread_id.strip(), args.host_id.strip()):
+        return None
+    report = report_reference(args.report)
+    candidate = check_intake(dispatch, row, sha, report, args)
+    return row, intake_context(dispatch), candidate
+
+
+def intake_context(dispatch):
+    return {k: dispatch.get(k) for k in ("round", "verifier", "verifier_identity", "verifierIdentity",
+                                        "receipt_index", "receiptIndex")}
+
+
 def dispatch_action(action, args):
     path = dispatch_path(args.dispatch)
     sha = fingerprint(args.sha256, "原件")
     if not path.is_file():
         raise ValueError(f"{path} 不存在，请核对选件返回的派工表路径")
+    prepared = None
+    if action == "receive" and args.outcome == RECEIVED:
+        prepared = prepare_intake(path, sha, args)
+    elif action == "receive" and (getattr(args, "latest_receipt", None) or getattr(args, "latest_delivery", None)):
+        raise ValueError("准备实验不能指定正式回执或交付")
     with ExitStack() as locks:
         if action != "show":
             for lock_path, label in (
@@ -718,7 +834,7 @@ def dispatch_action(action, args):
                     else:
                         matches_report = (
                             previous.get("dispatch_outcome") == "completed"
-                            and previous.get("latest_report") == report
+                            and same_report(item_report(previous), report)
                             and previous.get("latest_report_sha256")
                             == hashlib.sha256(native_path(ROOT / report).read_bytes()).hexdigest()
                         )
@@ -737,16 +853,20 @@ def dispatch_action(action, args):
                     dispatch.setdefault("released_items", history).append(item)
                     changed = True
                 else:
-                    previous_report = item.get("latest_report")
+                    previous_report = item_report(item)
+                    same = same_report(previous_report, report)
                     report_sha = hashlib.sha256(native_path(ROOT / report).read_bytes()).hexdigest()
-                    if previous_report == report and item.get("latest_report_sha256") not in (None, report_sha):
+                    if same and item.get("latest_report_sha256") not in (None, report_sha):
                         raise ValueError("已登记的正式报告已变化，请按逐件规则提交一份新报告")
                     if (item.get("dispatch_outcome") in {RECEIVED, "completed"} and previous_report
-                            and previous_report != report and previous_report != args.previous_report):
+                            and not same and previous_report != args.previous_report):
                         raise ValueError("已收件，替换报告前用 show 核对并传入 --previous-report 原值")
-                    if (item.get("dispatch_outcome"), previous_report, item.get("latest_report_sha256")) != (
-                            RECEIVED, report, report_sha):
-                        item.update(dispatch_outcome=RECEIVED, latest_report=report, latest_report_sha256=report_sha)
+                    if (not prepared or prepared[0] != item or prepared[1] != intake_context(dispatch)
+                            or prepared[2]["latest_report"] != report or prepared[2]["latest_report_sha256"] != report_sha):
+                        raise ValueError("收件预检期间派工条目或报告已变化，请重新核对并收件")
+                    if item != prepared[2]:
+                        item.clear()
+                        item.update(prepared[2])
                         dispatch["writeback_required"] = True
                         changed = True
 
@@ -757,7 +877,8 @@ def dispatch_action(action, args):
                 raise ValueError("派工表写入后回读不一致，请用 show 核对后再继续")
         return {"dispatch": str(path), "sha256": sha, "name": item.get("name"),
                 "state": dispatch_item_state(item), "threadId": item.get("threadId"), "hostId": item.get("hostId"),
-                "report": item.get("preparation_report") or item.get("latest_report"), "changed": changed}
+                "report": item_report(item), "changed": changed,
+                "latest_receipt": item.get("latest_receipt"), "intake": item.get("intake")}
 
 
 def action_args(action, argv):
@@ -771,6 +892,8 @@ def action_args(action, argv):
         parser.add_argument("--outcome", choices=(RECEIVED, "preparation-only"), default=RECEIVED)
         parser.add_argument("--report", type=Path, required=True, help="已核对的正式报告或准备实验报告")
         parser.add_argument("--previous-report", help="同聊天再次交件时 show 返回的 report 原值")
+        parser.add_argument("--latest-receipt", help="旧报告有多份回执时，指定报告中列出的正式整件回执")
+        parser.add_argument("--latest-delivery", help="多个同指纹交付目录时，指定已登记的冻结目录")
     try:
         return dispatch_action(action, parser.parse_args(argv))
     except (OSError, ValueError) as error:
