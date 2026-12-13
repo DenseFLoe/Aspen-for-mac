@@ -1,0 +1,11 @@
+theorem view (a : BitVec 64) : Value.uval .d (Value.trunc .d a) = (a.extractLsb' 0 32).toNat := by
+  unfold Value.uval
+  rw [Value.trunc_trunc]
+  have eq : Value.trunc .d a = (a.extractLsb' 0 32).setWidth 64 := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [Value.trunc_getLsbD]
+    simp [Size.bits, hi, Bool.and_comm]
+    rfl
+  rw [eq, BitVec.toNat_setWidth, Nat.mod_eq_of_lt]
+  exact Nat.lt_of_lt_of_le (BitVec.isLt _) (by decide)

@@ -1,0 +1,15 @@
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun eax () (_ BitVec 32))
+(declare-fun ecx () (_ BitVec 32))
+(assert
+ (let ((?x356 ((_ extract 31 16) eax)))
+ (let ((?x340 (concat ?x356 (concat (bvadd ((_ extract 15 8) eax) ((_ extract 7 0) ecx)) ((_ extract 7 0) eax)))))
+ (let ((?x3302 (ite (= ((_ extract 15 8) ?x340) (_ bv0 8)) (_ bv1 1) (_ bv0 1))))
+ (let ((?x2880 ((_ extract 7 0) ecx)))
+ (let ((?x3043 (bvmul (_ bv255 8) ?x2880)))
+ (let ((?x458 ((_ extract 15 8) eax)))
+ (let (($x437 (= ?x458 ?x3043)))
+ (let ((?x3112 (ite $x437 (_ bv1 1) (_ bv0 1))))
+ (and (distinct ?x3112 ?x3302) true))))))))))
+(check-sat)

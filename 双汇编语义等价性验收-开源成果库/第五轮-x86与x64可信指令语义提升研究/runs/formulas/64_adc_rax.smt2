@@ -1,0 +1,15 @@
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun cf () (_ BitVec 1))
+(declare-fun rcx () (_ BitVec 64))
+(declare-fun rax () (_ BitVec 64))
+(assert
+ (let ((?x264 ((_ zero_extend 32) (bvadd (bvadd ((_ extract 31 0) rax) ((_ extract 31 0) rcx)) ((_ zero_extend 31) cf)))))
+ (let ((?x260 (concat (_ bv0 31) cf)))
+ (let ((?x25 ((_ extract 31 0) rcx)))
+ (let ((?x13 ((_ extract 31 0) rax)))
+ (let ((?x18 (bvadd ?x13 ?x25)))
+ (let ((?x172 (bvadd ?x18 ?x260)))
+ (let ((?x173 (concat (_ bv0 32) ?x172)))
+ (and (distinct ?x173 ?x264) true)))))))))
+(check-sat)

@@ -1,0 +1,69 @@
+Exit7.lean:17:32: error(lean.invalidField): Invalid field `canonical`: The environment does not contain `BitVec.canonical`, so it is not possible to project the field `canonical` from an expression
+  readReturn s
+of type `BitVec 64`
+Exit7.lean:23:4: error: Tactic `rfl` failed: The left-hand side
+  Prog.run p.feat p.linux.splitLock
+    (match ret.ops with
+    | [] => do
+      let sp ← Prog.readReg 4
+      let target ← Prog.read { addr := sp, stack := true } 64
+      if (!Addr.canonical p.feat.la57 target) = true then Prog.throw (Exception.gp 0)
+        else do
+          Prog.writeReg 4 (sp + 8)
+          Prog.writeRip target
+          done
+    | [Decode.Opd.imm width n] => do
+      let sp ← Prog.readReg 4
+      let target ← Prog.read { addr := sp, stack := true } 64
+      if (!Addr.canonical p.feat.la57 target) = true then Prog.throw (Exception.gp 0)
+        else do
+          Prog.writeReg 4 (sp + 8 + BitVec.ofNat 64 n)
+          Prog.writeRip target
+          done
+    | x => formNotModelled ret)
+    s
+is not definitionally equal to the right-hand side
+  loadRet p s
+
+p : Profile
+s : State
+noSS : s.thread.shstk = none
+readable : checkAccess p.feat s { addr := s.cpu.gpr.rsp, stack := true } Access.read 8 = Req.pure none
+canonical : sorry = true
+⊢ Prog.run p.feat p.linux.splitLock
+      (match ret.ops with
+      | [] => do
+        let sp ← Prog.readReg 4
+        let target ← Prog.read { addr := sp, stack := true } 64
+        if (!Addr.canonical p.feat.la57 target) = true then Prog.throw (Exception.gp 0)
+          else do
+            Prog.writeReg 4 (sp + 8)
+            Prog.writeRip target
+            done
+      | [Decode.Opd.imm width n] => do
+        let sp ← Prog.readReg 4
+        let target ← Prog.read { addr := sp, stack := true } 64
+        if (!Addr.canonical p.feat.la57 target) = true then Prog.throw (Exception.gp 0)
+          else do
+            Prog.writeReg 4 (sp + 8 + BitVec.ofNat 64 n)
+            Prog.writeRip target
+            done
+      | x => formNotModelled ret)
+      s =
+    loadRet p s
+Exit7.lean:19:54: error: unsolved goals
+p : Profile
+s : State
+noSS : s.thread.shstk = none
+readable : checkAccess p.feat s { addr := s.cpu.gpr.rsp, stack := true } Access.read 8 = Req.pure none
+canonical : sorry = true
+h : Prog.run p.feat p.linux.splitLock (exec p ret) s = loadRet p s
+⊢ Addr.canonical p.feat.la57 (readReturn s) = true
+Exit7.lean:28:13: warning: This simp argument is unused:
+  canonical
+
+Hint: Omit it from the simp argument list.
+  simp [cont,̵c̵a̵n̵o̵n̵i̵c̵a̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'Post.retUse' depends on axioms: [propext, sorryAx, Quot.sound]

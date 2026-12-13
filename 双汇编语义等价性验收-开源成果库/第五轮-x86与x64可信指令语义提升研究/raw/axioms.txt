@@ -1,0 +1,41 @@
+CMD ['-o', 'Probe.olean', 'Probe.lean']
+64_add rax=0 rdx=0 rip=4194306 cf=true zf=true ms=none
+64_inc rax=0 rdx=0 rip=4194306 cf=true zf=true ms=none
+64_cmp rax=0 rdx=0 rip=4194306 cf=true zf=false ms=none
+64_word rax=286326784 rdx=0 rip=4194307 cf=true zf=true ms=none
+64_low8 rax=1 rdx=0 rip=4194306 cf=true zf=true ms=none
+64_adc rax=0 rdx=0 rip=4194306 cf=true zf=true ms=none
+64_sar rax=4294967295 rdx=0 rip=4194307 cf=false zf=false ms=none
+64_shl32 rax=2 rdx=0 rip=4194307 cf=true zf=false ms=none
+64_ja rax=0 rdx=0 rip=4194311 cf=false zf=false ms=none
+64_lea rax=286326804 rdx=0 rip=4194309 cf=false zf=false ms=none
+64_read rax=42 rdx=0 rip=4194308 cf=false zf=false ms=none
+64_idiv-fit rax=4 rdx=0 rip=4194306 cf=false zf=false ms=none
+64_idiv-zero rax=12 rdx=0 rip=4194304 cf=false zf=false ms=some (X86.MsErr.byDesign "idiv: #DE is the instruction's meaning at this divisor")
+64_idiv-overflow rax=2147483648 rdx=4294967295 rip=4194304 cf=false zf=false ms=some (X86.MsErr.byDesign "idiv: #DE is the instruction's meaning at this divisor")
+'cmp_rax' depends on axioms: [propext, Quot.sound]
+'inc_cf' depends on axioms: [propext, Quot.sound]
+'add_rax' depends on axioms: [propext, Classical.choice, Quot.sound, add_rax._native.bv_decide.ax_1_5]
+'word_rax' depends on axioms: [propext, Classical.choice, Quot.sound, word_rax._native.bv_decide.ax_1_5]
+
+CMD ['-o', 'Core.olean', 'Core.lean']
+'low_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'cmp_rax' depends on axioms: [propext, Quot.sound]
+'inc_cf' depends on axioms: [propext, Quot.sound]
+'add_rax' depends on axioms: [propext, Classical.choice, Quot.sound]
+'word_rax' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+CMD ['--run', 'AxiomGate.lean', '--expect-violation', 'Probe']
+axiom-gate: 4 declaration(s) outside the allowlist:
+  add_rax._native.bv_decide.ax_1_5  ⟵  [add_rax._native.bv_decide.ax_1_5]
+  word_rax._native.bv_decide.ax_1_5  ⟵  [word_rax._native.bv_decide.ax_1_5]
+  word_rax  ⟵  [word_rax._native.bv_decide.ax_1_5]
+  add_rax  ⟵  [add_rax._native.bv_decide.ax_1_5]
+axiom-gate: SELFTEST PASSED — the gate fires on a real violation.
+
+CMD ['--run', 'AxiomGate.lean', 'Core']
+axiom-gate: CLEAN — every one of the 13 declarations in [Core] depends only on [propext, Classical.choice, Quot.sound]
+
+CMD ['--run', 'AxiomGate.lean', 'X86', 'X86.Basic', 'X86.Bound', 'X86.Coverage', 'X86.Effects', 'X86.Evex', 'X86.Flags', 'X86.Logic', 'X86.Memory', 'X86.Oracle', 'X86.Program', 'X86.Semantics', 'X86.Serialize', 'X86.SoftFloat', 'X86.State', 'X86.Syntax', 'X86.Theorems', 'X86.Value', 'X86.Vex', 'X86.YmmHi', 'X86.Zmm']
+axiom-gate: CLEAN — every one of the 11775 declarations in [X86, X86.Basic, X86.Bound, X86.Coverage, X86.Effects, X86.Evex, X86.Flags, X86.Logic, X86.Memory, X86.Oracle, X86.Program, X86.Semantics, X86.Serialize, X86.SoftFloat, X86.State, X86.Syntax, X86.Theorems, X86.Value, X86.Vex, X86.YmmHi, X86.Zmm] depends only on [propext, Classical.choice, Quot.sound]
+

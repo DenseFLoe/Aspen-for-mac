@@ -1,0 +1,42 @@
+End7.lean:51:2: error: Tactic `rfl` failed: The left-hand side
+  ∃ r, Result.ok Ctl.next (postRet a (BitVec.ofNat 64 (ra Mode.win64 e))) = r ∧ v = Sheet.finish ret (trace l s u) 0 r
+is not definitionally equal to the right-hand side
+  v = Sheet.Node.terminal Sheet.Exit.returned (terminal (trace l s u) e)
+
+p : Profile
+s : State
+e : Entry
+l : List I
+u : Choices
+rf : s.cpu.rflags.rf = false
+ss : s.thread.shstk = none
+can : ready p s
+h : stackOK Mode.win64 e
+bytes : readBytes s.proc.mm.mem s.cpu.gpr.rsp 8 = span e.mem e.sp 8
+v : Sheet.Node
+env : project (trace l s u) = run l (project s) u ∧ (trace l s u).proc = s.proc ∧ (trace l s u).thread = s.thread
+safe :
+  have t := trace l s u;
+  t.cpu.pkru = s.cpu.pkru ∧
+    t.cpu.rflags.ac = s.cpu.rflags.ac ∧
+      t.cpu.gpr.rsp = s.cpu.gpr.rsp ∧ t.cpu.rflags.rf = if l.isEmpty = true then s.cpu.rflags.rf else false
+a : State := Sheet.advance (trace l s u) 1
+same : a.thread.shstk = none
+read : ready p a
+load : readBytes a.proc.mm.mem a.cpu.gpr.rsp 8 = span e.mem e.sp 8
+hh :
+  Prog.run p.feat p.linux.splitLock (exec p ret) a =
+    Req.pure (Result.ok Ctl.next (postRet a (BitVec.ofNat 64 (ra Mode.win64 e))))
+⊢ (∃ r,
+      Result.ok Ctl.next (postRet a (BitVec.ofNat 64 (ra Mode.win64 e))) = r ∧ v = Sheet.finish ret (trace l s u) 0 r) ↔
+    v = Sheet.Node.terminal Sheet.Exit.returned (terminal (trace l s u) e)
+End7.lean:50:24: warning: This simp argument is unused:
+  exists_eq_left
+
+Hint: Omit it from the simp argument list.
+  simp only [answerPure,̵e̵x̵i̵s̵t̵s̵_̵e̵q̵_̵l̵e̵f̵t̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'Post.keep' depends on axioms: [propext, Quot.sound]
+'Post.reachesReturn' depends on axioms: [propext, sorryAx, Quot.sound]
+'Post.extensional' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]

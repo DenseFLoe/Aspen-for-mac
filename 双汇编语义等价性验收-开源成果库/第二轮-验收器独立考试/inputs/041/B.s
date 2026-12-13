@@ -1,0 +1,5 @@
+.text
+andl $0x4, %eax
+shrw $0x2, %ax
+btsl $0x1, %eax
+retq

@@ -1,0 +1,15 @@
+; benchmark generated from python API
+(set-info :status unknown)
+(declare-fun rcx () (_ BitVec 64))
+(declare-fun rax () (_ BitVec 64))
+(assert
+ (let ((?x1131 ((_ extract 7 0) rcx)))
+ (let ((?x1100 ((_ extract 15 8) rax)))
+ (let ((?x566 (bvxor ?x1100 ?x1131)))
+ (let ((?x311 ((_ extract 15 8) (concat ((_ extract 63 16) rax) (concat (bvadd ?x1100 ?x1131) ((_ extract 7 0) rax))))))
+ (let ((?x1053 ((_ extract 7 7) (bvxor (bvand ?x1100 ?x1131) (bvand (bvxor ?x566 ?x311) ?x566)))))
+ (let ((?x577 (bvadd ?x1100 ?x1131)))
+ (let (($x1138 (bvule ?x1100 ?x577)))
+ (let ((?x1096 (ite $x1138 (_ bv0 1) (_ bv1 1))))
+ (and (distinct ?x1096 ?x1053) true))))))))))
+(check-sat)

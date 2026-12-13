@@ -1,0 +1,93 @@
+{
+  "freeze": "fa3689f1ded1a42be4ce52f1cf0f01d3b622e1746815ceec21bb012b89321f87",
+  "cases": [
+    [
+      "M01",
+      "取消 AC=0 约束",
+      "Sem",
+      "s.b.f.ac = false ∧",
+      "True ∧",
+      "OK"
+    ],
+    [
+      "M02",
+      "取消 CET 外部承诺",
+      "Sem",
+      "s.noCET ∧",
+      "True ∧",
+      "OK"
+    ],
+    [
+      "M03",
+      "删去 32 字节 home space",
+      "Sem",
+      "| .win64 => 40",
+      "| .win64 => 8",
+      "OK"
+    ],
+    [
+      "M04",
+      "删去返回地址可执行要求",
+      "Sem",
+      "s.rx (ra m s) ∧",
+      "True ∧",
+      "OK"
+    ],
+    [
+      "M05",
+      "RET 固定抬栈 4 字节",
+      "Sem",
+      "rsp := b.g.rsp + BitVec.ofNat 64 m.word",
+      "rsp := b.g.rsp + BitVec.ofNat 64 4",
+      "OK"
+    ],
+    [
+      "M06",
+      "RET 使用入口地址",
+      "Sem",
+      "ra m s,s.mem,s.passive",
+      "s.ip,s.mem,s.passive",
+      "OK"
+    ],
+    [
+      "M07",
+      "返回值观察改为 EDX",
+      "Sem",
+      "o.post.g.rax.setWidth 32",
+      "o.post.g.rdx.setWidth 32",
+      "OK"
+    ],
+    [
+      "M08",
+      "32 位写回改为符号扩展",
+      "ALU",
+      "(t.1.setWidth 64)",
+      "(t.1.signExtend 64)",
+      "REJECT"
+    ],
+    [
+      "M09",
+      "错误的 ADD 进位",
+      "ALU",
+      "(carryAdd x y false)",
+      "false",
+      "REJECT"
+    ],
+    [
+      "M10",
+      "AF 选择强制恒零",
+      "ALU",
+      "(zest i s (v.getLsbD 0))",
+      "(zest i s false)",
+      "REJECT"
+    ],
+    [
+      "M11",
+      "ADD 参考进位不等号反向",
+      "Bits",
+      "decide (x + y < x)",
+      "decide (x + y > x)",
+      "REJECT"
+    ]
+  ]
+}

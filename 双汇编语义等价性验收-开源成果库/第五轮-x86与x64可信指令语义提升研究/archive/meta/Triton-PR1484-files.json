@@ -1,0 +1,26 @@
+[
+ {
+  "sha": "77b58beb5e3312102a34ad1f011da0b969a521cd",
+  "filename": "src/libtriton/arch/x86/x86Semantics.cpp",
+  "status": "modified",
+  "additions": 4,
+  "deletions": 2,
+  "changes": 6,
+  "blob_url": "https://github.com/JonathanSalwan/Triton/blob/ed6d755bb18a0f9b997eaf65f8cb7d4029480013/src%2Flibtriton%2Farch%2Fx86%2Fx86Semantics.cpp",
+  "raw_url": "https://github.com/JonathanSalwan/Triton/raw/ed6d755bb18a0f9b997eaf65f8cb7d4029480013/src%2Flibtriton%2Farch%2Fx86%2Fx86Semantics.cpp",
+  "contents_url": "https://api.github.com/repos/JonathanSalwan/Triton/contents/src%2Flibtriton%2Farch%2Fx86%2Fx86Semantics.cpp?ref=ed6d755bb18a0f9b997eaf65f8cb7d4029480013",
+  "patch": "@@ -2524,9 +2524,10 @@ namespace triton {\n          * pf is set to one if there is an even number of bit set to 1 in the least\n          * significant byte of the result.\n          */\n+        auto ref  = this->astCtxt->reference(parent);\n         auto node = this->astCtxt->bv(1, 1);\n         for (triton::uint32 counter = low; counter <= high; counter++) {\n-          node = this->astCtxt->bvxor(node, this->astCtxt->extract(counter, counter, this->astCtxt->reference(parent)));\n+          node = this->astCtxt->bvxor(node, this->astCtxt->extract(counter, counter, ref));\n         }\n \n         /* Create the symbolic expression */\n@@ -2552,9 +2553,10 @@ namespace triton {\n          * Create the semantics.\n          * pf if op2 != 0\n          */\n+        auto ref   = this->astCtxt->reference(parent);\n         auto node1 = this->astCtxt->bv(1, 1);\n         for (triton::uint32 counter = low; counter <= high; counter++) {\n-          node1 = this->astCtxt->bvxor(node1, this->astCtxt->extract(counter, counter, this->astCtxt->reference(parent)));\n+          node1 = this->astCtxt->bvxor(node1, this->astCtxt->extract(counter, counter, ref));\n         }\n \n         auto node2 = this->astCtxt->ite("
+ },
+ {
+  "sha": "e19c079952745a7420f92279469b11ff39f0dafc",
+  "filename": "src/testers/unittests/test_x86_parity_flag.py",
+  "status": "added",
+  "additions": 39,
+  "deletions": 0,
+  "changes": 39,
+  "blob_url": "https://github.com/JonathanSalwan/Triton/blob/ed6d755bb18a0f9b997eaf65f8cb7d4029480013/src%2Ftesters%2Funittests%2Ftest_x86_parity_flag.py",
+  "raw_url": "https://github.com/JonathanSalwan/Triton/raw/ed6d755bb18a0f9b997eaf65f8cb7d4029480013/src%2Ftesters%2Funittests%2Ftest_x86_parity_flag.py",
+  "contents_url": "https://api.github.com/repos/JonathanSalwan/Triton/contents/src%2Ftesters%2Funittests%2Ftest_x86_parity_flag.py?ref=ed6d755bb18a0f9b997eaf65f8cb7d4029480013",
+  "patch": "@@ -0,0 +1,39 @@\n+#!/usr/bin/env python3\n+# coding: utf-8\n+\"\"\"Test the x86 parity flag expression.\"\"\"\n+\n+import unittest\n+\n+from triton import ARCH, AST_NODE, Instruction, TritonContext\n+\n+\n+FORMS = [\n+    (ARCH.X86_64, b\"\\x48\\x01\\xd8\", \"rax\", 0),  # add rax, rbx\n+    (ARCH.X86_64, b\"\\x00\\xdc\", \"rax\", 8),      # add ah, bl\n+    (ARCH.X86_64, b\"\\x48\\xff\\xc0\", \"rax\", 0),  # inc rax\n+    (ARCH.X86_64, b\"\\x48\\xc1\\xe0\\x03\", \"rax\", 0),  # shl rax, 3\n+    (ARCH.X86_64, b\"\\x48\\xc1\\xf8\\x03\", \"rax\", 0),  # sar rax, 3\n+    (ARCH.X86, b\"\\x01\\xd8\", \"eax\", 0),         # add eax, ebx\n+]\n+\n+\n+class TestX86ParityFlag(unittest.TestCase):\n+\n+    def test_parity_flag(self):\n+        for arch, code, dst, low in FORMS:\n+            for rax, rbx in ((0, 0), (0x1234, 0x0f0f), (0x7f80, 0x81), (0xffffffff, 1), (0x0300, 0x0500)):\n+                with self.subTest(code=code.hex(), rax=hex(rax), rbx=hex(rbx)):\n+                    ctx = TritonContext(arch)\n+                    ctx.setConcreteRegisterValue(getattr(ctx.registers, \"eax\" if arch == ARCH.X86 else \"rax\"), rax)\n+                    ctx.setConcreteRegisterValue(getattr(ctx.registers, \"ebx\" if arch == ARCH.X86 else \"rbx\"), rbx)\n+                    ctx.processing(Instruction(0x1000, code))\n+                    byte = ctx.getConcreteRegisterValue(getattr(ctx.registers, dst)) >> low & 0xff\n+                    self.assertEqual(ctx.getConcreteRegisterValue(ctx.registers.pf), bin(byte).count(\"1\") % 2 == 0)\n+\n+                    # The eight bit extractions share one reference to the result.\n+                    pf = ctx.getSymbolicRegister(ctx.registers.pf).getAst()\n+                    self.assertEqual(len(ctx.getAstContext().search(pf, AST_NODE.REFERENCE)), 1)\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()"
+ }
+]

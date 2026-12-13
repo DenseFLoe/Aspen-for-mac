@@ -1,0 +1,16 @@
+.intel_syntax noprefix
+.text
+.L0:
+cmp ecx, edx
+.L1:
+inc eax
+.L2:
+jb .L5
+.L3:
+mov eax, 0
+.L4:
+ret 
+.L5:
+mov eax, 1
+.L6:
+ret 

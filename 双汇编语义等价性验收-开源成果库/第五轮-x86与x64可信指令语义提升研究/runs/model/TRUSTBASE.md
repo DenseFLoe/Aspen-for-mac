@@ -1,0 +1,177 @@
+# TRUSTBASE — what a theorem in x86lean depends on
+
+## Axiom policy (the ruling of record, 2026-09-02)
+- Every theorem in the main tier (everything outside `X86.Native` and the test tree) depends on at
+  most the three standard axioms: `propext`, `Classical.choice`, `Quot.sound`.
+- `bv_decide`, `native_decide`, and anything that introduces `Lean.ofReduceBool` or a per-computation
+  native axiom are CONFINED to (a) test executables and (b) the separately labelled tier `X86Native`,
+  which has its own CI gate line and its own column in the coverage table, and which no main-tier
+  theorem imports. (Amended at P0: a separate `lean_lib` rather than a sibling module `X86.Native`,
+  because a sibling module is one stray `import` away from the model tree while a separate library
+  cannot be imported by accident. See docs/DECISIONS.md D7.)
+- The CI gate is an ALLOWLIST of exactly the three names, checked per declaration. It is NOT a
+  denylist of `Lean.ofReduceBool`: since Lean 4.29.0 each native computation is represented as its own
+  auto-generated axiom, so a name-based denylist misses them. The gate is driven red-first with a
+  deliberate `native_decide` before it is trusted.
+- ✅ DRIVEN AT P0, and the trap is now MEASURED rather than inherited: on Lean 4.32.0-rc1 the
+  `native_decide` in `X86Native.addByteZf_native` introduces the axiom
+  `X86Native.addByteZf_native._native.native_decide.ax_1_1` — a per-computation name, NOT
+  `Lean.ofReduceBool`. A denylist keyed on `Lean.ofReduceBool` passes that file in silence.
+  `scripts/axiom_gate_selftest.sh` is the standing evidence that the allowlist fires.
+
+## Decode trust
+The model's AST is produced by Intel XED (Apache-2.0) in phase 1; a Lean decoder for the covered
+subset is a later phase. Until then, "this instruction's bytes mean this AST node" is TRUSTED, not
+proven, and the coverage table carries a decode-trust column saying so per form.
+
+The asm front end (`scripts/asm_front.py`, D297) sits on the same trust line with a different
+decoder: it maps the AT&T text an `objdump` prints (LLVM or GNU binutils) onto the AST, and takes
+each instruction's length from the byte count the disassembler printed. So for a translated program,
+"these bytes mean this text" is the disassembler's claim, TRUSTED. "This text means this AST node"
+is the front end's claim, TESTED rather than proven: its selftest translates every differential
+vector's own encoding and requires equality with the hand-written AST on the declared core, and
+refusal everywhere else.
+
+## The undefined-bit oracle
+Where the SDM says a flag or result is undefined, the model draws the value from an oracle stream in
+the state (a cursor and a `Nat → Bool`/byte stream). Theorems cannot learn the drawn value; the
+nonvacuity check (two oracles, two results) is a test. This is the ACL2 x86isa `UNDEF` discipline.
+
+## Atomicity is RECORDED, never verified (P2 batch 23)
+
+`Ea.lock` records that a memory access is architecturally atomic — the `f0` prefix, or `xchg`'s
+implicit LOCK. **It is not a claim that this model verifies anything about concurrency.**
+
+A single-step, single-threaded semantics has no observation that distinguishes an atomic
+read-modify-write from a non-atomic one: `lock addq %rcx, (%rbx)` and `addq %rcx, (%rbx)` compute
+the same state transition here, and every differential case agrees with the oracle either way.
+What the vocabulary buys is the ability to SAY the property, which is what D25 said the model
+lacked when it declined `xchg` at memory — and the ability to enforce the SDM's rule about where
+the prefix is legal, which is observable (a `lock` on a form the manual does not list is #UD, and
+the `refused` channel compares it).
+
+⇒ **The trust boundary, stated plainly:** a reader may rely on this model for what a locked
+instruction COMPUTES and for WHICH forms accept the prefix. A reader may not rely on it for
+memory ordering, for interleaving with another thread, or for anything a memory model would have
+to say. Multi-threading and memory ordering are v0.x non-goals (plan v1 §1), and this field does
+not quietly change that.
+
+## SSE availability is ASSUMED, never modelled (P2 vector wave, batch 1)
+
+Real hardware raises `#UD` on every SSE instruction when `CR4.OSFXSR` is 0 — the bit by which an
+operating system declares it has FXSAVE storage and an SSE-exception handler. **x86lean does not
+model that check.** `X86/State.lean` has no control-register file; the model computes a vector
+form's result unconditionally, as though the OS had already enabled SSE.
+
+The oracle is CONFIGURED TO MATCH rather than left to disagree: `scripts/x86isa_driver.lisp` sets
+`CR4 = 0x600` (`OSFXSR | OSXMMEXCPT`) in the pre-state of every differential case, so both sides
+answer the same question. Before this batch it passed `nil`, and x86isa refused every SSE form
+exactly as hardware would — a disagreement about the machine's CONFIGURATION that would have been
+read as a disagreement about its SEMANTICS.
+
+⇒ **The trust boundary, stated plainly:** a reader may rely on this model for what an SSE
+instruction COMPUTES on a machine where SSE is enabled — which is every 64-bit OS in ordinary use.
+A reader may NOT rely on it to decide whether a given instruction faults on a machine where it is
+not: this model will happily compute a result where hardware raises `#UD`. Modelling the
+availability check means adding CR4 to the state, and that is not free (D71 measured what a `Cpu`
+field costs every record proof); it is a v0.x non-goal until something needs it.
+
+⚠️ The configuration is GATED, not asserted: `scripts/check_driver_cr4.py` runs SSE forms through
+`x86l-run-case` under the shipped driver and under a driver whose `*x86l-ctrs*` is planted back to
+`nil`, and requires that they execute in the first and refuse in the second (D86).
+
+## MXCSR: every exception MASKED, no DAZ, no FZ (sub-group B0, D266)
+
+`Cpu.mxcsr` holds the SSE control/status register. The landed floating-point forms OR the sticky
+exception flags they raise into it (`Cpu.withSimd`), and the differential compares each flag.
+**Two things are assumed, not modelled:**
+- **Every exception is masked.** An instruction that would raise an UNMASKED exception refuses
+  (`byDesign`) instead of delivering `#XM`. x86isa halts there too, so the two agree on the refusal,
+  and no pre-state unmasks one, so the refusal path is never compared.
+- **DAZ and FZ are clear.** No form reads either bit. A program that sets them gets this model's
+  answer for a machine where they are clear.
+
+**RC is READ, since sub-group B1 (D268):** `mulss`/`mulsd`, and since B2 (D271) `addss`/`addsd`/`subss`/`subsd`/
+`divss`/`divsd`, round under MXCSR bits 13–14, and every
+pre-state index meets all four modes. Tininess is detected AFTER rounding, the rule x86isa and both
+processors below follow.
+
+The pre-states vary RC and preset the sticky bits (never OE: x86isa reads a preset OE as a
+conversion's overflow, D266 §4); the masks stay set and DAZ/FZ stay clear. A reader may rely on the
+flags a form raises under those conditions, and on nothing about an unmasked exception or about DAZ/FZ.
+
+## MAXVL = 512: the ZMM upper bits are state (Z1-0, D481), class B's fifteen EVEX forms (Z1-2, Z1-3; D483, D484), and class A's families A1 to A8 (Z1-4 to Z1-10; D485, D487, D488, D489, D490, D492, D493, D494), and class C's families C4, C3, C1, C2 and C5 (Z3-C4, Z3-C3, Z3-C1, Z3-C2, Z3-C5; D522, D525, D526, D527, D529)
+
+`Xmms.zhi` holds bits 511:256 of ZMM0-15 and `Xmms.zext` all of ZMM16-31. A VEX.128 or VEX.256 write zeroes its
+register's bits 511:128 or 511:256, and a legacy SSE write keeps them, the rule of an AVX-512 machine (SDM Vol. 1
+§14.1.2 at MAXVL = 512). Until Z1-0 the model's VEX claims were true for MAXVL = 256, an AVX2 machine (D341).
+**Declared, not modelled:** every EVEX form but class B's fifteen (D483: `vmovdqa32/64` and `vmovdqu32/64`, set AT;
+D484: the eight logic spellings, `vinserti32x4`, `vextracti32x4`, `vbroadcasti32x4`, set AU) and family A1's 56 (D485:
+the `vbinApply` kinds, each an EVEX spelling of a VEX.256 row computed per 128-bit lane, set AV) and family A2's 13
+shifts (D487: `vshiftApply`, `vshiftvApply`, `vshiftdqApply` per 128-bit lane, an xmm or m128 count being ONE count,
+bits 63:0, for every lane; VPSRAQ is class C and halts; set AW) and family A3's 3 moves (D488: D483's arms at
+`EvexMovKind` `ups`, `aps` and `ntdq`, the last a store only, `aps` and `ntdq` aligned at their length; set AX) and
+family A4's 6 broadcasts (D489: `bcast sz` on every lane, from an xmm register 0-31, from memory or, EVEX-only, from a
+GPR; set AY) and family A5's 13 in-lane imm shuffles, dups, abs and clmul (D490: the VEX.256 rows' own lane functions,
+one imm8 for every lane except VSHUFPD's imm8[2i+1:2i]; set AZ, which also needs VPCLMULQDQ) and family A6's 4
+cross-lane permutes (D492, NOT lane reuse: VPERMQ/VPERMPD by imm8 are VEX.256's `vpermqApply` on each 256-bit half, and
+the variable VPERMD, VPERMPS, VPERMQ and VPERMPD are one fold, `vpermvAux`, over len/w elements, index from EVEX.vvvv;
+no EVEX.128 form; set BA) and family A7's 12 widening moves (D493, NOT lane reuse: all 12 VPMOVSX/VPMOVZX kinds at
+every length on one fold, `vpmovxAux512`, the source's elements in order; set BB) and family A8's 49 FP kinds (D494:
+VADDP/VSUBP/VMULP S/D, the 36 packed FMA3 kinds and the 7 packed conversions, MXCSR.RC read and the sticky flags the OR
+over every lane; lane reuse but the widening and narrowing conversions, one fold `cvtpkEvex`; VDIVPS/VDIVPD not taken;
+an unmasked exception and MXCSR.DAZ/FTZ refuse, as at VEX; set BC; `docs/COVERAGE.md`'s `EVEX lane:` line names all
+156) and class C's family C4 (D522: 15 VEX.128-only mnemonics at EVEX.128 by seven `EvexOp` arms, each its VEX.128
+twin's meaning with bits 511:128 zeroed, and at registers 0-15 its twin by `rfl`, `X86.C4.*_lo`; set BD, whose probe
+also reads RAX and R9 and runs vmovq's two memory forms in both assemblers' encodings, D522 §11; the `EVEX 128:` line
+names all 15) and class C's family C3 (D525: 25 mnemonics by twelve `EvexOp` arms over three spelling types: the 128-bit
+block moves under their other spellings, each its i32x4 arm at EVEX.256 and .512 by `rfl`, `X86.C3.*_eq`; the same moves
+on a 256-bit half at EVEX.512 over `zhalf`/`zhalves`; the block shuffles, one function of the lane index, `shufLane`; set
+BE, every row derived twice; `siliconTable` rows carrying class B's EVEX token) and class C's family C1 (D526: the VNNI
+dot products `vpdpwssd` and `vpdpbusd` by two `EvexOp` arms over `EvexDpKind`, the destination read as the
+accumulator; vpdpwssd's lane IS `vpaddd` of the accumulator and `vpmaddwd` of the sources by `rfl`, `X86.C1.dpLane_wssd`;
+set BF under CPUID AVX512_VNNI, every row derived twice, the second derivation of vpdpwssd being set AV's own two
+textbooks composed) and class C's family C2 (D527: the 14 full-width variable permutes by four `EvexOp`
+arms; vpermb and vpermw ARE D492's `vpermvAux` at widths 8 and 16, `X86.C2.permbw_eq` and `permv_eq`; the
+two-table forms one new fold, `vperm2Aux`; set BG under CPUID AVX512_VBMI, every row derived twice) and class C's
+family C5 (D529: `vpternlogd` and `vpternlogq` by two `EvexOp` arms, one truth table `ternlogAux` over every bit,
+eight minterms; `X86.C5.ternlogAux_getLsbD` proves the SDM's per-bit rule and `ternlog_d_eq_q` that, without a mask,
+the two spellings take the same step; set BH, every row derived twice, each vpternlogq row a vpternlogd twin),
+each at the EVEX lengths the SDM defines for it and registers 0-31, unmasked, refereed by silicon
+alone; every masked,
+broadcast or rounding spelling, and the opmask register (k0-7 is wave Z2's). ⛔ *This read "no EVEX-encoded form …
+and no form that reads or writes ZMM16-31" until Z1-2.* The differential compares bits 511:256 of ZMM0-15 on both sides (`zmmhiN=`). ZMM16-31 are not in the
+record; `vzeroall` and `vzeroupper` keeping them is a theorem (`z1_vzeroall_keeps_zext`, `z1_vzeroupper_keeps_zext`).
+
+## What is validated, not proven
+Agreement with ACL2 x86isa is EVIDENCE gathered by execution (the differential runs recorded in
+`docs/DIFFERENTIAL-*.md`), never a theorem about that system.
+⛔ *This paragraph read "Agreement with ACL2 x86isa, with K, and with real hardware is EVIDENCE
+gathered by execution (differential and co-simulation runs recorded per form)" until 2026-09-12.*
+**Two of its three sources have never been run:** K is READ — for coverage, and to arbitrate a
+disagreement, as each `knownDivergences` entry's source field shows — and has never been executed by
+this project; no hardware co-simulation has been run (`docs/COSIM-DESIGN.md` is a design). A policy
+sentence that names evidence categories reads as a statement that the evidence exists.
+⚠️ *Since 2026-09-17 processors HAVE been read, and for rules rather than for this model:*
+`hwprobe/` ran 174 SDM-derived rows on an AMD EPYC 7763 (D266 §5) and on an Intel Core i7-8700B
+(D267 §10), and both agreed with all of them; with B2's 110 add, sub and divide rows added, both read
+all 284, their outputs byte-identical (D269). B3's 77 `cvtsd2ss` rows make 361, read with byte-identical outputs on
+the EPYC, the i7-8700B and an Intel Xeon Platinum 8370C (D272). ubuntu-latest drew the Xeon on one run and the EPYC on
+another, so the processor belongs to a RUN, not to the runner label. B4's 127 integer-conversion rows make 488, read with
+byte-identical outputs on the EPYC and the i7-8700B (D274). The 155 rows the differential cannot carry are kernel
+pins in `Tests/Anchors.lean` (D267 §2, D268, D271, D273), so for those rows the model is checked against rules
+processors confirmed (two for B0–B2's rows, three for B3's). That is still not a co-simulation of `step`.
+⚠️ *Added 2026-12-08 (paper's read, NOTE 2): the paragraph above stops at D274.* From D330 on, whole waves of
+forms that x86isa refuses to execute or stalls on are refereed by processors ALONE: rows derived from the SDM's
+rules, run by `hwprobe/` on hosted x86-64 runners, with the model pinned to the same rows by `decide` in the
+`Tests/Anchors*.lean` units. For those forms a processor, not x86isa, is the only referee, and still for rules
+rather than for `step`. README's "Refereed by a processor, not differentially" counts them, from `docs/COVERAGE.md`.
+
+## Kernel cost
+Kernel time is measured in CI and gated at a registered ceiling; a blowup on a composite is a stop
+condition, posted, never worked around by defeq.
+
+P0 MEASUREMENT (`scripts/kernel_cost.py`, the §3.3 measurement): **606 ms of kernel (type-checking)
+time across the whole development**, 18 modules, on the three-axiom route. The measurement is
+reported, not obeyed — the axiom base was fixed by ruling, not by this number. Ceilings are
+registered per module at 3x baseline with a 50 ms floor (docs/DECISIONS.md D8).

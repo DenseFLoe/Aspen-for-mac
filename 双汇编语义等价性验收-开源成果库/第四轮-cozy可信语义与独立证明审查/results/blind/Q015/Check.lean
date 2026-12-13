@@ -1,0 +1,7 @@
+import Std.Tactic.BVDecide
+set_option autoImplicit false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 2400000
+theorem result (a c d : BitVec 32) : (let v1 : BitVec 32 := d &&& 1#32; (if (v1 == 0#32) then (let v3 : BitVec 32 := d &&& 1#32; (if (v3 == 0#32) then a else (let v6 : BitVec 32 := a ^^^ c; v6))) else (let v8 : BitVec 32 := a ^^^ c; (let v9 : BitVec 32 := d &&& 1#32; (if (v9 == 0#32) then v8 else (let v12 : BitVec 32 := v8 ^^^ c; v12)))))) = a := by
+  bv_check "cert.lrat"
+#print axioms result

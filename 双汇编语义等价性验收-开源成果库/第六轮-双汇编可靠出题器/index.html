@@ -1,0 +1,969 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双汇编可靠出题器 · R6.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#172e3c;font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif}a{color:#006554;text-decoration:underline;text-underline-offset:4px}a:hover{color:#9c4704}header{background:#102d3d;color:#fff;border-bottom:5px solid #4cd1ae}main,.wrap{max-width:1220px;margin:auto;padding:26px 4%}header a{color:#a9f5df}header a:hover{color:white}nav,.links,.tools{display:flex;gap:12px 23px;flex-wrap:wrap;align-items:center}h1{font-size:clamp(26px,4vw,44px);margin:12px 0 0;letter-spacing:.03em}header p{color:#d3e8ee;margin:4px 0 21px}h2{font-size:23px;margin:34px 0 12px}small{font-size:13px;font-weight:400;display:block;color:#54717a}.tag{font:14px Consolas,monospace;letter-spacing:.08em;color:#87e2cc}.grid{display:grid;gap:14px;grid-template-columns:repeat(4,1fr)}.grid div,details,.panel{border:1px solid #d6dfdd;border-radius:10px;background:white;padding:16px}.grid strong{display:block;color:#006454;font-size:32px;line-height:1.4}aside{background:#fff3dc;border-left:4px solid #d88c2d;padding:12px 18px;margin:18px 0;color:#684012}button,input,select{font:inherit;padding:7px;border:1px solid #b7c8c9;background:white;border-radius:5px;color:inherit}button,summary{cursor:pointer}button:hover{background:#e3f5ef}.scroll{max-height:530px;overflow:auto;margin:15px 0;border:1px solid #d7dfdd}table{width:100%;border-collapse:collapse;background:white;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:10px 12px;border-bottom:1px solid #e5ebe9;text-align:left}th{position:sticky;top:0;background:#1d4150;color:white}tr:hover{background:#f1fbf7}td a{margin-right:11px}.yes{color:#016454}.no{color:#984d0c}.flow{display:grid;grid-template-columns:1fr;gap:22px 14px;margin:18px 0}details{border-top:3px solid #198c78;position:relative}details:not(:last-child):after{content:"↓";position:absolute;bottom:-24px;left:24px;color:#00785c}@media(min-width:761px){details[open]{display:grid;grid-template-columns:32% 1fr;column-gap:20px}details div{margin:0}}summary{font-weight:700;font-size:17px}summary b{color:#117564;margin-right:12px}details div{margin-top:9px}details p{color:#754a16;margin:6px 0}.panel{padding:18px}footer{padding:25px 0;color:#546977}.links a{font-size:14px} @media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.flow{grid-template-columns:1fr}details:nth-child(odd):after{content:"↓"}main,.wrap{padding:16px 4%}.grid strong{font-size:24px}}@media print{.scroll{max-height:none;overflow:visible}.tools{display:none}}
+</style>
+<header><div class="wrap"><div class="tag">ASPEN / R6.1 &nbsp; · &nbsp; WINDOWS x64 &nbsp; · &nbsp; OFFLINE</div>
+<h1>双汇编可靠出题器</h1><p>两份汇编，共同的数学命题。仅审查翻译，命题尚待求解。</p>
+<nav><a href="#flow">细分流程</a><a href="#exam">盲卷筛选</a><a href="#proof">证据索引</a><a href="00-第六轮研究报告.md">研究报告</a><a href="01-接口与复现.md">原生复现</a><a href="02-证据与缺口.md">可信边界</a><a href="Contract.md">模型合同</a><a href="example/双汇编条件题.zip">独立源码题包 ↓</a><a href="SHA256SUMS.txt">总指纹</a></nav></div></header>
+<main><div class="grid"><div>正确条件题<strong>60 / 60</strong><small>占全卷 69.77%</small></div><div>按预期拒绝<strong>26 / 26</strong><small>正题拒绝 0 对</small></div><div>观察到的错题<strong>0 / 60</strong><small>按交付量计 · 条件遗漏 0</small></div><div>语义删改阻断<strong>35 / 35</strong><small>另测 · 含 11 次直接内核检查</small></div></div>
+<aside>仅适用于 Z64-RX-v1。盲卷检验了合同、字节和模型内翻译，无法排除模型与芯片的共同偏差。无条件 Windows 程序题交付量为 0。</aside>
+<h2 id="exam">独立留出卷 · 逐题证据</h2>
+<p>376 个指令位置，258 种编码，59 个助记符。13 对封闭函数题。悬停范围列可看指令，拒绝项不含有效命题。</p>
+<div class="tools"><label>检索 <input id="q" placeholder="编号、助记符、字节或拒绝码"></label><select id="category" aria-label="分类"><option value="">全部分类</option><option>x87</option><option>上游单条</option><option>上游范围外</option><option>内存别名</option><option>分支函数</option><option>向量</option><option>循环函数</option><option>拒绝控制</option><option>无界控制</option><option>显式异常</option><option>标量浮点</option><option>栈</option><option>模式边界</option><option>状态链</option><option>调用函数</option><option>除法异常</option></select><select id="status" aria-label="评分"><option value="">全部评分</option><option>正确条件题</option><option>正确拒绝</option></select><button id="reset">重置</button><b id="count" aria-live="polite">86 / 86</b></div>
+<div class="scroll"><table><thead><tr><th>编号</th><th>分类</th><th>评分</th><th>范围或原因</th><th>生成 / 审查 秒</th><th>峰值 MiB</th><th>题面和证据</th></tr></thead><tbody><tr data-c="状态链" data-v="正确条件题" data-search="t001 状态链 正确条件题 fragment · 10 条 sub edx,edi
+inc bl
+adc edi,edx
+sar edx,1
+movzx edx,bl
+add edi,esi
+inc dl
+adc esi,edi
+rol edi,33
+movzx edi,dl 29fafec311d7d1fa0fb6d3 01f7fec211fec1c7210fb6fa"><td>T001</td><td>状态链</td><td class="yes">正确条件题</td><td title="sub edx,edi
+inc bl
+adc edi,edx
+sar edx,1
+movzx edx,bl
+add edi,esi
+inc dl
+adc esi,edi
+rol edi,33
+movzx edi,dl">fragment · 10 条</td><td>0.675 / 1.682</td><td>564.3</td><td><a href="exam/sealed/input/T001.json">输入</a><a href="out/blind/T001/result.json">回执</a><a href="out/blind/T001/task.json">索引</a><a href="out/blind/T001/Task.lean">命题</a><a href="out/blind/T001/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t002 上游单条 正确条件题 fragment · 2 条 cmp dl,dil
+and ebp,r8d 4038fa 4421c5"><td>T002</td><td>上游单条</td><td class="yes">正确条件题</td><td title="cmp dl,dil
+and ebp,r8d">fragment · 2 条</td><td>0.668 / 1.185</td><td>558.8</td><td><a href="exam/sealed/input/T002.json">输入</a><a href="out/blind/T002/result.json">回执</a><a href="out/blind/T002/task.json">索引</a><a href="out/blind/T002/Task.lean">命题</a><a href="out/blind/T002/lean.log">证明</a></td></tr><tr data-c="状态链" data-v="正确条件题" data-search="t003 状态链 正确条件题 fragment · 10 条 add eax,ebx
+inc al
+adc ebx,eax
+shl eax,63
+movzx eax,al
+sub eax,r14d
+inc ch
+adc r14d,eax
+rol eax,1
+movzx eax,ch 01d8fec011c3c1e03f0fb6c0 4429f0fec54111c6d1c00fb6c5"><td>T003</td><td>状态链</td><td class="yes">正确条件题</td><td title="add eax,ebx
+inc al
+adc ebx,eax
+shl eax,63
+movzx eax,al
+sub eax,r14d
+inc ch
+adc r14d,eax
+rol eax,1
+movzx eax,ch">fragment · 10 条</td><td>0.687 / 1.748</td><td>564.5</td><td><a href="exam/sealed/input/T003.json">输入</a><a href="out/blind/T003/result.json">回执</a><a href="out/blind/T003/task.json">索引</a><a href="out/blind/T003/Task.lean">命题</a><a href="out/blind/T003/lean.log">证明</a></td></tr><tr data-c="上游范围外" data-v="正确拒绝" data-search="t004 上游范围外 正确拒绝 outside · unsupported_opcode cdq
+nop 99 90"><td>T004</td><td>上游范围外</td><td class="no">正确拒绝</td><td title="cdq
+nop">outside · UNSUPPORTED_OPCODE</td><td>0.582 / 0.000</td><td>46.3</td><td><a href="exam/sealed/input/T004.json">输入</a><a href="out/blind/T004/result.json">回执</a></td></tr><tr data-c="模式边界" data-v="正确拒绝" data-search="t005 模式边界 正确拒绝 x86 · mode sub esi,ecx
+nop 29ce 90"><td>T005</td><td>模式边界</td><td class="no">正确拒绝</td><td title="sub esi,ecx
+nop">x86 · MODE</td><td>0.586 / 0.000</td><td>46.1</td><td><a href="exam/sealed/input/T005.json">输入</a><a href="out/blind/T005/result.json">回执</a></td></tr><tr data-c="模式边界" data-v="正确拒绝" data-search="t006 模式边界 正确拒绝 x86 · mode sbb dh,cl
+nop 18ce 90"><td>T006</td><td>模式边界</td><td class="no">正确拒绝</td><td title="sbb dh,cl
+nop">x86 · MODE</td><td>0.593 / 0.000</td><td>46.2</td><td><a href="exam/sealed/input/T006.json">输入</a><a href="out/blind/T006/result.json">回执</a></td></tr><tr data-c="标量浮点" data-v="正确条件题" data-search="t007 标量浮点 正确条件题 fragment · 4 条 divsd xmm4,xmm6
+cvtsd2si eax,xmm4
+subss xmm6,xmm5
+cvtss2si edx,xmm6 f20f5ee6f20f2dc4 f30f5cf5f30f2dd6"><td>T007</td><td>标量浮点</td><td class="yes">正确条件题</td><td title="divsd xmm4,xmm6
+cvtsd2si eax,xmm4
+subss xmm6,xmm5
+cvtss2si edx,xmm6">fragment · 4 条</td><td>0.690 / 1.273</td><td>560.2</td><td><a href="exam/sealed/input/T007.json">输入</a><a href="out/blind/T007/result.json">回执</a><a href="out/blind/T007/task.json">索引</a><a href="out/blind/T007/Task.lean">命题</a><a href="out/blind/T007/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t008 上游单条 正确条件题 fragment · 2 条 sub esi,ecx
+cmp esp,r13d 29ce 4439ec"><td>T008</td><td>上游单条</td><td class="yes">正确条件题</td><td title="sub esi,ecx
+cmp esp,r13d">fragment · 2 条</td><td>0.677 / 1.121</td><td>558.6</td><td><a href="exam/sealed/input/T008.json">输入</a><a href="out/blind/T008/result.json">回执</a><a href="out/blind/T008/task.json">索引</a><a href="out/blind/T008/Task.lean">命题</a><a href="out/blind/T008/lean.log">证明</a></td></tr><tr data-c="状态链" data-v="正确条件题" data-search="t009 状态链 正确条件题 fragment · 10 条 sub r10d,esi
+inc al
+adc esi,r10d
+shr r10d,17
+movzx r10d,al
+add edx,r14d
+inc ch
+adc r14d,edx
+shl edx,32
+movzx edx,ch 4129f2fec04411d641c1ea11440fb6d0 4401f2fec54111d6c1e2200fb6d5"><td>T009</td><td>状态链</td><td class="yes">正确条件题</td><td title="sub r10d,esi
+inc al
+adc esi,r10d
+shr r10d,17
+movzx r10d,al
+add edx,r14d
+inc ch
+adc r14d,edx
+shl edx,32
+movzx edx,ch">fragment · 10 条</td><td>0.684 / 1.777</td><td>565.1</td><td><a href="exam/sealed/input/T009.json">输入</a><a href="out/blind/T009/result.json">回执</a><a href="out/blind/T009/task.json">索引</a><a href="out/blind/T009/Task.lean">命题</a><a href="out/blind/T009/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t010 拒绝控制 正确拒绝 omit · schema add ebx,eax
+inc dl
+adc eax,ebx
+sar ebx,1
+movzx ebx,dl
+sub ebx,ecx
+inc bl
+adc ecx,ebx
+shl ebx,63
+movzx ebx,bl 01c3fec211d8d1fb0fb6da 29cbfec311d9c1e33f0fb6db"><td>T010</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="add ebx,eax
+inc dl
+adc eax,ebx
+sar ebx,1
+movzx ebx,dl
+sub ebx,ecx
+inc bl
+adc ecx,ebx
+shl ebx,63
+movzx ebx,bl">omit · SCHEMA</td><td>0.584 / 0.000</td><td>46.1</td><td><a href="exam/sealed/input/T010.json">输入</a><a href="out/blind/T010/result.json">回执</a></td></tr><tr data-c="状态链" data-v="正确条件题" data-search="t011 状态链 正确条件题 fragment · 10 条 add r10d,r13d
+inc ch
+adc r13d,r10d
+shl r10d,1
+movzx ebx,ch
+sub r8d,esi
+inc ah
+adc esi,r8d
+shl r8d,7
+movzx ebx,ah 4501eafec54511d541d1e20fb6dd 4129f0fec44411c641c1e0070fb6dc"><td>T011</td><td>状态链</td><td class="yes">正确条件题</td><td title="add r10d,r13d
+inc ch
+adc r13d,r10d
+shl r10d,1
+movzx ebx,ch
+sub r8d,esi
+inc ah
+adc esi,r8d
+shl r8d,7
+movzx ebx,ah">fragment · 10 条</td><td>0.694 / 1.759</td><td>565.9</td><td><a href="exam/sealed/input/T011.json">输入</a><a href="out/blind/T011/result.json">回执</a><a href="out/blind/T011/task.json">索引</a><a href="out/blind/T011/Task.lean">命题</a><a href="out/blind/T011/lean.log">证明</a></td></tr><tr data-c="调用函数" data-v="正确条件题" data-search="t012 调用函数 正确条件题 routine · 10 条 call l3
+adc edx,edi
+ret
+l3:
+neg edx
+ret
+call l3
+adc esi,ebx
+ret
+l3:
+dec esi
+ret e80300000011fac3f7dac3 e80300000011dec3ffcec3"><td>T012</td><td>调用函数</td><td class="yes">正确条件题</td><td title="call L3
+adc edx,edi
+ret
+L3:
+neg edx
+ret
+call L3
+adc esi,ebx
+ret
+L3:
+dec esi
+ret">routine · 10 条</td><td>0.671 / 1.586</td><td>562.8</td><td><a href="exam/sealed/input/T012.json">输入</a><a href="out/blind/T012/result.json">回执</a><a href="out/blind/T012/task.json">索引</a><a href="out/blind/T012/Task.lean">命题</a><a href="out/blind/T012/lean.log">证明</a></td></tr><tr data-c="调用函数" data-v="正确条件题" data-search="t013 调用函数 正确条件题 routine · 10 条 call l3
+adc eax,edi
+ret
+l3:
+dec eax
+ret
+call l3
+adc edi,r13d
+ret
+l3:
+dec edi
+ret e80300000011f8c3ffc8c3 e8040000004411efc3ffcfc3"><td>T013</td><td>调用函数</td><td class="yes">正确条件题</td><td title="call L3
+adc eax,edi
+ret
+L3:
+dec eax
+ret
+call L3
+adc edi,r13d
+ret
+L3:
+dec edi
+ret">routine · 10 条</td><td>0.693 / 1.641</td><td>563.5</td><td><a href="exam/sealed/input/T013.json">输入</a><a href="out/blind/T013/result.json">回执</a><a href="out/blind/T013/task.json">索引</a><a href="out/blind/T013/Task.lean">命题</a><a href="out/blind/T013/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t014 上游单条 正确条件题 fragment · 2 条 sub r14w,dx
+add rsi,rcx 664129d6 4801ce"><td>T014</td><td>上游单条</td><td class="yes">正确条件题</td><td title="sub r14w,dx
+add rsi,rcx">fragment · 2 条</td><td>0.683 / 1.170</td><td>558.1</td><td><a href="exam/sealed/input/T014.json">输入</a><a href="out/blind/T014/result.json">回执</a><a href="out/blind/T014/task.json">索引</a><a href="out/blind/T014/Task.lean">命题</a><a href="out/blind/T014/lean.log">证明</a></td></tr><tr data-c="除法异常" data-v="正确条件题" data-search="t015 除法异常 正确条件题 fragment · 4 条 div rdi
+inc ecx
+idiv ebx
+inc esi 48f7f7ffc1 f7fbffc6"><td>T015</td><td>除法异常</td><td class="yes">正确条件题</td><td title="div rdi
+inc ecx
+idiv ebx
+inc esi">fragment · 4 条</td><td>0.683 / 1.349</td><td>566.3</td><td><a href="exam/sealed/input/T015.json">输入</a><a href="out/blind/T015/result.json">回执</a><a href="out/blind/T015/task.json">索引</a><a href="out/blind/T015/Task.lean">命题</a><a href="out/blind/T015/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t016 拒绝控制 正确拒绝 falloff · open_function add eax,ebx
+sub esi,r14d
+inc dl
+adc r14d,esi
+shl esi,32
+movzx esi,dl  4429f6fec24111f6c1e6200fb6f2"><td>T016</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="add eax,ebx
+sub esi,r14d
+inc dl
+adc r14d,esi
+shl esi,32
+movzx esi,dl">falloff · OPEN_FUNCTION</td><td>0.587 / 0.000</td><td>45.8</td><td><a href="exam/sealed/input/T016.json">输入</a><a href="out/blind/T016/result.json">回执</a></td></tr><tr data-c="分支函数" data-v="正确条件题" data-search="t017 分支函数 正确条件题 routine · 12 条 cmp ebx,r10d
+je l7
+neg ebx
+jmp l9
+l7:
+not r10d
+l9:
+ret
+cmp r14d,r13d
+jb l7
+neg r14d
+jmp l9
+l7:
+not r13d
+l9:
+ret 4439d37404f7dbeb0341f7d2c3 4539ee720541f7deeb0341f7d5c3"><td>T017</td><td>分支函数</td><td class="yes">正确条件题</td><td title="cmp ebx,r10d
+je L7
+neg ebx
+jmp L9
+L7:
+not r10d
+L9:
+ret
+cmp r14d,r13d
+jb L7
+neg r14d
+jmp L9
+L7:
+not r13d
+L9:
+ret">routine · 12 条</td><td>0.687 / 1.792</td><td>565.5</td><td><a href="exam/sealed/input/T017.json">输入</a><a href="out/blind/T017/result.json">回执</a><a href="out/blind/T017/task.json">索引</a><a href="out/blind/T017/Task.lean">命题</a><a href="out/blind/T017/lean.log">证明</a></td></tr><tr data-c="内存别名" data-v="正确条件题" data-search="t018 内存别名 正确条件题 fragment · 8 条 mov dword ptr [rsi],ebx
+mov esi,dword ptr [rsi+7]
+lea rax,[rsi+rdx*4-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rdi],esi
+mov r8d,dword ptr [rdi+3]
+lea rax,[rdi+rcx*1-16]
+mov word ptr [rax+2],dx 891e8b7607488d4496f066895002 8937448b4703488d440ff066895002"><td>T018</td><td>内存别名</td><td class="yes">正确条件题</td><td title="mov dword ptr [rsi],ebx
+mov esi,dword ptr [rsi+7]
+lea rax,[rsi+rdx*4-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rdi],esi
+mov r8d,dword ptr [rdi+3]
+lea rax,[rdi+rcx*1-16]
+mov word ptr [rax+2],dx">fragment · 8 条</td><td>0.677 / 1.677</td><td>562.2</td><td><a href="exam/sealed/input/T018.json">输入</a><a href="out/blind/T018/result.json">回执</a><a href="out/blind/T018/task.json">索引</a><a href="out/blind/T018/Task.lean">命题</a><a href="out/blind/T018/lean.log">证明</a></td></tr><tr data-c="分支函数" data-v="正确条件题" data-search="t019 分支函数 正确条件题 routine · 12 条 cmp eax,r14d
+jge l7
+neg eax
+jmp l9
+l7:
+not r14d
+l9:
+ret
+cmp edx,r14d
+jl l7
+neg edx
+jmp l9
+l7:
+not r14d
+l9:
+ret 4439f07d04f7d8eb0341f7d6c3 4439f27c04f7daeb0341f7d6c3"><td>T019</td><td>分支函数</td><td class="yes">正确条件题</td><td title="cmp eax,r14d
+jge L7
+neg eax
+jmp L9
+L7:
+not r14d
+L9:
+ret
+cmp edx,r14d
+jl L7
+neg edx
+jmp L9
+L7:
+not r14d
+L9:
+ret">routine · 12 条</td><td>0.676 / 1.817</td><td>565.4</td><td><a href="exam/sealed/input/T019.json">输入</a><a href="out/blind/T019/result.json">回执</a><a href="out/blind/T019/task.json">索引</a><a href="out/blind/T019/Task.lean">命题</a><a href="out/blind/T019/lean.log">证明</a></td></tr><tr data-c="模式边界" data-v="正确拒绝" data-search="t020 模式边界 正确拒绝 x86 · mode add dh,cl
+nop 00ce 90"><td>T020</td><td>模式边界</td><td class="no">正确拒绝</td><td title="add dh,cl
+nop">x86 · MODE</td><td>0.580 / 0.000</td><td>46.2</td><td><a href="exam/sealed/input/T020.json">输入</a><a href="out/blind/T020/result.json">回执</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t021 上游单条 正确条件题 fragment · 2 条 adc esp,r13d
+mov si,cx 4411ec 6689ce"><td>T021</td><td>上游单条</td><td class="yes">正确条件题</td><td title="adc esp,r13d
+mov si,cx">fragment · 2 条</td><td>0.677 / 1.189</td><td>559.2</td><td><a href="exam/sealed/input/T021.json">输入</a><a href="out/blind/T021/result.json">回执</a><a href="out/blind/T021/task.json">索引</a><a href="out/blind/T021/Task.lean">命题</a><a href="out/blind/T021/lean.log">证明</a></td></tr><tr data-c="调用函数" data-v="正确条件题" data-search="t022 调用函数 正确条件题 routine · 10 条 call l3
+adc edi,r10d
+ret
+l3:
+dec edi
+ret
+call l3
+adc edx,r13d
+ret
+l3:
+neg edx
+ret e8040000004411d7c3ffcfc3 e8040000004411eac3f7dac3"><td>T022</td><td>调用函数</td><td class="yes">正确条件题</td><td title="call L3
+adc edi,r10d
+ret
+L3:
+dec edi
+ret
+call L3
+adc edx,r13d
+ret
+L3:
+neg edx
+ret">routine · 10 条</td><td>0.678 / 1.656</td><td>562.1</td><td><a href="exam/sealed/input/T022.json">输入</a><a href="out/blind/T022/result.json">回执</a><a href="out/blind/T022/task.json">索引</a><a href="out/blind/T022/Task.lean">命题</a><a href="out/blind/T022/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t023 拒绝控制 正确拒绝 indirect · indirect_or_external jmp rax
+sub r13d,r8d
+inc ah
+adc r8d,r13d
+shl r13d,63
+movzx ebx,ah  4529c5fec44511e841c1e53f0fb6dc"><td>T023</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="jmp rax
+sub r13d,r8d
+inc ah
+adc r8d,r13d
+shl r13d,63
+movzx ebx,ah">indirect · INDIRECT_OR_EXTERNAL</td><td>0.600 / 0.000</td><td>46.3</td><td><a href="exam/sealed/input/T023.json">输入</a><a href="out/blind/T023/result.json">回执</a></td></tr><tr data-c="模式边界" data-v="正确拒绝" data-search="t024 模式边界 正确拒绝 x86 · mode xor si,cx
+nop 6631ce 90"><td>T024</td><td>模式边界</td><td class="no">正确拒绝</td><td title="xor si,cx
+nop">x86 · MODE</td><td>0.684 / 0.000</td><td>46.3</td><td><a href="exam/sealed/input/T024.json">输入</a><a href="out/blind/T024/result.json">回执</a></td></tr><tr data-c="内存别名" data-v="正确条件题" data-search="t025 内存别名 正确条件题 fragment · 8 条 mov dword ptr [rdi],edi
+mov r10d,dword ptr [rdi+3]
+lea rax,[rdi+rcx*1-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rbx],edx
+mov r13d,dword ptr [rbx+4]
+lea rax,[rbx+r9*8-16]
+mov word ptr [rax+2],dx 893f448b5703488d440ff066895002 8913448b6b044a8d44cbf066895002"><td>T025</td><td>内存别名</td><td class="yes">正确条件题</td><td title="mov dword ptr [rdi],edi
+mov r10d,dword ptr [rdi+3]
+lea rax,[rdi+rcx*1-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rbx],edx
+mov r13d,dword ptr [rbx+4]
+lea rax,[rbx+r9*8-16]
+mov word ptr [rax+2],dx">fragment · 8 条</td><td>0.702 / 1.676</td><td>565.0</td><td><a href="exam/sealed/input/T025.json">输入</a><a href="out/blind/T025/result.json">回执</a><a href="out/blind/T025/task.json">索引</a><a href="out/blind/T025/Task.lean">命题</a><a href="out/blind/T025/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t026 拒绝控制 正确拒绝 badbytes · byte_anchor sub eax,r14d
+inc bl
+adc r14d,eax
+sar eax,7
+movzx eax,bl
+sub r8d,r14d
+inc dl
+adc r14d,r8d
+shr r8d,1
+movzx r8d,dl 4429f0fec34111c6c1f8070fb6c3 9029f0fec24511c641d1e8440fb6c2"><td>T026</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="sub eax,r14d
+inc bl
+adc r14d,eax
+sar eax,7
+movzx eax,bl
+sub r8d,r14d
+inc dl
+adc r14d,r8d
+shr r8d,1
+movzx r8d,dl">badbytes · BYTE_ANCHOR</td><td>0.663 / 0.000</td><td>45.7</td><td><a href="exam/sealed/input/T026.json">输入</a><a href="out/blind/T026/result.json">回执</a></td></tr><tr data-c="内存别名" data-v="正确条件题" data-search="t027 内存别名 正确条件题 fragment · 8 条 mov dword ptr [rsi],eax
+mov r14d,dword ptr [rsi+0]
+lea rax,[rsi+r9*1-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rdi],edx
+mov edi,dword ptr [rdi+0]
+lea rax,[rdi+rdx*4-16]
+mov word ptr [rax+2],dx 8906448b364a8d440ef066895002 89178b3f488d4497f066895002"><td>T027</td><td>内存别名</td><td class="yes">正确条件题</td><td title="mov dword ptr [rsi],eax
+mov r14d,dword ptr [rsi+0]
+lea rax,[rsi+r9*1-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rdi],edx
+mov edi,dword ptr [rdi+0]
+lea rax,[rdi+rdx*4-16]
+mov word ptr [rax+2],dx">fragment · 8 条</td><td>0.696 / 1.636</td><td>564.1</td><td><a href="exam/sealed/input/T027.json">输入</a><a href="out/blind/T027/result.json">回执</a><a href="out/blind/T027/task.json">索引</a><a href="out/blind/T027/Task.lean">命题</a><a href="out/blind/T027/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t028 上游单条 正确条件题 fragment · 2 条 mov rsp,r13
+sbb rbp,r8 4c89ec 4c19c5"><td>T028</td><td>上游单条</td><td class="yes">正确条件题</td><td title="mov rsp,r13
+sbb rbp,r8">fragment · 2 条</td><td>0.707 / 1.157</td><td>560.1</td><td><a href="exam/sealed/input/T028.json">输入</a><a href="out/blind/T028/result.json">回执</a><a href="out/blind/T028/task.json">索引</a><a href="out/blind/T028/Task.lean">命题</a><a href="out/blind/T028/lean.log">证明</a></td></tr><tr data-c="状态链" data-v="正确条件题" data-search="t029 状态链 正确条件题 fragment · 10 条 sub esi,edx
+inc dl
+adc edx,esi
+rol esi,32
+movzx esi,dl
+add r13d,esi
+inc al
+adc esi,r13d
+shr r13d,7
+movzx r13d,al 29d6fec211f2c1c6200fb6f2 4101f5fec04411ee41c1ed07440fb6e8"><td>T029</td><td>状态链</td><td class="yes">正确条件题</td><td title="sub esi,edx
+inc dl
+adc edx,esi
+rol esi,32
+movzx esi,dl
+add r13d,esi
+inc al
+adc esi,r13d
+shr r13d,7
+movzx r13d,al">fragment · 10 条</td><td>0.681 / 1.811</td><td>566.0</td><td><a href="exam/sealed/input/T029.json">输入</a><a href="out/blind/T029/result.json">回执</a><a href="out/blind/T029/task.json">索引</a><a href="out/blind/T029/Task.lean">命题</a><a href="out/blind/T029/lean.log">证明</a></td></tr><tr data-c="栈" data-v="正确条件题" data-search="t030 栈 正确条件题 fragment · 10 条 push r10
+push rsi
+mov r10,qword ptr [rsp+8]
+pop rsi
+pop r10
+push r10
+push rsi
+mov r10,qword ptr [rsp+8]
+pop rsi
+pop r10 4152564c8b5424085e415a 4152564c8b5424085e415a"><td>T030</td><td>栈</td><td class="yes">正确条件题</td><td title="push r10
+push rsi
+mov r10,qword ptr [rsp+8]
+pop rsi
+pop r10
+push r10
+push rsi
+mov r10,qword ptr [rsp+8]
+pop rsi
+pop r10">fragment · 10 条</td><td>0.707 / 1.640</td><td>565.8</td><td><a href="exam/sealed/input/T030.json">输入</a><a href="out/blind/T030/result.json">回执</a><a href="out/blind/T030/task.json">索引</a><a href="out/blind/T030/Task.lean">命题</a><a href="out/blind/T030/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t031 上游单条 正确条件题 fragment · 2 条 cmp rsp,r13
+sub si,cx 4c39ec 6629ce"><td>T031</td><td>上游单条</td><td class="yes">正确条件题</td><td title="cmp rsp,r13
+sub si,cx">fragment · 2 条</td><td>0.711 / 1.203</td><td>559.2</td><td><a href="exam/sealed/input/T031.json">输入</a><a href="out/blind/T031/result.json">回执</a><a href="out/blind/T031/task.json">索引</a><a href="out/blind/T031/Task.lean">命题</a><a href="out/blind/T031/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t032 上游单条 正确条件题 fragment · 2 条 xor ebp,r8d
+sbb r9b,bl 4431c5 4118d9"><td>T032</td><td>上游单条</td><td class="yes">正确条件题</td><td title="xor ebp,r8d
+sbb r9b,bl">fragment · 2 条</td><td>0.715 / 1.133</td><td>564.0</td><td><a href="exam/sealed/input/T032.json">输入</a><a href="out/blind/T032/result.json">回执</a><a href="out/blind/T032/task.json">索引</a><a href="out/blind/T032/Task.lean">命题</a><a href="out/blind/T032/lean.log">证明</a></td></tr><tr data-c="无界控制" data-v="正确条件题" data-search="t033 无界控制 正确条件题 routine · 4 条 l4:
+inc rbx
+jmp l4
+l5:
+dec rsi
+jmp l5 48ffc3ebfb 48ffceebfb"><td>T033</td><td>无界控制</td><td class="yes">正确条件题</td><td title="L4:
+inc rbx
+jmp L4
+L5:
+dec rsi
+jmp L5">routine · 4 条</td><td>0.687 / 1.372</td><td>561.5</td><td><a href="exam/sealed/input/T033.json">输入</a><a href="out/blind/T033/result.json">回执</a><a href="out/blind/T033/task.json">索引</a><a href="out/blind/T033/Task.lean">命题</a><a href="out/blind/T033/lean.log">证明</a></td></tr><tr data-c="调用函数" data-v="正确条件题" data-search="t034 调用函数 正确条件题 routine · 10 条 call l3
+adc r13d,ebx
+ret
+l3:
+inc r13d
+ret
+call l3
+adc edx,ebx
+ret
+l3:
+dec edx
+ret e8040000004111ddc341ffc5c3 e80300000011dac3ffcac3"><td>T034</td><td>调用函数</td><td class="yes">正确条件题</td><td title="call L3
+adc r13d,ebx
+ret
+L3:
+inc r13d
+ret
+call L3
+adc edx,ebx
+ret
+L3:
+dec edx
+ret">routine · 10 条</td><td>0.779 / 1.624</td><td>570.8</td><td><a href="exam/sealed/input/T034.json">输入</a><a href="out/blind/T034/result.json">回执</a><a href="out/blind/T034/task.json">索引</a><a href="out/blind/T034/Task.lean">命题</a><a href="out/blind/T034/lean.log">证明</a></td></tr><tr data-c="x87" data-v="正确条件题" data-search="t035 x87 正确条件题 fragment · 6 条 fld dword ptr [rdi]
+fsub dword ptr [rcx+8]
+fstp dword ptr [rdi+4]
+fld qword ptr [rcx]
+fmul qword ptr [rax+8]
+fstp qword ptr [rcx+4] d907d86108d95f04 dd01dc4808dd5904"><td>T035</td><td>x87</td><td class="yes">正确条件题</td><td title="fld dword ptr [rdi]
+fsub dword ptr [rcx+8]
+fstp dword ptr [rdi+4]
+fld qword ptr [rcx]
+fmul qword ptr [rax+8]
+fstp qword ptr [rcx+4]">fragment · 6 条</td><td>0.682 / 1.450</td><td>561.6</td><td><a href="exam/sealed/input/T035.json">输入</a><a href="out/blind/T035/result.json">回执</a><a href="out/blind/T035/task.json">索引</a><a href="out/blind/T035/Task.lean">命题</a><a href="out/blind/T035/lean.log">证明</a></td></tr><tr data-c="标量浮点" data-v="正确条件题" data-search="t036 标量浮点 正确条件题 fragment · 4 条 addsd xmm7,xmm2
+cvtsd2si r8d,xmm7
+divsd xmm5,xmm3
+cvttsd2si ebx,xmm5 f20f58faf2440f2dc7 f20f5eebf20f2cdd"><td>T036</td><td>标量浮点</td><td class="yes">正确条件题</td><td title="addsd xmm7,xmm2
+cvtsd2si r8d,xmm7
+divsd xmm5,xmm3
+cvttsd2si ebx,xmm5">fragment · 4 条</td><td>0.691 / 1.269</td><td>560.4</td><td><a href="exam/sealed/input/T036.json">输入</a><a href="out/blind/T036/result.json">回执</a><a href="out/blind/T036/task.json">索引</a><a href="out/blind/T036/Task.lean">命题</a><a href="out/blind/T036/lean.log">证明</a></td></tr><tr data-c="x87" data-v="正确条件题" data-search="t037 x87 正确条件题 fragment · 6 条 fld dword ptr [rax]
+fadd dword ptr [rbx+8]
+fstp dword ptr [rax+4]
+fld qword ptr [rdi]
+fsub qword ptr [rbx+8]
+fstp qword ptr [rdi+4] d900d84308d95804 dd07dc6308dd5f04"><td>T037</td><td>x87</td><td class="yes">正确条件题</td><td title="fld dword ptr [rax]
+fadd dword ptr [rbx+8]
+fstp dword ptr [rax+4]
+fld qword ptr [rdi]
+fsub qword ptr [rbx+8]
+fstp qword ptr [rdi+4]">fragment · 6 条</td><td>0.698 / 1.458</td><td>561.8</td><td><a href="exam/sealed/input/T037.json">输入</a><a href="out/blind/T037/result.json">回执</a><a href="out/blind/T037/task.json">索引</a><a href="out/blind/T037/Task.lean">命题</a><a href="out/blind/T037/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t038 拒绝控制 正确拒绝 observations · schema sub r14d,ecx
+inc ah
+adc ecx,r14d
+shr r14d,31
+movzx ebx,ah
+sub r10d,ebx
+inc ch
+adc ebx,r10d
+shr r10d,63
+movzx ebx,ch 4129cefec44411f141c1ee1f0fb6dc 4129dafec54411d341c1ea3f0fb6dd"><td>T038</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="sub r14d,ecx
+inc ah
+adc ecx,r14d
+shr r14d,31
+movzx ebx,ah
+sub r10d,ebx
+inc ch
+adc ebx,r10d
+shr r10d,63
+movzx ebx,ch">observations · SCHEMA</td><td>0.586 / 0.000</td><td>46.4</td><td><a href="exam/sealed/input/T038.json">输入</a><a href="out/blind/T038/result.json">回执</a></td></tr><tr data-c="上游范围外" data-v="正确拒绝" data-search="t039 上游范围外 正确拒绝 outside · unsupported_opcode cpuid
+nop 0fa2 90"><td>T039</td><td>上游范围外</td><td class="no">正确拒绝</td><td title="cpuid
+nop">outside · UNSUPPORTED_OPCODE</td><td>0.632 / 0.000</td><td>45.9</td><td><a href="exam/sealed/input/T039.json">输入</a><a href="out/blind/T039/result.json">回执</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t040 上游单条 正确条件题 fragment · 2 条 sub r14,rdx
+or esi,ecx 4929d6 09ce"><td>T040</td><td>上游单条</td><td class="yes">正确条件题</td><td title="sub r14,rdx
+or esi,ecx">fragment · 2 条</td><td>0.675 / 1.122</td><td>559.4</td><td><a href="exam/sealed/input/T040.json">输入</a><a href="out/blind/T040/result.json">回执</a><a href="out/blind/T040/task.json">索引</a><a href="out/blind/T040/Task.lean">命题</a><a href="out/blind/T040/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t041 上游单条 正确条件题 fragment · 2 条 cmp rsi,rcx
+or r9d,ebx 4839ce 4109d9"><td>T041</td><td>上游单条</td><td class="yes">正确条件题</td><td title="cmp rsi,rcx
+or r9d,ebx">fragment · 2 条</td><td>0.685 / 1.172</td><td>559.9</td><td><a href="exam/sealed/input/T041.json">输入</a><a href="out/blind/T041/result.json">回执</a><a href="out/blind/T041/task.json">索引</a><a href="out/blind/T041/Task.lean">命题</a><a href="out/blind/T041/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t042 拒绝控制 正确拒绝 scope · contract_required sub ecx,r13d
+inc al
+adc r13d,ecx
+shl ecx,33
+movzx ecx,al
+sub r14d,ebx
+inc ch
+adc ebx,r14d
+sar r14d,63
+movzx ebx,ch 4429e9fec04111cdc1e1210fb6c8 4129defec54411f341c1fe3f0fb6dd"><td>T042</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="sub ecx,r13d
+inc al
+adc r13d,ecx
+shl ecx,33
+movzx ecx,al
+sub r14d,ebx
+inc ch
+adc ebx,r14d
+sar r14d,63
+movzx ebx,ch">scope · CONTRACT_REQUIRED</td><td>0.583 / 0.000</td><td>46.4</td><td><a href="exam/sealed/input/T042.json">输入</a><a href="out/blind/T042/result.json">回执</a></td></tr><tr data-c="内存别名" data-v="正确条件题" data-search="t043 内存别名 正确条件题 fragment · 8 条 mov dword ptr [rbx],r13d
+mov ecx,dword ptr [rbx+3]
+lea rax,[rbx+rdx*8-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rbx],esi
+mov ebx,dword ptr [rbx+4]
+lea rax,[rbx+rdx*1-16]
+mov word ptr [rax+2],dx 44892b8b4b03488d44d3f066895002 89338b5b04488d4413f066895002"><td>T043</td><td>内存别名</td><td class="yes">正确条件题</td><td title="mov dword ptr [rbx],r13d
+mov ecx,dword ptr [rbx+3]
+lea rax,[rbx+rdx*8-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rbx],esi
+mov ebx,dword ptr [rbx+4]
+lea rax,[rbx+rdx*1-16]
+mov word ptr [rax+2],dx">fragment · 8 条</td><td>0.683 / 1.677</td><td>565.9</td><td><a href="exam/sealed/input/T043.json">输入</a><a href="out/blind/T043/result.json">回执</a><a href="out/blind/T043/task.json">索引</a><a href="out/blind/T043/Task.lean">命题</a><a href="out/blind/T043/lean.log">证明</a></td></tr><tr data-c="向量" data-v="正确条件题" data-search="t044 向量 正确条件题 fragment · 4 条 vaddps ymm0,ymm7,ymm5
+psubw xmm5,xmm7
+vmulps ymm5,ymm1,ymm6
+paddd xmm6,xmm1 c5c458c5660ff9ef c5f459ee660ffef1"><td>T044</td><td>向量</td><td class="yes">正确条件题</td><td title="vaddps ymm0,ymm7,ymm5
+psubw xmm5,xmm7
+vmulps ymm5,ymm1,ymm6
+paddd xmm6,xmm1">fragment · 4 条</td><td>0.686 / 1.399</td><td>560.2</td><td><a href="exam/sealed/input/T044.json">输入</a><a href="out/blind/T044/result.json">回执</a><a href="out/blind/T044/task.json">索引</a><a href="out/blind/T044/Task.lean">命题</a><a href="out/blind/T044/lean.log">证明</a></td></tr><tr data-c="向量" data-v="正确条件题" data-search="t045 向量 正确条件题 fragment · 4 条 vmulpd ymm5,ymm2,ymm1
+pxor xmm1,xmm2
+vsubpd ymm0,ymm6,ymm2
+paddd xmm2,xmm6 c5ed59e9660fefca c5cd5cc2660ffed6"><td>T045</td><td>向量</td><td class="yes">正确条件题</td><td title="vmulpd ymm5,ymm2,ymm1
+pxor xmm1,xmm2
+vsubpd ymm0,ymm6,ymm2
+paddd xmm2,xmm6">fragment · 4 条</td><td>0.678 / 1.412</td><td>560.9</td><td><a href="exam/sealed/input/T045.json">输入</a><a href="out/blind/T045/result.json">回执</a><a href="out/blind/T045/task.json">索引</a><a href="out/blind/T045/Task.lean">命题</a><a href="out/blind/T045/lean.log">证明</a></td></tr><tr data-c="x87" data-v="正确条件题" data-search="t046 x87 正确条件题 fragment · 6 条 fld dword ptr [rbx]
+fsub dword ptr [rcx+8]
+fstp dword ptr [rbx+4]
+fld qword ptr [rdi]
+fmul qword ptr [rcx+8]
+fstp qword ptr [rdi+4] d903d86108d95b04 dd07dc4908dd5f04"><td>T046</td><td>x87</td><td class="yes">正确条件题</td><td title="fld dword ptr [rbx]
+fsub dword ptr [rcx+8]
+fstp dword ptr [rbx+4]
+fld qword ptr [rdi]
+fmul qword ptr [rcx+8]
+fstp qword ptr [rdi+4]">fragment · 6 条</td><td>0.675 / 1.431</td><td>561.0</td><td><a href="exam/sealed/input/T046.json">输入</a><a href="out/blind/T046/result.json">回执</a><a href="out/blind/T046/task.json">索引</a><a href="out/blind/T046/Task.lean">命题</a><a href="out/blind/T046/lean.log">证明</a></td></tr><tr data-c="上游范围外" data-v="正确拒绝" data-search="t047 上游范围外 正确拒绝 outside · unsupported_opcode lahf
+nop 9f 90"><td>T047</td><td>上游范围外</td><td class="no">正确拒绝</td><td title="lahf
+nop">outside · UNSUPPORTED_OPCODE</td><td>0.602 / 0.000</td><td>46.2</td><td><a href="exam/sealed/input/T047.json">输入</a><a href="out/blind/T047/result.json">回执</a></td></tr><tr data-c="除法异常" data-v="正确条件题" data-search="t048 除法异常 正确条件题 fragment · 4 条 idiv ecx
+inc r14d
+div rdi
+inc edx f7f941ffc6 48f7f7ffc2"><td>T048</td><td>除法异常</td><td class="yes">正确条件题</td><td title="idiv ecx
+inc r14d
+div rdi
+inc edx">fragment · 4 条</td><td>0.685 / 1.349</td><td>560.7</td><td><a href="exam/sealed/input/T048.json">输入</a><a href="out/blind/T048/result.json">回执</a><a href="out/blind/T048/task.json">索引</a><a href="out/blind/T048/Task.lean">命题</a><a href="out/blind/T048/lean.log">证明</a></td></tr><tr data-c="栈" data-v="正确条件题" data-search="t049 栈 正确条件题 fragment · 10 条 push r8
+push r10
+mov r8,qword ptr [rsp+8]
+pop r10
+pop r8
+push rax
+push r10
+mov rax,qword ptr [rsp+8]
+pop r10
+pop rax 415041524c8b442408415a4158 504152488b442408415a58"><td>T049</td><td>栈</td><td class="yes">正确条件题</td><td title="push r8
+push r10
+mov r8,qword ptr [rsp+8]
+pop r10
+pop r8
+push rax
+push r10
+mov rax,qword ptr [rsp+8]
+pop r10
+pop rax">fragment · 10 条</td><td>0.676 / 1.736</td><td>567.0</td><td><a href="exam/sealed/input/T049.json">输入</a><a href="out/blind/T049/result.json">回执</a><a href="out/blind/T049/task.json">索引</a><a href="out/blind/T049/Task.lean">命题</a><a href="out/blind/T049/lean.log">证明</a></td></tr><tr data-c="分支函数" data-v="正确条件题" data-search="t050 分支函数 正确条件题 routine · 12 条 cmp ecx,esi
+jge l7
+neg ecx
+jmp l9
+l7:
+not esi
+l9:
+ret
+cmp edx,r13d
+jge l7
+neg edx
+jmp l9
+l7:
+not r13d
+l9:
+ret 39f17d04f7d9eb02f7d6c3 4439ea7d04f7daeb0341f7d5c3"><td>T050</td><td>分支函数</td><td class="yes">正确条件题</td><td title="cmp ecx,esi
+jge L7
+neg ecx
+jmp L9
+L7:
+not esi
+L9:
+ret
+cmp edx,r13d
+jge L7
+neg edx
+jmp L9
+L7:
+not r13d
+L9:
+ret">routine · 12 条</td><td>0.679 / 1.756</td><td>565.1</td><td><a href="exam/sealed/input/T050.json">输入</a><a href="out/blind/T050/result.json">回执</a><a href="out/blind/T050/task.json">索引</a><a href="out/blind/T050/Task.lean">命题</a><a href="out/blind/T050/lean.log">证明</a></td></tr><tr data-c="标量浮点" data-v="正确条件题" data-search="t051 标量浮点 正确条件题 fragment · 4 条 addss xmm6,xmm4
+cvttss2si r14d,xmm6
+addss xmm6,xmm3
+cvttss2si eax,xmm6 f30f58f4f3440f2cf6 f30f58f3f30f2cc6"><td>T051</td><td>标量浮点</td><td class="yes">正确条件题</td><td title="addss xmm6,xmm4
+cvttss2si r14d,xmm6
+addss xmm6,xmm3
+cvttss2si eax,xmm6">fragment · 4 条</td><td>0.691 / 1.269</td><td>559.5</td><td><a href="exam/sealed/input/T051.json">输入</a><a href="out/blind/T051/result.json">回执</a><a href="out/blind/T051/task.json">索引</a><a href="out/blind/T051/Task.lean">命题</a><a href="out/blind/T051/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t052 拒绝控制 正确拒绝 external · indirect_or_external call outside
+ret
+add r13d,edx
+inc bl
+adc edx,r13d
+sar r13d,17
+movzx r13d,bl  4101d5fec34411ea41c1fd11440fb6eb"><td>T052</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="call outside
+ret
+add r13d,edx
+inc bl
+adc edx,r13d
+sar r13d,17
+movzx r13d,bl">external · INDIRECT_OR_EXTERNAL</td><td>0.589 / 0.000</td><td>45.8</td><td><a href="exam/sealed/input/T052.json">输入</a><a href="out/blind/T052/result.json">回执</a></td></tr><tr data-c="显式异常" data-v="正确条件题" data-search="t053 显式异常 正确条件题 fragment · 4 条 ud2
+mov ecx,edx
+neg rax
+ud2 0f0b89d1 48f7d80f0b"><td>T053</td><td>显式异常</td><td class="yes">正确条件题</td><td title="ud2
+mov ecx,edx
+neg rax
+ud2">fragment · 4 条</td><td>0.698 / 1.281</td><td>560.9</td><td><a href="exam/sealed/input/T053.json">输入</a><a href="out/blind/T053/result.json">回执</a><a href="out/blind/T053/task.json">索引</a><a href="out/blind/T053/Task.lean">命题</a><a href="out/blind/T053/lean.log">证明</a></td></tr><tr data-c="除法异常" data-v="正确条件题" data-search="t054 除法异常 正确条件题 fragment · 4 条 idiv r10d
+inc r8d
+idiv cx
+inc r13d 41f7fa41ffc0 66f7f941ffc5"><td>T054</td><td>除法异常</td><td class="yes">正确条件题</td><td title="idiv r10d
+inc r8d
+idiv cx
+inc r13d">fragment · 4 条</td><td>0.701 / 1.395</td><td>560.9</td><td><a href="exam/sealed/input/T054.json">输入</a><a href="out/blind/T054/result.json">回执</a><a href="out/blind/T054/task.json">索引</a><a href="out/blind/T054/Task.lean">命题</a><a href="out/blind/T054/lean.log">证明</a></td></tr><tr data-c="x87" data-v="正确条件题" data-search="t055 x87 正确条件题 fragment · 6 条 fld qword ptr [rdi]
+fdiv qword ptr [rcx+8]
+fstp qword ptr [rdi+4]
+fld dword ptr [rax]
+fdiv dword ptr [rbx+8]
+fstp dword ptr [rax+4] dd07dc7108dd5f04 d900d87308d95804"><td>T055</td><td>x87</td><td class="yes">正确条件题</td><td title="fld qword ptr [rdi]
+fdiv qword ptr [rcx+8]
+fstp qword ptr [rdi+4]
+fld dword ptr [rax]
+fdiv dword ptr [rbx+8]
+fstp dword ptr [rax+4]">fragment · 6 条</td><td>0.689 / 1.502</td><td>561.7</td><td><a href="exam/sealed/input/T055.json">输入</a><a href="out/blind/T055/result.json">回执</a><a href="out/blind/T055/task.json">索引</a><a href="out/blind/T055/Task.lean">命题</a><a href="out/blind/T055/lean.log">证明</a></td></tr><tr data-c="循环函数" data-v="正确条件题" data-search="t056 循环函数 正确条件题 routine · 8 条 l2:
+add r13d,edi
+dec edi
+jne l2
+ret
+l2:
+add ebx,ecx
+dec ecx
+jne l2
+ret 4101fdffcf75f9c3 01cbffc975fac3"><td>T056</td><td>循环函数</td><td class="yes">正确条件题</td><td title="L2:
+add r13d,edi
+dec edi
+jne L2
+ret
+L2:
+add ebx,ecx
+dec ecx
+jne L2
+ret">routine · 8 条</td><td>0.696 / 1.577</td><td>562.1</td><td><a href="exam/sealed/input/T056.json">输入</a><a href="out/blind/T056/result.json">回执</a><a href="out/blind/T056/task.json">索引</a><a href="out/blind/T056/Task.lean">命题</a><a href="out/blind/T056/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t057 上游单条 正确条件题 fragment · 2 条 mov r8,r10
+sub bp,r8w 4d89d0 664429c5"><td>T057</td><td>上游单条</td><td class="yes">正确条件题</td><td title="mov r8,r10
+sub bp,r8w">fragment · 2 条</td><td>0.697 / 1.175</td><td>560.1</td><td><a href="exam/sealed/input/T057.json">输入</a><a href="out/blind/T057/result.json">回执</a><a href="out/blind/T057/task.json">索引</a><a href="out/blind/T057/Task.lean">命题</a><a href="out/blind/T057/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t058 拒绝控制 正确拒绝 truncated · byte_anchor sub esi,eax
+inc ch
+adc eax,esi
+rol esi,17
+movzx esi,ch
+sub eax,r14d
+inc ch
+adc r14d,eax
+shl eax,32
+movzx eax,ch 29c6fec511f0c1c6110fb6 4429f0fec54111c6c1e0200fb6c5"><td>T058</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="sub esi,eax
+inc ch
+adc eax,esi
+rol esi,17
+movzx esi,ch
+sub eax,r14d
+inc ch
+adc r14d,eax
+shl eax,32
+movzx eax,ch">truncated · BYTE_ANCHOR</td><td>0.679 / 0.000</td><td>45.7</td><td><a href="exam/sealed/input/T058.json">输入</a><a href="out/blind/T058/result.json">回执</a></td></tr><tr data-c="向量" data-v="正确条件题" data-search="t059 向量 正确条件题 fragment · 4 条 vdivps ymm4,ymm0,ymm1
+pxor xmm1,xmm0
+vsubpd xmm3,xmm2,xmm7
+psubw xmm7,xmm2 c5fc5ee1660fefc8 c5e95cdf660ff9fa"><td>T059</td><td>向量</td><td class="yes">正确条件题</td><td title="vdivps ymm4,ymm0,ymm1
+pxor xmm1,xmm0
+vsubpd xmm3,xmm2,xmm7
+psubw xmm7,xmm2">fragment · 4 条</td><td>0.785 / 1.449</td><td>562.1</td><td><a href="exam/sealed/input/T059.json">输入</a><a href="out/blind/T059/result.json">回执</a><a href="out/blind/T059/task.json">索引</a><a href="out/blind/T059/Task.lean">命题</a><a href="out/blind/T059/lean.log">证明</a></td></tr><tr data-c="模式边界" data-v="正确拒绝" data-search="t060 模式边界 正确拒绝 x86 · mode cmp dh,cl
+nop 38ce 90"><td>T060</td><td>模式边界</td><td class="no">正确拒绝</td><td title="cmp dh,cl
+nop">x86 · MODE</td><td>0.608 / 0.000</td><td>45.8</td><td><a href="exam/sealed/input/T060.json">输入</a><a href="out/blind/T060/result.json">回执</a></td></tr><tr data-c="分支函数" data-v="正确条件题" data-search="t061 分支函数 正确条件题 routine · 12 条 cmp r14d,ebx
+ja l7
+neg r14d
+jmp l9
+l7:
+not ebx
+l9:
+ret
+cmp eax,esi
+jne l7
+neg eax
+jmp l9
+l7:
+not esi
+l9:
+ret 4139de770541f7deeb02f7d3c3 39f07504f7d8eb02f7d6c3"><td>T061</td><td>分支函数</td><td class="yes">正确条件题</td><td title="cmp r14d,ebx
+ja L7
+neg r14d
+jmp L9
+L7:
+not ebx
+L9:
+ret
+cmp eax,esi
+jne L7
+neg eax
+jmp L9
+L7:
+not esi
+L9:
+ret">routine · 12 条</td><td>0.678 / 1.819</td><td>574.4</td><td><a href="exam/sealed/input/T061.json">输入</a><a href="out/blind/T061/result.json">回执</a><a href="out/blind/T061/task.json">索引</a><a href="out/blind/T061/Task.lean">命题</a><a href="out/blind/T061/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t062 拒绝控制 正确拒绝 wrongmode · mode add r14d,ecx
+inc bl
+adc ecx,r14d
+shr r14d,33
+movzx r14d,bl
+add esi,r8d
+inc ah
+adc r8d,esi
+rol esi,31
+movzx esi,ah 4101cefec34411f141c1ee21440fb6f3 4401c6fec44111f0c1c61f0fb6f4"><td>T062</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="add r14d,ecx
+inc bl
+adc ecx,r14d
+shr r14d,33
+movzx r14d,bl
+add esi,r8d
+inc ah
+adc r8d,esi
+rol esi,31
+movzx esi,ah">wrongmode · MODE</td><td>0.615 / 0.000</td><td>46.2</td><td><a href="exam/sealed/input/T062.json">输入</a><a href="out/blind/T062/result.json">回执</a></td></tr><tr data-c="循环函数" data-v="正确条件题" data-search="t063 循环函数 正确条件题 routine · 8 条 l2:
+add ebx,r8d
+dec r8d
+jne l2
+ret
+l2:
+add eax,r14d
+dec r14d
+jne l2
+ret 4401c341ffc875f8c3 4401f041ffce75f8c3"><td>T063</td><td>循环函数</td><td class="yes">正确条件题</td><td title="L2:
+add ebx,r8d
+dec r8d
+jne L2
+ret
+L2:
+add eax,r14d
+dec r14d
+jne L2
+ret">routine · 8 条</td><td>0.690 / 1.581</td><td>562.9</td><td><a href="exam/sealed/input/T063.json">输入</a><a href="out/blind/T063/result.json">回执</a><a href="out/blind/T063/task.json">索引</a><a href="out/blind/T063/Task.lean">命题</a><a href="out/blind/T063/lean.log">证明</a></td></tr><tr data-c="上游范围外" data-v="正确拒绝" data-search="t064 上游范围外 正确拒绝 outside · unsupported_opcode cbw
+nop 6698 90"><td>T064</td><td>上游范围外</td><td class="no">正确拒绝</td><td title="cbw
+nop">outside · UNSUPPORTED_OPCODE</td><td>0.642 / 0.000</td><td>46.1</td><td><a href="exam/sealed/input/T064.json">输入</a><a href="out/blind/T064/result.json">回执</a></td></tr><tr data-c="栈" data-v="正确条件题" data-search="t065 栈 正确条件题 fragment · 10 条 push rax
+push r14
+mov rax,qword ptr [rsp+8]
+pop r14
+pop rax
+push rcx
+push r14
+mov rcx,qword ptr [rsp+8]
+pop r14
+pop rcx 504156488b442408415e58 514156488b4c2408415e59"><td>T065</td><td>栈</td><td class="yes">正确条件题</td><td title="push rax
+push r14
+mov rax,qword ptr [rsp+8]
+pop r14
+pop rax
+push rcx
+push r14
+mov rcx,qword ptr [rsp+8]
+pop r14
+pop rcx">fragment · 10 条</td><td>0.689 / 1.691</td><td>565.8</td><td><a href="exam/sealed/input/T065.json">输入</a><a href="out/blind/T065/result.json">回执</a><a href="out/blind/T065/task.json">索引</a><a href="out/blind/T065/Task.lean">命题</a><a href="out/blind/T065/lean.log">证明</a></td></tr><tr data-c="循环函数" data-v="正确条件题" data-search="t066 循环函数 正确条件题 routine · 8 条 l2:
+add r10d,edi
+dec edi
+jne l2
+ret
+l2:
+add esi,ecx
+dec ecx
+jne l2
+ret 4101faffcf75f9c3 01ceffc975fac3"><td>T066</td><td>循环函数</td><td class="yes">正确条件题</td><td title="L2:
+add r10d,edi
+dec edi
+jne L2
+ret
+L2:
+add esi,ecx
+dec ecx
+jne L2
+ret">routine · 8 条</td><td>0.732 / 1.521</td><td>562.1</td><td><a href="exam/sealed/input/T066.json">输入</a><a href="out/blind/T066/result.json">回执</a><a href="out/blind/T066/task.json">索引</a><a href="out/blind/T066/Task.lean">命题</a><a href="out/blind/T066/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t067 拒绝控制 正确拒绝 duplicate · duplicate_input_key add r13d,r8d
+inc bl
+adc r8d,r13d
+rol r13d,31
+movzx r13d,bl
+add r10d,r13d
+inc ch
+adc r13d,r10d
+sar r10d,7
+movzx ebx,ch 4501c5fec34511e841c1c51f440fb6eb 4501eafec54511d541c1fa070fb6dd"><td>T067</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="add r13d,r8d
+inc bl
+adc r8d,r13d
+rol r13d,31
+movzx r13d,bl
+add r10d,r13d
+inc ch
+adc r13d,r10d
+sar r10d,7
+movzx ebx,ch">duplicate · DUPLICATE_INPUT_KEY</td><td>0.597 / 0.000</td><td>45.6</td><td><a href="exam/sealed/input/T067.json">输入</a><a href="out/blind/T067/result.json">回执</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t068 拒绝控制 正确拒绝 empty · text 
+add esi,edx
+inc dl
+adc edx,esi
+sar esi,17
+movzx esi,dl  01d6fec211f2c1fe110fb6f2"><td>T068</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="
+add esi,edx
+inc dl
+adc edx,esi
+sar esi,17
+movzx esi,dl">empty · TEXT</td><td>0.620 / 0.000</td><td>45.7</td><td><a href="exam/sealed/input/T068.json">输入</a><a href="out/blind/T068/result.json">回执</a></td></tr><tr data-c="状态链" data-v="正确条件题" data-search="t069 状态链 正确条件题 fragment · 10 条 add r10d,eax
+inc dl
+adc eax,r10d
+shl r10d,7
+movzx r10d,dl
+sub ecx,edx
+inc ch
+adc edx,ecx
+shr ecx,63
+movzx ecx,ch 4101c2fec24411d041c1e207440fb6d2 29d1fec511cac1e93f0fb6cd"><td>T069</td><td>状态链</td><td class="yes">正确条件题</td><td title="add r10d,eax
+inc dl
+adc eax,r10d
+shl r10d,7
+movzx r10d,dl
+sub ecx,edx
+inc ch
+adc edx,ecx
+shr ecx,63
+movzx ecx,ch">fragment · 10 条</td><td>0.708 / 1.766</td><td>564.8</td><td><a href="exam/sealed/input/T069.json">输入</a><a href="out/blind/T069/result.json">回执</a><a href="out/blind/T069/task.json">索引</a><a href="out/blind/T069/Task.lean">命题</a><a href="out/blind/T069/lean.log">证明</a></td></tr><tr data-c="除法异常" data-v="正确条件题" data-search="t070 除法异常 正确条件题 fragment · 4 条 idiv rdi
+inc r8d
+div cx
+inc r14d 48f7ff41ffc0 66f7f141ffc6"><td>T070</td><td>除法异常</td><td class="yes">正确条件题</td><td title="idiv rdi
+inc r8d
+div cx
+inc r14d">fragment · 4 条</td><td>0.771 / 1.462</td><td>561.5</td><td><a href="exam/sealed/input/T070.json">输入</a><a href="out/blind/T070/result.json">回执</a><a href="out/blind/T070/task.json">索引</a><a href="out/blind/T070/Task.lean">命题</a><a href="out/blind/T070/lean.log">证明</a></td></tr><tr data-c="上游范围外" data-v="正确拒绝" data-search="t071 上游范围外 正确拒绝 outside · unsupported_opcode std
+nop fd 90"><td>T071</td><td>上游范围外</td><td class="no">正确拒绝</td><td title="std
+nop">outside · UNSUPPORTED_OPCODE</td><td>0.612 / 0.000</td><td>46.2</td><td><a href="exam/sealed/input/T071.json">输入</a><a href="out/blind/T071/result.json">回执</a></td></tr><tr data-c="标量浮点" data-v="正确条件题" data-search="t072 标量浮点 正确条件题 fragment · 4 条 addss xmm4,xmm6
+cvttss2si eax,xmm4
+mulsd xmm2,xmm0
+cvttsd2si esi,xmm2 f30f58e6f30f2cc4 f20f59d0f20f2cf2"><td>T072</td><td>标量浮点</td><td class="yes">正确条件题</td><td title="addss xmm4,xmm6
+cvttss2si eax,xmm4
+mulsd xmm2,xmm0
+cvttsd2si esi,xmm2">fragment · 4 条</td><td>0.734 / 1.294</td><td>559.3</td><td><a href="exam/sealed/input/T072.json">输入</a><a href="out/blind/T072/result.json">回执</a><a href="out/blind/T072/task.json">索引</a><a href="out/blind/T072/Task.lean">命题</a><a href="out/blind/T072/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t073 拒绝控制 正确拒绝 alias_condition · schema add r13d,r8d
+inc dl
+adc r8d,r13d
+shr r13d,7
+movzx r13d,dl
+sub eax,edi
+inc ah
+adc edi,eax
+shr eax,32
+movzx eax,ah 4501c5fec24511e841c1ed07440fb6ea 29f8fec411c7c1e8200fb6c4"><td>T073</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="add r13d,r8d
+inc dl
+adc r8d,r13d
+shr r13d,7
+movzx r13d,dl
+sub eax,edi
+inc ah
+adc edi,eax
+shr eax,32
+movzx eax,ah">alias_condition · SCHEMA</td><td>0.615 / 0.000</td><td>46.2</td><td><a href="exam/sealed/input/T073.json">输入</a><a href="out/blind/T073/result.json">回执</a></td></tr><tr data-c="内存别名" data-v="正确条件题" data-search="t074 内存别名 正确条件题 fragment · 8 条 mov dword ptr [rbx],edx
+mov r14d,dword ptr [rbx+4]
+lea rax,[rbx+rcx*4-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rdi],r10d
+mov r14d,dword ptr [rdi+7]
+lea rax,[rdi+rcx*4-16]
+mov word ptr [rax+2],dx 8913448b7304488d448bf066895002 448917448b7707488d448ff066895002"><td>T074</td><td>内存别名</td><td class="yes">正确条件题</td><td title="mov dword ptr [rbx],edx
+mov r14d,dword ptr [rbx+4]
+lea rax,[rbx+rcx*4-16]
+mov word ptr [rax+2],dx
+mov dword ptr [rdi],r10d
+mov r14d,dword ptr [rdi+7]
+lea rax,[rdi+rcx*4-16]
+mov word ptr [rax+2],dx">fragment · 8 条</td><td>0.751 / 1.720</td><td>568.9</td><td><a href="exam/sealed/input/T074.json">输入</a><a href="out/blind/T074/result.json">回执</a><a href="out/blind/T074/task.json">索引</a><a href="out/blind/T074/Task.lean">命题</a><a href="out/blind/T074/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t075 拒绝控制 正确拒绝 prefix · unsupported_opcode lock add dword ptr [rbx],eax
+ret
+add r13d,r14d
+inc ch
+adc r14d,r13d
+rol r13d,31
+movzx ebx,ch  4501f5fec54511ee41c1c51f0fb6dd"><td>T075</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="lock add dword ptr [rbx],eax
+ret
+add r13d,r14d
+inc ch
+adc r14d,r13d
+rol r13d,31
+movzx ebx,ch">prefix · UNSUPPORTED_OPCODE</td><td>0.595 / 0.000</td><td>45.9</td><td><a href="exam/sealed/input/T075.json">输入</a><a href="out/blind/T075/result.json">回执</a></td></tr><tr data-c="标量浮点" data-v="正确条件题" data-search="t076 标量浮点 正确条件题 fragment · 4 条 addsd xmm7,xmm2
+cvtsd2si eax,xmm7
+addsd xmm4,xmm7
+cvttsd2si edx,xmm4 f20f58faf20f2dc7 f20f58e7f20f2cd4"><td>T076</td><td>标量浮点</td><td class="yes">正确条件题</td><td title="addsd xmm7,xmm2
+cvtsd2si eax,xmm7
+addsd xmm4,xmm7
+cvttsd2si edx,xmm4">fragment · 4 条</td><td>0.758 / 1.265</td><td>559.5</td><td><a href="exam/sealed/input/T076.json">输入</a><a href="out/blind/T076/result.json">回执</a><a href="out/blind/T076/task.json">索引</a><a href="out/blind/T076/Task.lean">命题</a><a href="out/blind/T076/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t077 拒绝控制 正确拒绝 tail · byte_anchor sub esi,ecx
+inc dl
+adc ecx,esi
+rol esi,1
+movzx esi,dl
+add r8d,r10d
+inc ch
+adc r10d,r8d
+rol r8d,31
+movzx ebx,ch 29cefec211f1d1c60fb6f290 4501d0fec54511c241c1c01f0fb6dd"><td>T077</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="sub esi,ecx
+inc dl
+adc ecx,esi
+rol esi,1
+movzx esi,dl
+add r8d,r10d
+inc ch
+adc r10d,r8d
+rol r8d,31
+movzx ebx,ch">tail · BYTE_ANCHOR</td><td>0.672 / 0.000</td><td>45.8</td><td><a href="exam/sealed/input/T077.json">输入</a><a href="out/blind/T077/result.json">回执</a></td></tr><tr data-c="向量" data-v="正确条件题" data-search="t078 向量 正确条件题 fragment · 4 条 vaddpd xmm5,xmm1,xmm4
+psubw xmm4,xmm1
+vdivpd ymm2,ymm5,ymm7
+paddd xmm7,xmm5 c5f158ec660ff9e1 c5d55ed7660ffefd"><td>T078</td><td>向量</td><td class="yes">正确条件题</td><td title="vaddpd xmm5,xmm1,xmm4
+psubw xmm4,xmm1
+vdivpd ymm2,ymm5,ymm7
+paddd xmm7,xmm5">fragment · 4 条</td><td>0.737 / 1.373</td><td>560.1</td><td><a href="exam/sealed/input/T078.json">输入</a><a href="out/blind/T078/result.json">回执</a><a href="out/blind/T078/task.json">索引</a><a href="out/blind/T078/Task.lean">命题</a><a href="out/blind/T078/lean.log">证明</a></td></tr><tr data-c="上游范围外" data-v="正确拒绝" data-search="t079 上游范围外 正确拒绝 outside · unsupported_opcode stc
+nop f9 90"><td>T079</td><td>上游范围外</td><td class="no">正确拒绝</td><td title="stc
+nop">outside · UNSUPPORTED_OPCODE</td><td>0.610 / 0.000</td><td>46.1</td><td><a href="exam/sealed/input/T079.json">输入</a><a href="out/blind/T079/result.json">回执</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t080 上游单条 正确条件题 fragment · 2 条 adc r9,rbx
+and dh,cl 4911d9 20ce"><td>T080</td><td>上游单条</td><td class="yes">正确条件题</td><td title="adc r9,rbx
+and dh,cl">fragment · 2 条</td><td>0.696 / 1.158</td><td>558.7</td><td><a href="exam/sealed/input/T080.json">输入</a><a href="out/blind/T080/result.json">回执</a><a href="out/blind/T080/task.json">索引</a><a href="out/blind/T080/Task.lean">命题</a><a href="out/blind/T080/lean.log">证明</a></td></tr><tr data-c="上游单条" data-v="正确条件题" data-search="t081 上游单条 正确条件题 fragment · 2 条 cmp bp,r8w
+sbb r8,r10 664439c5 4d19d0"><td>T081</td><td>上游单条</td><td class="yes">正确条件题</td><td title="cmp bp,r8w
+sbb r8,r10">fragment · 2 条</td><td>0.712 / 1.245</td><td>559.1</td><td><a href="exam/sealed/input/T081.json">输入</a><a href="out/blind/T081/result.json">回执</a><a href="out/blind/T081/task.json">索引</a><a href="out/blind/T081/Task.lean">命题</a><a href="out/blind/T081/lean.log">证明</a></td></tr><tr data-c="除法异常" data-v="正确条件题" data-search="t082 除法异常 正确条件题 fragment · 4 条 idiv ecx
+inc eax
+div ecx
+inc edi f7f9ffc0 f7f1ffc7"><td>T082</td><td>除法异常</td><td class="yes">正确条件题</td><td title="idiv ecx
+inc eax
+div ecx
+inc edi">fragment · 4 条</td><td>0.727 / 1.446</td><td>560.9</td><td><a href="exam/sealed/input/T082.json">输入</a><a href="out/blind/T082/result.json">回执</a><a href="out/blind/T082/task.json">索引</a><a href="out/blind/T082/Task.lean">命题</a><a href="out/blind/T082/lean.log">证明</a></td></tr><tr data-c="栈" data-v="正确条件题" data-search="t083 栈 正确条件题 fragment · 10 条 push r14
+push rcx
+mov r14,qword ptr [rsp+8]
+pop rcx
+pop r14
+push rbx
+push r8
+mov rbx,qword ptr [rsp+8]
+pop r8
+pop rbx 4156514c8b74240859415e 534150488b5c240841585b"><td>T083</td><td>栈</td><td class="yes">正确条件题</td><td title="push r14
+push rcx
+mov r14,qword ptr [rsp+8]
+pop rcx
+pop r14
+push rbx
+push r8
+mov rbx,qword ptr [rsp+8]
+pop r8
+pop rbx">fragment · 10 条</td><td>0.691 / 1.756</td><td>566.5</td><td><a href="exam/sealed/input/T083.json">输入</a><a href="out/blind/T083/result.json">回执</a><a href="out/blind/T083/task.json">索引</a><a href="out/blind/T083/Task.lean">命题</a><a href="out/blind/T083/lean.log">证明</a></td></tr><tr data-c="循环函数" data-v="正确条件题" data-search="t084 循环函数 正确条件题 routine · 8 条 l2:
+add ebx,ecx
+dec ecx
+jne l2
+ret
+l2:
+add ecx,eax
+dec eax
+jne l2
+ret 01cbffc975fac3 01c1ffc875fac3"><td>T084</td><td>循环函数</td><td class="yes">正确条件题</td><td title="L2:
+add ebx,ecx
+dec ecx
+jne L2
+ret
+L2:
+add ecx,eax
+dec eax
+jne L2
+ret">routine · 8 条</td><td>0.670 / 1.624</td><td>561.9</td><td><a href="exam/sealed/input/T084.json">输入</a><a href="out/blind/T084/result.json">回执</a><a href="out/blind/T084/task.json">索引</a><a href="out/blind/T084/Task.lean">命题</a><a href="out/blind/T084/lean.log">证明</a></td></tr><tr data-c="向量" data-v="正确条件题" data-search="t085 向量 正确条件题 fragment · 4 条 vmulps ymm7,ymm2,ymm1
+paddd xmm1,xmm2
+vsubps xmm6,xmm4,xmm2
+pxor xmm2,xmm4 c5ec59f9660ffeca c5d85cf2660fefd4"><td>T085</td><td>向量</td><td class="yes">正确条件题</td><td title="vmulps ymm7,ymm2,ymm1
+paddd xmm1,xmm2
+vsubps xmm6,xmm4,xmm2
+pxor xmm2,xmm4">fragment · 4 条</td><td>0.683 / 1.420</td><td>561.2</td><td><a href="exam/sealed/input/T085.json">输入</a><a href="out/blind/T085/result.json">回执</a><a href="out/blind/T085/task.json">索引</a><a href="out/blind/T085/Task.lean">命题</a><a href="out/blind/T085/lean.log">证明</a></td></tr><tr data-c="拒绝控制" data-v="正确拒绝" data-search="t086 拒绝控制 正确拒绝 rex · runtimeerror movzx r9d,ah
+nop  90"><td>T086</td><td>拒绝控制</td><td class="no">正确拒绝</td><td title="movzx r9d,ah
+nop">rex · RuntimeError</td><td>0.627 / 0.000</td><td>45.9</td><td><a href="exam/sealed/input/T086.json">输入</a><a href="out/blind/T086/result.json">回执</a></td></tr></tbody></table></div>
+<h2 id="flow">从双侧原文到数学命题</h2>
+<div class="tools"><button id="open">展开全部</button><button id="close">折叠全部</button><small>按编号顺读。点击环节查看负责工具、证据和缺口。</small></div>
+<div class="flow"><details open><summary><b>01</b>双侧请求与范围<small>Python · make.spec / front.parse</small></summary><div>A、B 分侧绑定原文、模式、片段或函数。只允许约定字段和闭合语法。<p>x86、外部环境、变更观测量或新增假定均拒绝。</p><a href="lab/front.py">查看实现或证据 ↗</a></div></details><details open><summary><b>02</b>汇编与实物<small>LLVM · Zig clang -cc1as</small></summary><div>分别生成 AMD64 COFF。提取单一 .text，拒绝重定位，逐字节核对可选 hex。<p>无锚点只能交付本次汇编字节，LLVM 和 COFF 解析未经形式证明。</p><a href="out/user-1797130252928387900/A.s">查看实现或证据 ↗</a></div></details><details open><summary><b>03</b>操作数交叉检查<small>iced-x86 ＋ Zydis ＋ Python</small></summary><div>核实指令数、边界、寄存器、内存基址和变址、比例、位移、立即数和跳转目标。<p>解码器发生冲突即停。多个工具同意仍须进入模型审查。</p><a href="out/user-1797130252928387900/A-zydis.log">查看实现或证据 ↗</a></div></details><details open><summary><b>04</b>独立绑定指令表<small>Zellic Decode ＋ Lean 4</small></summary><div>由源操作数建 Inst。从原始字节顺序解析，并按偏移从整段回读。证明 checked 和 fresh。<p>前缀、长度、位宽、指令项任一不符，无法通过内核。这里仍依赖同一形式 ISA。</p><a href="lib/ZellicX86/Spec/Decode/Decode.lean">查看实现或证据 ↗</a></div></details><details open><summary><b>05</b>单指令状态转移<small>Zellic exec ＋ Sheet.perform</small></summary><div>保留所有请求回答、寄存器、状态位、内存别名、浮点状态及故障。<p>显式 fault 立即终止。未建模操作进 gap，不能当作返回。</p><a href="lib/ZellicX86/Spec/Semantics.lean">查看实现或证据 ↗</a></div></details><details open><summary><b>06</b>片段、函数与循环<small>Sheet.next / Reach / behavior</small></summary><div>逐步按 RIP 选指令。经栈返回，保留无限轨迹，比较终态全集。<p>边界外控制与代码变化阻断安全义务。后验定理核对动态取指。</p><a href="checks/laws/Instance.lean">查看实现或证据 ↗</a></div></details><details open><summary><b>07</b>统一数学命题<small>Sheet.Problem ＋ Task.obligation</small></summary><div>非空输入域、两侧安全与行为存在、双向结果集合一致，所有合法输入共享同一状态。<p>不要求求出真值。缺口可使安全义务无法成立，不可解释为机器程序不等价。</p><a href="lib/Question.lean">查看实现或证据 ↗</a></div></details><details open><summary><b>08</b>审查并封装<small>review.audit ＋ Lean 4 内核</small></summary><div>重建标准题面，核对全部文件与模型身份，检查七个定理、公理白名单和退出状态。<p>异常、超时、无回执均不得交付。回执只保证归档一致性，不能代替签名。</p><a href="lab/review.py">查看实现或证据 ↗</a></div></details></div>
+<div class="panel"><b>通过审查 → CONDITIONAL → 同一题包 → 自动化工具或 AI</b><br>审查失败 → REFUSE 或缺少有效回执 → 终止交付。后续做题、批题与工程验收均在本轮之外。</div>
+<h2 id="proof">证据索引</h2><div class="panel links"><a href="exam/sealed/key.json">封存评分键</a><a href="exam/sealed/seal.json">试卷指纹</a><a href="freeze.json">冻结清单</a><a href="Protocol.md">盲考协议</a><a href="reports/blind/逐题成绩.csv">逐题成绩</a><a href="reports/blind/分项.csv">分项统计</a><a href="reports/独立复跑.csv">逐项复跑</a><a href="reports/负对照.csv">35 个负对照</a><a href="reports/助记符范围.csv">助记符范围</a><a href="reports/blind/编码覆盖.csv">258 种编码</a><a href="reports/前轮回归.csv">前轮字节回归</a><a href="reports/边界实测.csv">边界实测</a><a href="checks/native-final/comparison.csv">原生对照 118 项</a><a href="checks/edge2/scores.csv">补充对照 89 项</a><a href="checks/laws/Instance.log">示例定理</a><a href="checks/replay/axioms.log">公理审计</a><a href="reports/资源统计.csv">资源统计</a><a href="reports/外部依赖.csv">依赖指纹</a><a href="lab/make.py">生成源码</a><a href="exam/grade.py">评分源码</a></div>
+<footer>模型来源 Zellic/V12 5f8ed375 · 冻结 949658cc · 盲卷 6b597e8b · 数据嵌入页面，无外部资源。</footer></main>
+<script>
+const el=id=>document.getElementById(id),rows=[...document.querySelectorAll('tbody tr')];
+function filter(){let n=0;const q=el('q').value.toLowerCase().trim(),c=el('category').value,v=el('status').value;
+for(const r of rows){const d=r.dataset;r.hidden=!(d.search.includes(q)&&(!c||c===d.c)&&(!v||v===d.v));if(!r.hidden)n++}el('count').textContent=n+' / '+rows.length}
+for(const id of ['q','category','status'])el(id).addEventListener('input',filter);
+el('reset').onclick=()=>{for(const id of ['q','category','status'])el(id).value='';filter()};
+for(const id of ['open','close'])el(id).onclick=()=>{for(const d of document.querySelectorAll('details'))d.open=id==='open'};
+filter()
+</script></html>

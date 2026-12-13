@@ -1,0 +1,28 @@
+{
+ "id": "32_adc",
+ "hex": "11c8",
+ "fields": {
+  "eax": {
+   "observation": "eax",
+   "vex": "(bvadd eax ecx (concat #b0000000000000000000000000000000 cf))",
+   "triton": "(bvadd eax ecx ((_ zero_extend 31) cf))",
+   "result": "unsat",
+   "counterexample": null
+  },
+  "cf": {
+   "observation": "cf",
+   "vex": "(let ((a!1 (and (= #b0 cf)\n                (bvule eax\n                       (bvadd eax\n                              ecx\n                              (concat #b0000000000000000000000000000000 cf)))))\n      (a!2 (not (bvule (bvadd eax\n                              ecx\n                              (concat #b0000000000000000000000000000000 cf))\n                       eax))))\n(let ((a!3 (or a!1 (and (not (= #b0 cf)) a!2))))\n  (ite a!3 #b0 #b1)))",
+   "triton": "(let ((a!1 (bvand (bvxor (bvxor eax ecx)\n                         (bvadd eax ecx ((_ zero_extend 31) cf)))\n                  (bvxor eax ecx))))\n  ((_ extract 31 31) (bvxor (bvand eax ecx) a!1)))",
+   "result": "unsat",
+   "counterexample": null
+  },
+  "zf": {
+   "observation": "zf",
+   "vex": "(let ((a!1 (= eax\n              (bvadd (bvmul #xffffffff ecx)\n                     (bvmul #xffffffff\n                            (concat #b0000000000000000000000000000000 cf))))))\n  (ite a!1 #b1 #b0))",
+   "triton": "(ite (= (bvadd eax ecx ((_ zero_extend 31) cf)) #x00000000) #b1 #b0)",
+   "result": "unsat",
+   "counterexample": null
+  }
+ },
+ "wall": 0.10899999993853271
+}

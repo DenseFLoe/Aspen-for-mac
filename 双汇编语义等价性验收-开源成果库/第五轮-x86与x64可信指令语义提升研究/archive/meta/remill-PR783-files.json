@@ -1,0 +1,14 @@
+[
+ {
+  "sha": "83a88b05e266c47b0ad3fa24644abfe8bb1d2907",
+  "filename": "lib/BC/TraceLifter.cpp",
+  "status": "modified",
+  "additions": 6,
+  "deletions": 2,
+  "changes": 8,
+  "blob_url": "https://github.com/lifting-bits/remill/blob/94c72f8181a4e127eff98371a5c9a9499e6e28be/lib%2FBC%2FTraceLifter.cpp",
+  "raw_url": "https://github.com/lifting-bits/remill/raw/94c72f8181a4e127eff98371a5c9a9499e6e28be/lib%2FBC%2FTraceLifter.cpp",
+  "contents_url": "https://api.github.com/repos/lifting-bits/remill/contents/lib%2FBC%2FTraceLifter.cpp?ref=94c72f8181a4e127eff98371a5c9a9499e6e28be",
+  "patch": "@@ -485,7 +485,9 @@ bool TraceLifter::Impl::Lift(\n         direct_func_call:\n           try_add_delay_slot(true, block);\n           if (inst.branch_not_taken_pc != inst.branch_taken_pc) {\n-            trace_work_list.insert(inst.branch_taken_pc);\n+            if (inst.branch_taken_pc != trace_addr) {\n+              trace_work_list.insert(inst.branch_taken_pc);\n+            }\n             auto target_trace = get_trace_decl(inst.branch_taken_pc);\n             AddCall(block, target_trace, *intrinsics);\n           }\n@@ -524,7 +526,9 @@ bool TraceLifter::Impl::Lift(\n           llvm::BranchInst::Create(taken_block, not_taken_block,\n                                    LoadBranchTaken(block), block);\n \n-          trace_work_list.insert(inst.branch_taken_pc);\n+          if (inst.branch_taken_pc != trace_addr) {\n+            trace_work_list.insert(inst.branch_taken_pc);\n+          }\n           auto target_trace = get_trace_decl(inst.branch_taken_pc);\n \n           AddCall(taken_block, intrinsics->function_call, *intrinsics);"
+ }
+]

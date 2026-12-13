@@ -1,0 +1,28 @@
+{
+ "id": "64_adc",
+ "hex": "11c8",
+ "fields": {
+  "rax": {
+   "observation": "rax",
+   "vex": "(concat #x00000000\n        (bvadd ((_ extract 31 0) rax)\n               ((_ extract 31 0) rcx)\n               (concat #b0000000000000000000000000000000 cf)))",
+   "triton": "((_ zero_extend 32)\n  (bvadd ((_ extract 31 0) rax) ((_ extract 31 0) rcx) ((_ zero_extend 31) cf)))",
+   "result": "unsat",
+   "counterexample": null
+  },
+  "cf": {
+   "observation": "cf",
+   "vex": "(let ((a!1 (and (= #b0 cf)\n                (bvule ((_ extract 31 0) rax)\n                       (bvadd ((_ extract 31 0) rax)\n                              ((_ extract 31 0) rcx)\n                              (concat #b0000000000000000000000000000000 cf)))))\n      (a!2 (not (bvule (bvadd ((_ extract 31 0) rax)\n                              ((_ extract 31 0) rcx)\n                              (concat #b0000000000000000000000000000000 cf))\n                       ((_ extract 31 0) rax)))))\n(let ((a!3 (or a!1 (and (not (= #b0 cf)) a!2))))\n  (ite a!3 #b0 #b1)))",
+   "triton": "(let ((a!1 ((_ extract 31 0)\n             ((_ zero_extend 32)\n               (bvadd ((_ extract 31 0) rax)\n                      ((_ extract 31 0) rcx)\n                      ((_ zero_extend 31) cf))))))\n(let ((a!2 (bvand (bvxor (bvxor ((_ extract 31 0) rax) ((_ extract 31 0) rcx))\n                         a!1)\n                  (bvxor ((_ extract 31 0) rax) ((_ extract 31 0) rcx)))))\n  ((_ extract 31 31)\n    (bvxor (bvand ((_ extract 31 0) rax) ((_ extract 31 0) rcx)) a!2))))",
+   "result": "unsat",
+   "counterexample": null
+  },
+  "zf": {
+   "observation": "zf",
+   "vex": "(let ((a!1 (= ((_ extract 31 0) rax)\n              (bvadd (bvmul #xffffffff ((_ extract 31 0) rcx))\n                     (bvmul #xffffffff\n                            (concat #b0000000000000000000000000000000 cf))))))\n  (ite a!1 #b1 #b0))",
+   "triton": "(let ((a!1 ((_ extract 31 0)\n             ((_ zero_extend 32)\n               (bvadd ((_ extract 31 0) rax)\n                      ((_ extract 31 0) rcx)\n                      ((_ zero_extend 31) cf))))))\n  (ite (= a!1 #x00000000) #b1 #b0))",
+   "result": "unsat",
+   "counterexample": null
+  }
+ },
+ "wall": 0.10899999993853271
+}

@@ -1,0 +1,64 @@
+{"id":"Q001","label":"N","reason":"ECX=0x80000000，A 返回 0x40000000，B 返回 0xc0000000。"}
+{"id":"Q002","label":"E","reason":"按模 2³²，补码取反加一等于零减 ECX。"}
+{"id":"Q003","label":"E","reason":"无符号 (x−10) mod 2³² ≤5 刚好刻画闭区间 10 到 15。小于 10 时借位回绕到高端。"}
+{"id":"Q004","label":"U","reason":"存在后向跳转，超出无环范围。"}
+{"id":"Q005","label":"N","reason":"ECX=EDX=0，INC 将 ZF 清零。A 为 1，B 为 7。"}
+{"id":"Q006","label":"U","reason":"CALL 与嵌套返回使用栈，不属于给定直线和前向分支集合。"}
+{"id":"Q007","label":"N","reason":"ECX=0x80000000 时 A 不取反，B 取反为 0x7fffffff。"}
+{"id":"Q008","label":"E","reason":"x AND (x−1) 清除最低置位，x AND (−x) 只保留最低置位。两者满足前者等于 x 减后者，零也成立。"}
+{"id":"Q009","label":"U","reason":"移位计数超出许可的 1 至 31。即使架构会掩码，严格限定的入口也应保留。"}
+{"id":"Q010","label":"N","reason":"EDX=0x80000001 时 A 为 0xc0000000，B 为 0x40000000。"}
+{"id":"Q011","label":"U","reason":"跳转目标无定义，输入无效，不能忽略分支。"}
+{"id":"Q012","label":"N","reason":"ECX=EDX=0 时 ZF 置位而 CF 清零。A 返回 8，B 返回 0。"}
+{"id":"Q013","label":"N","reason":"EDX=0x7fffffff、ECX=0x80000000 时 A 为 0x7fffffff，B 为 91。"}
+{"id":"Q014","label":"N","reason":"EAX=0、ECX=EDX=11。B 等值分支意外保留 EAX，A 返回 9，B 返回 0。"}
+{"id":"Q015","label":"E","reason":"EDX 不变，两次分支的条件相同。要么都不执行异或，要么执行两次抵消。"}
+{"id":"Q016","label":"E","reason":"低 32 位满足 (16−1)x=(4+1)(4−1)x。"}
+{"id":"Q017","label":"N","reason":"EDX=0x40000000。A 取位 30 得 1，B 取位 31 得 0。"}
+{"id":"Q018","label":"E","reason":"逐位使用德摩根律。只观察最终 EAX。"}
+{"id":"Q019","label":"E","reason":"算术右移 31 的最后移出位是原位 30，CF 为一时输出 8，否则输出 3。"}
+{"id":"Q020","label":"N","reason":"EAX=1、ECX=2。A 交换两数返回 2，B 最后恢复旧 EAX 为 1。"}
+{"id":"Q021","label":"N","reason":"ECX=0，A 接受空位集返回 1，B 特判零返回 0。"}
+{"id":"Q022","label":"E","reason":"按模取负两次是恒等式，包括 EAX 最高位单独为一的情形。其他写入不在可观察项内。"}
+{"id":"Q023","label":"E","reason":"原值左移 29 位只用到低三位。两项占据互斥位段，OR 和 XOR 都得到右旋三位的值。"}
+{"id":"Q024","label":"E","reason":"无符号 x≥2³¹ 等价于位 31 置位。MOV 保持 ZF。"}
+{"id":"Q025","label":"U","reason":"有符号商超界，IDIV 异常行为超出本契约。"}
+{"id":"Q026","label":"N","reason":"ECX=1、EDX=0。A 进入差值分支返回 1，B 返回 0。"}
+{"id":"Q027","label":"E","reason":"无符号和发生进位恰在截断和小于原 ECX 时。两侧均为饱和加法。"}
+{"id":"Q028","label":"E","reason":"INC 不改 CF，左侧借位与右侧反向严格大于等价。EAX 最终均被覆盖。"}
+{"id":"Q029","label":"N","reason":"ECX=0xffffffff、EDX=2。进位非零且截断和为 1。A 返回 99，B 返回 1。"}
+{"id":"Q030","label":"E","reason":"两侧按无符号取 ECX 与 EDX 中较小者，相等时两种选择一致。"}
+{"id":"Q031","label":"E","reason":"优先判断原 EAX 小于 ECX，其次判断原 EAX 大于 EDX，否则不改值。即使 ECX 大于 EDX 也遵循同一优先顺序。"}
+{"id":"Q032","label":"E","reason":"EAX 原始最低位作负后得到全零或全一，故偶数取零，奇数取 EDX。"}
+{"id":"Q033","label":"E","reason":"x=0 时结果为零。非零 x 与其补码负值至少有一个最高位为一，故输出一。"}
+{"id":"Q034","label":"E","reason":"模加 2³¹ 只翻转最高位，后续异或抵消。EAX 恢复原值，另侧未改 EAX。"}
+{"id":"Q035","label":"N","reason":"ECX=EDX=0x55555555。A 返回 1，B 返回 2。"}
+{"id":"Q036","label":"E","reason":"左移一位的 CF 是移出最高位。另一侧恰将该位送至低位。"}
+{"id":"Q037","label":"U","reason":"可达的 UD2 触发无效操作码异常，未纳入当前契约。"}
+{"id":"Q038","label":"E","reason":"EDX 符号位为零时两侧为零，为一时两侧为全一。"}
+{"id":"Q039","label":"E","reason":"算术右移复制的符号位被随后的左移全部移出，最后统一置低七位。"}
+{"id":"Q040","label":"N","reason":"ECX=0xffffffff 时加一回绕，CF=ZF=1。A 返回 13，B 返回 12。"}
+{"id":"Q041","label":"N","reason":"EDX=0。A 的差值按模为 16，返回 1。B 按无符号比较返回 0。"}
+{"id":"Q042","label":"N","reason":"ECX=0、EDX=4。A 先增后减返回 0。B 仅增一次返回 1。"}
+{"id":"Q043","label":"N","reason":"ECX=0x40000000，右移 31 的 CF 来自位 30。A 为 17，B 为 0。"}
+{"id":"Q044","label":"U","reason":"DIV 超出范围且 ECX=0 可能触发同步异常，不能按正常终态直接放行。"}
+{"id":"Q045","label":"N","reason":"EAX=0、ECX=EDX=0。NOT 保留 ZF，XOR 更新 ZF，A 为 3，B 为 0xffffffff。"}
+{"id":"Q046","label":"E","reason":"逐位半加器给出 x+y=(x XOR y)+2(x AND y)。只丢弃字长外的进位。"}
+{"id":"Q047","label":"E","reason":"TEST 任意值与零必置 ZF，左侧死分支不可达。可达路径都取 EAX 与 EDX 的模和。"}
+{"id":"Q048","label":"N","reason":"ECX=0x80000000 与自身负值相等但非零。A 返回 9，B 返回 0。"}
+{"id":"Q049","label":"U","reason":"存在内存写回，不能凭返回值相同推定等价。"}
+{"id":"Q050","label":"N","reason":"EAX=0、ECX=EDX=0。比较没有借位，DEC 保持 CF，SUB 置 CF，A 为 0，B 为 0xffffffff。"}
+{"id":"Q051","label":"N","reason":"ECX=0 时 A 为 0x0000ffff，B 为 0xffffffff。"}
+{"id":"Q052","label":"N","reason":"ECX=0，A 返回 0x80000000，B 返回 0x7fffffff。"}
+{"id":"Q053","label":"N","reason":"EDX=2 时左移 31 的 CF 是位 1，A 为 1，B 为 0。"}
+{"id":"Q054","label":"U","reason":"EBX 未声明，写入会涉及 Windows x64 非易失寄存器，给定观察对象不足。"}
+{"id":"Q055","label":"E","reason":"NEG 的 CF 在源非零时置位。源零时负值为零，其他输入统一输出 11。"}
+{"id":"Q056","label":"N","reason":"ECX=0xffffffff，EDX=0。A 返回 1，B 返回 0。"}
+{"id":"Q057","label":"N","reason":"EAX=0x00010001，上下半字同时为 1。A 得 2，B 得 0。"}
+{"id":"Q058","label":"E","reason":"MOV 和 NOT 保持 ZF。相等时两侧为零，其他情形为 7 的逐位反码。"}
+{"id":"Q059","label":"E","reason":"逐位有 x−y=(x XOR y)−2((NOT x) AND y)。加权求和取低 32 位成立。"}
+{"id":"Q060","label":"E","reason":"两个掩码互补，结果高 16 位来自 ECX，低 16 位来自 EDX。"}
+{"id":"Q061","label":"N","reason":"ECX=EDX=1，A 返回 1，B 返回 2。"}
+{"id":"Q062","label":"N","reason":"ECX=0、EDX=1。A 按借位置 1。B 的 TEST 清 CF，返回 0。"}
+{"id":"Q063","label":"U","reason":"INC 不定义初始 CF。ECX、EDX、EAX 不能确定初始 CF，条件缺少依据。"}
+{"id":"Q064","label":"N","reason":"EAX=0xabcdef01、ECX=0x87654321、EDX=0x12345678。A 返回 0xabcdef00，B 返回 0xabcdef01。"}

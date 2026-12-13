@@ -1,0 +1,3 @@
+.text
+bswap %eax
+retq

@@ -1,0 +1,60 @@
+"""离线构建。只写本目录的派生文件。"""
+from pathlib import Path
+import hashlib, json, os
+from urllib.parse import quote
+root=Path(__file__).resolve().parent
+def read(name): return (root/name).read_text('utf-8-sig')
+def write(name,text): (root/name).write_text(text,encoding='utf-8')
+d=json.loads(read('data/roadmap.json'))
+def ids(key):
+    out=[x['id'] for x in d[key]]
+    assert len(out)==len(set(out)),key
+    return set(out)
+ms=ids('modules')
+assert ms=={f'{s}.{j+1}' for s,n in enumerate([6,8,3,4],1) for j in range(n)}
+assert len(ids('common'))==2 and len(ids('groups'))==3 and len(ids('packs'))==4 and len(ids('stages'))==4
+assert [x['members'] for x in d['groups']]==[['1.5','1.6'],[f'2.{i}' for i in range(1,7)],['3.2','3.3']]
+ev,ts=ids('evidence'),ids('tools')
+used=set()
+for m in d['modules']+d['tools']:
+    assert m['win'] in d['win'] and m['status'] in d['states']
+    assert set(m['refs'])<=ev
+    if 'main' in m:
+        assert m['main'] and m['watch'] and set(m['main']+m['watch'])<=ts
+        used.update(m['main']+m['watch'])
+    if 'checks' in m:
+        assert len(m['checks'])==3 and m['meaning'] and m['impact']['kind'] in d['impactKinds']
+        for cell in m['checks']:
+            assert cell['kind'] in d['checkKinds']
+            assert cell['ref'] in m['refs'] if cell['kind']!='wait' else cell['ref'] is None
+assert used==ts
+for lane in d['groups'][1]['lanes']: assert set(lane['tools'])<=ts
+pairs={(x['from'],x['to']) for x in d['edges']}
+assert len(pairs)==len(d['edges'])
+a,b=map(set,zip(*pairs))
+assert ms<=a&b and a|b<=ms|set(d['terminals'])
+assert {('4.1','4.3'),('4.2','4.3'),('4.3','4.4'),('3.3','4.1'),('3.3','4.2'),('3.3','4.4'),('1.6','1.5'),('3.3','3.2')}<=pairs
+assert ('4.1','4.4') not in pairs
+folders={'s':root.parent.parent/'stage1-audit-20261212','1':root.parent,'5s':next(root.parent.glob('第五轮补充-*'))}
+for i,num in enumerate('二三四五六七',2): folders[str(i)]=next(root.parent.glob(f'第{num}轮-*'))
+md=['# 研究证据索引','', '原文行号按当前归档版本计算。摘要只限所列实验或查阅范围。待调查项目的关联资料只提供背景。','']
+for e in d['evidence']:
+    k,rest=e['path'].split('/',1)
+    p=folders[k]/rest
+    raw=p.read_bytes()
+    e['sha']=hashlib.sha256(raw).hexdigest()
+    lines=raw.decode('utf-8-sig').splitlines()
+    e['line']=next((i for i,s in enumerate(lines,1) if e['key'] in s),None)
+    assert e['line'],(p,e['key'])
+    e['url']=quote(Path(os.path.relpath(p,root)).as_posix(),safe='/')
+    md+=[f"## {e['id']}　{e['title']}",'',f"{e['status']}　{e['note']}",'',f"[{p.name}]({e['url']})　第 {e['line']} 行　检索词 {e['key']}",'',f"SHA-256　{e['sha']}",'']
+write('研究证据索引.md','\n'.join(md))
+src='window.ROADMAP='+json.dumps(d,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')+';'
+write('data/roadmap.js',src)
+if (root/'app.js').exists():
+    html=read('index.html').replace('<link rel="stylesheet" href="style.css">','<style>'+read('style.css')+'</style>')
+    for file in ['data/roadmap.js','app.js']:
+        html=html.replace(f'<script src="{file}"></script>','<script>'+read(file)+'</script>')
+    assert '<script src=' not in html and '<link rel=' not in html
+    write('自包含.html',html)
+print('OK',len(ms),len(ts),len(ev),len(pairs))
