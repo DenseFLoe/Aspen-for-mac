@@ -1,0 +1,922 @@
+--- v2.3/archive_aliases.py
++++ v2.4/archive_aliases.py
+@@ -0,0 +1,97 @@
++"""Resolve in-package source aliases by name and identity. No links are written to disk."""
++import argparse, collections, io, posixpath, stat, zipfile
++from pathlib import Path
++from foundation import (canonical, create_dir, descriptor, emit, equal, file_sha, hashes, load,
++                        pack, parse, put, read, require, sha)
++from workloads import ctrl, target
++from public_cases import stoke
++
++def archival_reference(z,entry):
++    path=entry
++    seen=set()
++    chain=[]
++    while True:
++        require(len(chain)<8 and path not in seen,"ALIAS_CYCLE",path,2)
++        seen.add(path)
++        item=z.getinfo(path)
++        require(item.filename==item.orig_filename and not item.is_dir(),"MEMBER",path)
++        raw=z.read(item)
++        kind=stat.S_IFMT(item.external_attr>>16)
++        chain.append(dict(name=path,offset=item.header_offset,attributes=item.external_attr,**descriptor(raw)))
++        if kind!=stat.S_IFLNK:
++            require(kind in (0,stat.S_IFREG),"ALIAS_TYPE",path)
++            return chain,raw
++        link=raw.decode("utf8")
++        require(link and not link.startswith("/") and not any(c in link for c in ("\\",":","\0")),"ALIAS_PATH",link)
++        path=posixpath.normpath(posixpath.join(posixpath.dirname(path),link))
++        require(path.startswith(entry.split("/",1)[0]+"/"),"ALIAS_ROOT",path)
++        chain[-1]["value"]=link
++
++def prepare(corpus,base,archive,out):
++    out=create_dir(out)
++    inv=load(corpus/"inventory.json")
++    require(file_sha(corpus/"cases.json")==inv["index_sha256"],"INPUT",corpus)
++    cases={x["id"]:x for x in load(corpus/"cases.json") if x["group"]=="stokeRepo"}
++    entry_to_id={x["trace"]["entry"]:k for k,x in cases.items()}
++    require(len(entry_to_id)==len(cases),"DUPLICATE","names")
++    source=inv["archives"]["01-项目/stoke.zip"]
++    require(file_sha(archive)==source["sha256"],"ARCHIVE",archive)
++    disposition=load(base/"disposition.json")
++    authority=load(base/"control/contract.json")
++    require(file_sha(base/"control/contract.json")==load(base/"approval.json")["contract_sha256"] and
++            file_sha(base/"disposition.json")==load(base/"expected.json")["disposition"],"SCOPE",base)
++    prior=load(base/"lineage.json")["records"]
++    entries={}
++    with zipfile.ZipFile(archive) as z:
++        require(len(set(z.namelist()))==len(z.infolist()),"DUPLICATE","archive")
++        for k,case in sorted(cases.items()):
++            chain,b=archival_reference(z,case["trace"]["entry"])
++            equal(case["trace"]["original"],{f:chain[0][f] for f in ("sha256","size")},"ORIGINAL",k)
++            if len(chain)==1:
++                continue
++            ref=entry_to_id.get(chain[-1]["name"])
++            require(ref in prior and disposition[k]["status"]=="pending","NEEDS_REVIEW",k,2)
++            entries[k]=dict(alias=k,reference=ref,chain=chain,prior_status=disposition[k],
++                            original=prior[ref]["original"],comparison=prior[ref]["comparison"],
++                            source=descriptor(stoke(b)))
++    require(entries,"ALIASES","no applicable link")
++    emit(out/"expected.json",dict(objects=entries,archive=source["sha256"],prior=file_sha(base/"disposition.json"),
++        rule="resolve in ZIP, use existing reference bytes and prior target answer, no new program identity",
++        examined=len(cases)))
++    sources={}
++    raw={}
++    plans={}
++    with zipfile.ZipFile(base/"control/A/objects.zip") as originals,zipfile.ZipFile(archive) as z:
++        for k,row in entries.items():
++            ref=row["reference"]
++            trace=cases[ref]["B"]
++            _,original=archival_reference(z,row["chain"][0]["name"])
++            approved=stoke(original)
++            require(approved==read(corpus/trace["path"]) and sha(approved)==trace["sha256"],"TEXT",k)
++            code=originals.read(authority["expected"][ref]["route"][-1]["path"])
++            equal(row["original"],descriptor(code),"REFERENCE",k)
++            pos="resolved/"+k+"/item.obj"
++            raw[pos]=code
++            unit="material/"+k+".s"
++            sources[unit]=approved
++            rec=dict(groups=[dict(units=[unit],dialect=None,includes=[],defines=[])],output="item.obj",optimization=None)
++            plans[k]=target("STOKE source alias",source["sha256"],"x64","obj",rec,[pos],
++                            "lineage.json#"+k+" @ "+hashes(row))
++    witness=dict(archive=source,prior=file_sha(base/"lineage.json"),records=entries)
++    emit(out/"lineage.json",witness)
++    pkg="resolved.zip"
++    payload=pack({**sources,"lineage.json":canonical(witness)})
++    meta=dict(schema="sources.2",upstream={pkg:dict(uri="urn:sha256:"+hashes(witness),revision="archive reference",
++        **descriptor(payload))},files={n:dict(archive=pkg,member=n,**descriptor(b)) for n,b in sources.items()})
++    approved=ctrl(out/"control",base/"control/sdk.json",meta,{pkg:payload},raw,plans,"source-aliases",
++        "清单按 ZIP 内源链接及其目标逐层复核，复用目标的原始物件与冻结前参考哈希。不得把链接按源码编译。",
++        ["仅补充原先待核的物理位置。与目标共用内容，不能新增一份独立程序计数。"])
++    emit(out/"approval.json",dict(contract_sha256=approved,adapter=file_sha(Path(__file__)),
++                                  expected=file_sha(out/"expected.json")))
++    print(approved,len(entries))
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    for n in ("corpus","base","archive","out"):
++        cli.add_argument(n,type=Path)
++    x=cli.parse_args()
++    prepare(x.corpus,x.base,x.archive,x.out)
+--- v2.3/batch.py
++++ v2.4/batch.py
+@@ -35,6 +35,8 @@
+         row=dict(tag=tag,start=started,ms=ms,argv=args,rc=p.returncode,expected=expected,
+                  stdout=descriptor(p.stdout),stderr=descriptor(p.stderr))
+         emit(self.out/"calls"/(tag+".call.json"),row)
++        if p.returncode not in (0,1,2) or not p.stdout:
++            raise Issue("BATCH_PROCESS",f"{tag} exit={p.returncode} stdout={len(p.stdout)}",2)
+         result=parse(p.stdout)
+         row["status"]=result.get("status")
+         self.rows.append(row)
+--- v2.3/cohort.py
++++ v2.4/cohort.py
+@@ -5,7 +5,7 @@
+ 
+ INPUTS={"projects":"pr02","projects_source":"pr01","public":"coff02","raw_public":"coff01",
+         "controls":"pairs01","archives":"lib02"}
+-INDEXES=["sdk02.json","upstream01/sources.json","upstream02/sources.json","BinKit01/summary.json",
++INDEXES=["sdk02.json","upstream01/sources.json","upstream02/sources.json","upstream05/sources.json","BinKit01/summary.json",
+          "库03/cases.json","筛02/events.jsonl","旧式01/events.jsonl","独立原料复核/06a/mutants.json",
+          "独立原料复核/04a/summary.json","错件01/expectations.json"]
+ 
+--- v2.3/host_controls.py
++++ v2.4/host_controls.py
+@@ -0,0 +1,139 @@
++"""Independent raw archive examples and a signed supplemental fixture using authentic MS COFF resources."""
++from __future__ import annotations
++import argparse, collections, io, struct, zipfile
++from pathlib import Path
++from foundation import (Issue, create_dir, descriptor, emit, equal, file_sha, hashes, load, put,
++                        read, require, scan, sha)
++from archive_fixture import repeated
++from authority import ingest
++from host_probe import parse_ar
++from image_layout import identify
++from workloads import target, ctrl
++import libraries
++
++CASES={
++    "storage":"OK","normal-empty":"OK","short-dword":"FORMAT_RANGE",
++    "symbol-through-zero":"COFF_EMPTY_REFERENCE","section-through-zero":"SECTION_NAME",
++    "impossible-auxiliary":"COFF_AUXILIARY","partial-length":"COFF_STRINGS",
++    "as-program":"NO_CODE","wrong-cpu":"MACHINE","unmodified":"OK","wrong-table":"LIBRARY_DIRECTORIES_DISAGREE",
++    "interior-hole":"LIBRARY_INDEX_TARGET","offset-not-header":"LIBRARY_INDEX_TARGET",
++    "first-empty":"LIBRARY_INDEX_TARGET","second-symbol-zero":"LIBRARY_SYMBOL",
++    "refer-outside":"LIBRARY_SYMBOL","change-name":"LIBRARY_DIRECTORIES_DISAGREE"}
++PADDED={"refer-to-spare":"LIBRARY_SYMBOL","drop-live-last":"LIBRARY_DIRECTORY"}
++def change(b,at,piece):
++    return b[:at]+piece+b[at+len(piece):]
++
++def one(name,cpu,res,lib):
++    if name in ("storage","normal-empty","short-dword","symbol-through-zero","section-through-zero",
++               "impossible-auxiliary","partial-length","as-program","wrong-cpu"):
++        b=res
++        fields=struct.unpack_from("<HHIIIHH",b)
++        table=fields[3]+18*fields[4]
++        require(fields[4] and len(b)==table+4 and b[table:]==bytes(4),"SAMPLE","empty COFF")
++        if name=="normal-empty":b=change(b,table,struct.pack("<I",4))
++        if name=="short-dword":b=b[:-1]
++        if name=="symbol-through-zero":b=change(b,fields[3],struct.pack("<II",0,4))
++        if name=="section-through-zero":b=change(b,20,b"/4"+bytes(6))
++        if name=="impossible-auxiliary":b=change(b,fields[3]+17,b"\xff")
++        if name=="partial-length":b=change(b,table,b"\x03")
++        if name=="wrong-cpu":cpu="x86" if cpu=="x64" else "x64"
++        return b,lambda:identify(b,cpu,"obj",allow_storage=name!="as-program")
++    raw=lib
++    first=68
++    second=first+int(raw[56:66])
++    second+=second%2
++    second+=60
++    count=struct.unpack_from("<I",raw,second)[0]
++    start=second+4
++    entries=start+4*count
++    indices=entries+4
++    symbols=struct.unpack_from("<I",raw,entries)[0]
++    offsets=struct.unpack_from("<"+str(count)+"I",raw,start)
++    valid=[x for x in offsets if x]
++    spare=len(valid)+1
++    if name=="wrong-table":raw=change(raw,first+4,struct.pack(">I",valid[1]))
++    if name=="first-empty":raw=change(raw,first+4,bytes(4))
++    if name=="interior-hole":raw=change(raw,start,bytes(4))
++    if name=="offset-not-header":raw=change(raw,start,struct.pack("<I",valid[0]+2))
++    if name=="drop-live-last":raw=change(raw,start+4*(len(valid)-1),bytes(4))
++    if name=="second-symbol-zero":raw=change(raw,indices,bytes(2))
++    if name=="refer-outside":raw=change(raw,indices,struct.pack("<H",count+1))
++    if name=="refer-to-spare":raw=change(raw,indices,struct.pack("<H",spare))
++    if name=="change-name":
++        pos=indices+2*symbols
++        raw=change(raw,pos,bytes([raw[pos]^1]))
++    return raw,lambda:libraries.index(raw)
++
++def prepare(sources,fixture,out,pin):
++    require(file_sha(sources/"sources.json")==pin,"HOST_SOURCE","package catalog")
++    out=create_dir(out)
++    meta=load(sources/"sources.json")
++    expected={"x86":{**CASES,**PADDED},"x64":CASES}
++    emit(out/"expectations.json",dict(tests=expected,script=file_sha(Path(__file__)),packages=pin,
++            fixture=file_sha(fixture/"approval.json"),rule="exceptions are never approved as executable programs"))
++    rows=[]
++    resources=[]
++    witness=[]
++    imports={}
++    for cpu in ("x86","x64"):
++        fname,=[k for k in meta if ".win-"+cpu+"." in k]
++        record=meta[fname]
++        require(record["ok"] and file_sha(sources/fname)==record["sha256"],"HOST",fname)
++        prefix="runtimes/win-"+cpu+"/native/"
++        with zipfile.ZipFile(sources/fname) as z:
++            container=prefix+"libnethost.lib"
++            blob=z.read(container)
++            member,=[item for item in parse_ar(blob)[0] if item[1].endswith(".rc.res")]
++            where,name,body=member
++            resources.append(("native.rc.res",body))
++            for lib in ("ijwhost.lib","nethost.lib"):
++                path="imports/"+cpu+"/"+lib
++                imports[path]=z.read(prefix+lib)
++                witness.append(dict(archive=fname,**descriptor((sources/fname).read_bytes()),member=prefix+lib,
++                                    identity=descriptor(imports[path]),path=path))
++            witness.append(dict(archive=fname,**descriptor((sources/fname).read_bytes()),member=container,
++                      identity=descriptor(blob),header=where,name=name,resource=descriptor(body)))
++            for tag,exp in expected[cpu].items():
++                raw,probe=one(tag,cpu,body,z.read(prefix+"nethost.lib"))
++                got="OK"
++                rc=0
++                try:
++                    result=probe()
++                except Issue as e:
++                    got=e.code
++                    rc=e.rc
++                rows.append(dict(id=tag,arch=cpu,expected=exp,observed=got,rc=rc,ok=got==exp,**descriptor(raw)))
++    emit(out/"cases.json",rows)
++    emit(out/"originals.json",witness)
++    control=fixture/"control"
++    a=ingest(control,load(fixture/"approval.json")["contract_sha256"])
++    targets={k:target(t["product"],t["version"],t["arch"],t["kind"],a.jobs[k],
++                [q["path"] for q in t["route"]],t["origin"]) for k,t in a.contract["expected"].items()}
++    raw={p:read(control/"A"/p) for p in scan(control/"A")}
++    raw.update(imports)
++    raw["res.lib"]=repeated(resources)
++    origins={k:read(control/"origins"/k) for k in a.source_map["upstream"]}
++    expand=a.contract["expand"]+[["res.lib"]]
++    emit(out/"expected.json",dict(objects=load(fixture/"expected.json")["objects"],storage=2,import_archives=4,
++        evidence=file_sha(out/"originals.json"),rule="same code targets plus both cvtres objects and four full import libraries"))
++    approval=ctrl(out/"control",control/"sdk.json",a.source_map,origins,raw,targets,"coff-storage",
++        "承接原合同 "+file_sha(control/"contract.json")+" 的三件代码。新增的微软资源与导入资料仅作附件。原始依据 "+
++        file_sha(out/"originals.json"),["保持每个资源和导入库的完整字节、物理位置及索引。"],expand=expand)
++    verify=ingest(out/"control",approval)
++    equal(a.contract["expected"],verify.contract["expected"],"PRIOR","contract")
++    require(len(verify.data_only)==2 and len(verify.libraries)==6,"ORIGINAL_COUNT","libraries")
++    emit(out/"approval.json",dict(contract_sha256=approval,adapter=file_sha(Path(__file__)),expected=file_sha(out/"expected.json")))
++    stats=dict(total=len(rows),correct=sum(x["ok"] for x in rows),
++        accepted=sum(x["rc"]==0 for x in rows),rejected=sum(x["rc"]==1 for x in rows),
++        pending=sum(x["rc"]==2 for x in rows),tests=file_sha(out/"cases.json"),
++        expectations=file_sha(out/"expectations.json"),approval=approval)
++    emit(out/"summary.json",stats)
++    print(stats,[x for x in rows if not x["ok"]])
++    require(stats["correct"]==len(rows),"HOST_CONTROLS",out)
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    for n in ("sources","fixture","out"):
++        cli.add_argument(n,type=Path)
++    cli.add_argument("--catalog",required=True)
++    a=cli.parse_args()
++    prepare(a.sources,a.fixture,a.out,a.catalog)
+--- v2.3/host_probe.py
++++ v2.4/host_probe.py
+@@ -0,0 +1,176 @@
++"""Public Windows host packs: installed bytes, two independent archive readers and 1.1 candidate comparison."""
++import argparse, collections, hashlib, io, json, re, struct, subprocess, sys, zipfile
++from pathlib import Path
++
++HERE=Path(__file__).resolve().parent
++def need(test,label):
++    if not test:
++        raise ValueError(label)
++def desc(b):
++    return {"size":len(b),"sha256":hashlib.sha256(b).hexdigest()}
++def pin(p):
++    return desc(p.read_bytes())["sha256"]
++def emit(p,obj):
++    with p.open("xb") as f:
++        f.write((json.dumps(obj,sort_keys=True,ensure_ascii=False,separators=(",",":"))+"\n").encode())
++def parse_ar(raw):
++    f=io.BytesIO(raw)
++    need(f.read(8)==b"!<arch>\n","ar signature")
++    records=[]
++    names=b""
++    linkers=[]
++    while f.tell()!=len(raw):
++        pos=f.tell()
++        h=f.read(60)
++        need(h[-2:]==bytes([96,10]),"record")
++        length=int(h[48:58])
++        name=h[:16].decode().strip()
++        b=f.read(length)
++        need(len(b)==length,"length")
++        if length%2:
++            need(f.read(1)==b"\n","alignment")
++        if name=="/":
++            linkers.append((pos,b))
++        elif name=="//":
++            names=b
++        else:
++            if name.startswith("/"):
++                name=names[int(name[1:]):].split(b"\0",1)[0].decode()
++            else:
++                name=name.rstrip("/")
++            records.append((pos,name,b))
++    need(len(linkers)==2,"MS dual index")
++    tables=[]
++    padding=[]
++    known=[p for p,_,_ in records]
++    for order,(_,body) in zip((">","<"),linkers,strict=True):
++        count=struct.unpack_from(order+"I",body)[0]
++        offsets=list(struct.unpack_from(order+str(count)+"I",body,4))
++        pos=4+count*4
++        if order=="<":
++            spare=[i for i,p in enumerate(offsets,1) if not p]
++            need([v for v in offsets if v]==known,"directory order")
++            count=struct.unpack_from("<I",body,pos)[0]
++            pos+=4
++            entries=struct.unpack_from("<"+str(count)+"H",body,pos)
++            pos+=count*2
++            need(all(0<i<=len(offsets) and i not in spare for i in entries),"index")
++            padding=spare
++            offsets=[offsets[i-1] for i in entries]
++        need(all(v in known for v in offsets),"valid member")
++        directory=body[pos:].split(b"\0")
++        need(len(directory)>count and not any(directory[count:]),"symbol count")
++        tables.append(sorted(zip(directory[:count],offsets,strict=True)))
++    need(tables[0]==tables[1],"index disagreement")
++    return records,padding,len(tables[0])
++
++def run(sources,out,version):
++    root=HERE.parent/version
++    sys.path.insert(0,str(root))
++    from foundation import PROJECT, TOOLS, SDK, Issue
++    import freeze, libraries, sdk
++    from image_layout import identify
++    from ports import verify_span
++    out.mkdir(parents=True,exist_ok=False)
++    manifest=json.loads((sources/"sources.json").read_bytes())
++    baseline=PROJECT/"tool/编译工具链/便携-dotnet-9/packs"
++    emit(out/"expectations.json",dict(candidate=freeze.code(),archives=manifest,script=pin(Path(__file__)),
++         native="all x86/x64 PE and ordinary COFF storage layouts, all physical libraries and both directories",
++         other="ARM64 native layout and short import descriptors outside the ordinary COFF program profile",
++         llvm=pin(TOOLS/"llvm-readobj.exe"),ar=pin(SDK["x64"]/"bin/ar.exe")))
++    stats=collections.Counter()
++    rows=[]
++    issues=[]
++    for name,meta in sorted(manifest.items()):
++        pkg=(sources/name).read_bytes()
++        need(meta["ok"] and desc(pkg)=={k:meta[k] for k in ("size","sha256")},name)
++        with zipfile.ZipFile(io.BytesIO(pkg)) as z:
++            for n in z.namelist():
++                if "/native/" not in n or n.endswith("/"):
++                    continue
++                arch=n.split("/")[1]
++                cpu=arch.split("-")[-1]
++                file=baseline/("Microsoft.NETCore.App.Host."+arch)/"9.0.23"/n
++                b=z.read(n)
++                need(file.read_bytes()==b,n)
++                stats["installed"]+=1
++                row=dict(archive=name,member=n,installed=str(file),header=z.getinfo(n).header_offset,**desc(b))
++                rows.append(row)
++                ext=file.suffix
++                if ext not in (".lib",".exe",".dll"):
++                    stats["companions"]+=1
++                    continue
++                probe=[TOOLS/"llvm-readobj.exe","--file-headers","--sections",file.name]
++                proc=subprocess.run(probe,cwd=file.parent,capture_output=True,timeout=120,stdin=subprocess.DEVNULL)
++                need(not proc.returncode and not proc.stderr,"LLVM "+file.name)
++                row["llvm"]=dict(argv=list(map(str,probe)),**desc(proc.stdout))
++                refs=proc.stdout.decode().replace("\r","").split("\nFile: ")[1:]
++                (out/(arch+"-"+file.name+".llvm")).write_bytes(proc.stdout)
++                if ext==".lib":
++                    stats["libraries"]+=1
++                    members,padding,count=parse_ar(b)
++                    stats["physical"]+=len(members)
++                    row.update(spare=padding,symbols=count)
++                    ar=[SDK["x64"]/"bin/ar.exe","t",file.name]
++                    check=subprocess.run(ar,cwd=file.parent,env=sdk.environment("x64"),capture_output=True,
++                                         stdin=subprocess.DEVNULL,timeout=90)
++                    outputs=check.stdout.decode().splitlines()
++                    row["ar"]=dict(argv=list(map(str,ar)),rc=check.returncode,output=outputs,
++                                   diagnostics=check.stderr.decode(errors="replace"))
++                    need(not check.returncode and outputs==[s.replace("\\","/") for p,s,t in members],"ar "+n)
++                    try:
++                        inventory=libraries.index(b)
++                        observed=[(m["header"],m["name"],m["sha256"]) for m in inventory["members"] if m["role"]=="member"]
++                        need(observed==[(p,s,desc(t)["sha256"]) for p,s,t in members],"physical locations")
++                        row["candidate"]=inventory
++                        stats["index_ok"]+=1
++                    except Issue as e:
++                        issues.append(dict(member=n,stage="ar",reason=e.code,detail=str(e.detail)))
++                else:
++                    members=[(0,file.name,b)]
++                row["parts"]=[]
++                for (offset,member,data),ref in zip(members,refs,strict=True):
++                    record=dict(name=member,offset=offset,**desc(data))
++                    row["parts"].append(record)
++                    label=file.name+"("+member+")" if ext==".lib" else file.name
++                    short="Format: COFF-import-file" in ref
++                    need(ref.splitlines()[0]==(member if short else label),"LLVM object or import path")
++                    if short:
++                        record.update(status="short-import")
++                        stats["short_import"]+=1
++                        continue
++                    if cpu=="arm64":
++                        record.update(status="ARM64")
++                        stats["ARM64"]+=1
++                        continue
++                    kind="obj" if ext==".lib" else ext[1:]
++                    try:
++                        layout=identify(data,cpu,kind,allow_storage=kind=="obj")
++                        verify_span(data,layout)
++                        parts=ref.split("  Section {")[1:]
++                        need(len(parts)==len(layout["sections"]),"sections")
++                        for sec,ref_row in zip(layout["sections"],parts,strict=True):
++                            text=re.search(r"(?m)^\s*Name: (.*?) \([0-9A-Fa-f ]+\)$",ref_row)
++                            need(text and text[1]==sec["name"],"section label")
++                        stats["layout_ok"]+=1
++                        stats["sections"]+=len(parts)
++                        status="code" if any(s["decode"] and s["bytes"] for s in layout["sections"]) else "storage"
++                        stats[status]+=1
++                        record.update(status=status,layout=layout)
++                    except Issue as e:
++                        issues.append(dict(member=n,position=offset,stage="layout",reason=e.code,detail=str(e.detail)))
++    emit(out/"inventory.json",rows)
++    summary=dict(version=version,counts=dict(stats),issues=issues,registry=pin(out/"inventory.json"),
++                 matrix=pin(out/"expectations.json"))
++    emit(out/"summary.json",summary)
++    print(summary)
++    if issues:
++        raise SystemExit(1)
++
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    cli.add_argument("sources",type=Path)
++    cli.add_argument("out",type=Path)
++    cli.add_argument("--version",default=HERE.name,choices=("v2.3",HERE.name))
++    a=cli.parse_args()
++    run(a.sources,a.out,a.version)
+--- v2.3/image_layout.py
++++ v2.4/image_layout.py
+@@ -74,12 +74,26 @@
+     # GNU PE images may retain COFF symbols and names after the last section.
+     # The table is evidence only when its complete bounds do not overlap data.
+     require(symbols or not num_symbols, "COFF_SYMBOLS", symbols, 2)
++    table_record = None
+     if symbols:
+         require(symbols >= header_size, "COFF_SYMBOLS", symbols, 2)
+         strings = symbols + 18 * num_symbols
+         length = _u32(data, strings)
++        recorded = length
++        if not image and length == 0:
++            # Some COFF producers write a zero DWORD for the empty table.
++            # It occupies four bytes. No symbol or section may dereference it.
++            cursor = 0
++            while cursor < num_symbols:
++                at = symbols + 18 * cursor
++                require(data[at:at+4] != bytes(4), "COFF_EMPTY_REFERENCE", cursor, 2)
++                cursor += 1 + data[at+17]
++                require(cursor <= num_symbols, "COFF_AUXILIARY", cursor, 2)
++            length = 4
+         require(length >= 4, "COFF_STRINGS", length, 2)
+         _range(strings, length, len(data), "string table")
++        require(length == 4 or data[strings + length - 1] == 0, "COFF_TERMINATOR", length, 2)
++        table_record = dict(offset=strings, recorded=recorded, occupied=length)
+ 
+     sections, ranges, virtual, occupied = [], [], [], []
+     if symbols:
+@@ -164,4 +178,5 @@
+             "PARTITION", kind, 2)
+     return dict(**descriptor(data), kind=kind, architecture=arch,
+                 mode=32 if arch == "x86" else 64, machine=machine, timestamp=stamp,
+-                image_base=image_base, entry_rva=entry, sections=sections, ranges=chunks)
++                image_base=image_base, entry_rva=entry, sections=sections, ranges=chunks,
++                string_table=table_record)
+--- v2.3/libraries.py
++++ v2.4/libraries.py
+@@ -26,28 +26,50 @@
+         pos=m.end()
+     return names
+ 
+-def _index(data,valid,second,is64):
++def _index(data,valid,second,is64,dual):
+     width=8 if is64 else 4
+     require(len(data)>=width,"LIBRARY_INDEX","size",2)
+     order="little" if second else "big"
+     count=int.from_bytes(data[:width],order)
+     end=width*(count+1)
+     require(end<=len(data),"LIBRARY_INDEX","offset table",2)
++    require(not dual or count<=1000000,"LIBRARY_INDEX_LIMIT",count,2)
++    offsets=[]
++    spare=0
+     for pos in range(width,end,width):
+         value=int.from_bytes(data[pos:pos+width],order)
+-        require(value in valid,"LIBRARY_INDEX_TARGET",value,2)
++        if second and not value:
++            spare+=1
++            continue
++        require(not spare and value in valid,"LIBRARY_INDEX_TARGET",value,2)
++        if dual:
++            offsets.append(value)
+     symbols=count
++    targets=offsets
+     if second:
++        # An unreferenced zero tail can appear in a second linker directory.
++        # Validate every physical offset before accepting an inactive slot.
++        require(offsets==sorted(valid),"LIBRARY_DIRECTORY",count,2)
+         require(not is64 and len(data)>=end+4,"LIBRARY_SECOND_INDEX",end,2)
+         symbols=int.from_bytes(data[end:end+4],"little")
+         end+=4
+-        require(len(data)>=end+symbols*2,"LIBRARY_INDEX","symbol table",2)
++        require(symbols<=1000000 and len(data)>=end+symbols*2,"LIBRARY_INDEX","symbol table",2)
++        targets=[]
+         for pos in range(end,end+symbols*2,2):
+             value=int.from_bytes(data[pos:pos+2],"little")
+-            require(1<=value<=count,"LIBRARY_SYMBOL",value,2)
++            require(1<=value<=len(offsets),"LIBRARY_SYMBOL",value,2)
++            targets.append(offsets[value-1])
+         end+=symbols*2
+     require(data.count(b"\0",end)>=symbols,"LIBRARY_SYMBOL_NAMES",symbols,2)
+-    return symbols
++    bindings=[]
++    if dual:
++        for value in targets:
++            stop=data.find(b"\0",end)
++            require(stop>end,"LIBRARY_SYMBOL_NAMES",value,2)
++            bindings.append((data[end:stop],value))
++            end=stop+1
++        require(not data[end:].strip(b"\0"),"LIBRARY_SYMBOL_TAIL",end,2)
++    return symbols,spare,sorted(bindings)
+ 
+ def index(raw):
+     """Every byte is covered by the whole-file digest plus the ordered header/body/pad records."""
+@@ -94,9 +116,15 @@
+         offset=after
+     actual={m["header"] for m in members if m["role"]=="member"}
+     require(actual and offset==len(raw),"LIBRARY_EMPTY","members",2)
++    first=None
+     for i,j in enumerate(indices):
+         m=members[j]
+-        m["symbols"]=_index(member_bytes(raw,m),actual,i==1,m["name"]=="/SYM64/")
++        count,spare,pairs=_index(member_bytes(raw,m),actual,i==1,m["name"]=="/SYM64/",len(indices)==2)
++        m.update(symbols=count,unused_tail_slots=spare)
++        if i==0:
++            first=pairs
++        else:
++            require(first==pairs,"LIBRARY_DIRECTORIES_DISAGREE",m["header"],2)
+     return dict(kind="archive",identity=descriptor(raw),magic_bytes=8,members=members)
+ 
+ def verify_build(raw,inputs,files):
+--- v2.3/ports.py
++++ v2.4/ports.py
+@@ -51,6 +51,7 @@
+     need(stream.read(8)==b"!<arch>\n" and declared["magic_bytes"]==8,"library signature")
+     table=b""
+     members={}
++    directories=0
+     for row in declared["members"]:
+         start=stream.tell()
+         h=stream.read(60)
+@@ -69,7 +70,18 @@
+             table=content
+         elif tag in ("/","/SYM64/"):
+             role="linker"
+-            need(isinstance(row["symbols"],int) and row["symbols"]>=0,"linker member")
++            slots=0
++            if directories==0:
++                symbols=struct.unpack_from(">Q" if tag=="/SYM64/" else ">I",content)[0]
++            else:
++                count=struct.unpack_from("<I",content)[0]
++                positions=struct.unpack_from("<%dI"%count,content,4)
++                slots=sum(1 for x in positions if not x)
++                symbols=struct.unpack_from("<I",content,4+count*4)[0]
++                refs=struct.unpack_from("<%dH"%symbols,content,8+count*4)
++                need(all(1<=i<=count and positions[i-1] for i in refs),"spare table reference")
++            need(row["symbols"]==symbols and row["unused_tail_slots"]==slots,"linker directory")
++            directories+=1
+         else:
+             role="member"
+             if tag[0]=="/":
+@@ -146,6 +158,14 @@
+     image=layout["kind"]!="obj"
+     header=struct.unpack_from("<I",raw,60)[0]+4 if image else 0
+     machine,count,_,symtab,nsyms,opt,flags=struct.unpack_from("<HHIIIHH",raw,header)
++    if symtab:
++        start=symtab+18*nsyms
++        size=struct.unpack_from("<I",raw,start)[0]
++        need(size>=4 or (not image and size==0),"string table width")
++        need(layout["string_table"]==dict(offset=start,recorded=size,occupied=max(4,size)) and
++             start+max(4,size)<=len(raw),"string table")
++    else:
++        need(layout["string_table"] is None,"symbol table pointer")
+     need(machine==layout["machine"]=={32:0x14c,64:0x8664}[layout["mode"]] and count==len(layout["sections"]),"machine")
+     need((image and bool(flags&0x2000)==(layout["kind"]=="dll")) or (not image and opt==0),"role")
+     regions={(p["start"],p["end"],p["region"]) for p in layout["ranges"]}
+--- v2.3/rollup.py
++++ v2.4/rollup.py
+@@ -63,7 +63,7 @@
+         different=sum(not x["same"] for x in rows),arch_kind=dict(collections.Counter(x["arch"]+"."+x["kind"] for x in rows)),
+         **{name:sum(x[name] for x in rows) for name in ("A_bytes","B_bytes","units","steps","sections","intervals")})
+ 
+-def run(corpus,dataset,run_public,ports_public,run_projects,ports_projects,direct,out):
++def run(corpus,dataset,run_public,ports_public,run_projects,ports_projects,direct,out,alias=None,alias_ports=None):
+     out=create_dir(out)
+     inv=load(corpus/"inventory.json")
+     disposition=load(dataset/"disposition.json")
+@@ -85,10 +85,28 @@
+         if tag.startswith("B/"):
+             for name,desc in files.items():
+                 equal(desc,descriptor(read(run_projects/"f/payload"/name)),"FROZEN_DIRECT",name)
+-    all_rows=public+engineering
++    extra=[]
++    details={}
++    require((alias is None)==(alias_ports is None),"ALIAS","paired inputs")
++    if alias is not None:
++        extra,details=data_rows(alias,alias_ports,"reference-position")
++        records=load(alias/"f/control/contract.json")["expected"]
++        source=load(Path(load(alias/"setup.json")["dataset"])/"expected.json")["objects"]
++        require(set(records)==set(source) and details["audit"]["alternate_same"]==len(source),"ALIAS","coverage")
++        by_id={row["id"]:row for row in public}
++        for item in extra:
++            k=item["id"]
++            prior_item=by_id[source[k]["reference"]]
++            require(disposition[k]["status"]=="pending" and disposition[k]["group"]=="stokeRepo" and
++                    item["A"]==prior_item["A"] and item["B"]==prior_item["B"] and
++                    len(source[k]["chain"])>=2,"ALIAS_TARGET",k)
++    all_rows=public+engineering+extra
+     table(out/"positions.csv",all_rows)
+     table(out/"differences.csv",[x for x in all_rows if not x["same"]])
+-    table(out/"unresolved-or-invalid.csv",[dict(id=k,**v) for k,v in sorted(disposition.items()) if v["status"]!="eligible"])
++    restored={item["id"] for item in extra}
++    table(out/"initial-noneligible.csv",[dict(id=k,**v) for k,v in sorted(disposition.items()) if v["status"]!="eligible"])
++    table(out/"unresolved-or-invalid.csv",[dict(id=k,**v) for k,v in sorted(disposition.items())
++            if v["status"]!="eligible" and k not in restored])
+     categories={}
+     for g,count in inv["groups"].items():
+         rows=[x for x in public if x["product"]==g]
+@@ -100,12 +118,14 @@
+             EqBench_Java=inv["eq_java_files"]//2,MutantBench_Java=inv["mutant_java"])
+     outcomes=dict(success=len(public),failure=sum(v["status"]=="failure" for v in disposition.values()),
+             pending=sum(v["status"]=="pending" for v in disposition.values()),not_applicable=sum(na.values()))
+-    counts=collections.Counter(x["reason"] for x in disposition.values() if x["reason"])
++    final={**outcomes,"success":outcomes["success"]+len(extra),"pending":outcomes["pending"]-len(extra)}
++    counts=collections.Counter(x["reason"] for k,x in disposition.items() if x["reason"] and k not in restored)
+     summary=dict(core=freeze.code(),inputs={str(k):file_sha(k) for k in [
+           corpus/"inventory.json",dataset/"disposition.json",run_public/"summary.json",ports_public/"summary.json",
+           run_projects/"summary.json",ports_projects/"summary.json",direct/"summary.json"]},
+           author=file_sha(Path(__file__)),categories=categories,reasons=dict(counts),not_applicable=na,
+-          corpus=outcomes,projects=estats,public=pstats,combined=total(all_rows),direct=external,
++          initial=outcomes,corpus=final,projects=estats,public=pstats,aliases=details,combined=total(all_rows),
++          distinct_public=total(public+extra),direct=external,
+           tables={k.name:file_sha(k) for k in out.glob("*.csv")})
+     emit(out/"summary.json",summary)
+     print(summary["corpus"],summary["combined"])
+@@ -113,5 +133,7 @@
+     p=argparse.ArgumentParser()
+     for key in ("corpus","subjects","mass","mass_ports","engineering","engine_ports","direct","out"):
+         p.add_argument(key,type=Path)
++    p.add_argument("--alias",type=Path)
++    p.add_argument("--alias-ports",type=Path)
+     a=p.parse_args()
+     run(*vars(a).values())
+--- v2.3/stability.py
++++ v2.4/stability.py
+@@ -0,0 +1,61 @@
++"""Re-open one fixed release in fresh processes and redo pin in separate directories. No silent retries."""
++import argparse, collections, concurrent.futures, json, subprocess, sys, time
++from pathlib import Path
++from ports import digest, emit, encoded, need, take
++from intake import Receipt
++
++def exercise(batch,out,passes):
++    out.mkdir(parents=True,exist_ok=False)
++    anchor=take(batch/"calls/04-freeze.json")["bundle_sha256"]
++    setup=take(batch/"setup.json")
++    need(take(batch/"calls/06-replay.json")["bundle_sha256"]==anchor,"release not replayed")
++    reader=Receipt(batch/"f",anchor)
++    tool=Path(__file__).with_name("freeze.py").resolve()
++    steps=["pin","1.2","1.6","2.8","4.4"]
++    expected={who:digest((batch/("calls/"+("01-pin" if who=="pin" else "05-read-"+who)+".json")).read_bytes())
++              for who in steps}
++    attempts=[(i,who) for i in range(1,passes+1) for who in steps]
++    emit(out/"expectations.json",dict(batch=str(batch),anchor=anchor,tasks=attempts,
++            answers=expected,script=digest(Path(__file__).read_bytes()),entry=digest(tool.read_bytes())))
++    def one(note):
++        i,role=note
++        name="%03d-%s"%(i,role)
++        argv=[sys.executable,"-B","-X","utf8",str(tool)]
++        if role=="pin":
++            argv.extend(["pin","--control",str(batch/"f/control"),"--contract-sha256",
++                         setup["approval"]["contract_sha256"],"--out",str(out/name)])
++        else:
++            argv.extend(["read","--bundle",str(batch/"f"),"--bundle-sha256",anchor,"--consumer",role])
++        tick=time.monotonic()
++        p=subprocess.run(argv,capture_output=True,timeout=600,stdin=subprocess.DEVNULL)
++        row=dict(attempt=i,role=role,argv=argv,ms=round(1000*(time.monotonic()-tick)),rc=p.returncode,
++                 actual=digest(p.stdout),stderr=p.stderr.hex(),expected=expected[role])
++        row["ok"]=bool(not p.returncode and not p.stderr and row["actual"]==row["expected"])
++        if role=="pin":
++            row["ok"]=row["ok"] and (out/name/"lock.json").read_bytes()==(batch/"f/lock.json").read_bytes()
++        elif row["ok"]:
++            reader.check(role,p.stdout)
++        if not row["ok"]:
++            with (out/(name+".stdout")).open("xb") as f:
++                f.write(p.stdout)
++        emit(out/(name+".json"),row)
++        return row
++    # Repeat sequentially and with two overlapping independent commands.
++    mid=5*(passes//2)
++    logs=list(map(one,attempts[:mid]))
++    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
++        logs.extend(pool.map(one,attempts[mid:]))
++    emit(out/"events.json",logs)
++    stats=dict(total=len(logs),ok=sum(x["ok"] for x in logs),sequential=mid,concurrent=len(logs)-mid,
++            statuses=dict(collections.Counter(str(x["rc"]) for x in logs)),events=digest((out/"events.json").read_bytes()),
++            matrix=digest((out/"expectations.json").read_bytes()))
++    emit(out/"summary.json",stats)
++    print(stats)
++    need(stats["total"]==stats["ok"],"repetition")
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    p.add_argument("batch",type=Path)
++    p.add_argument("out",type=Path)
++    p.add_argument("--passes",type=int,choices=range(2,65),default=8)
++    a=p.parse_args()
++    exercise(a.batch.absolute(),a.out.absolute(),a.passes)
+--- v2.3/study2.py
++++ v2.4/study2.py
+@@ -115,6 +115,25 @@
+                   out/"direct","--contract-sha256",file_sha(self.series["projects"]/"control/contract.json"),*self.option)
+         self.results.update(direct=load(out/"direct/summary.json"),ar=load(out/"ar/summary.json"))
+ 
++    def hosts(self):
++        source=self.root/"upstream05"
++        out=self.out
++        self.call("ms-raw","host_probe.py",source,out/"ms-raw")
++        self.call("ms-controls","host_controls.py",source,self.series["archives"],out/"ms-controls",
++                  "--catalog",self.registry["inputs"]["upstream05/sources.json"])
++        self.call("ms","batch.py",out/"ms-controls",out/"ms",*self.option,"--zip")
++        self.call("ms-ports","ports.py",out/"ms",out/"ms-ports")
++        self.results.update(ms=load(out/"ms-ports/summary.json"),
++            ms_raw=load(out/"ms-raw/summary.json"),ms_controls=load(out/"ms-controls/summary.json"))
++
++    def aliases(self,adapt):
++        out=self.out
++        self.call("source-alias","archive_aliases.py",out/"cases" if adapt else self.root/"库03",
++                  self.series["public"],self.root/"upstream01/stoke.zip",out/"source-alias")
++        self.call("alias","batch.py",out/"source-alias",out/"alias",*self.option,"--zip")
++        self.call("alias-ports","ports.py",out/"alias",out/"alias-ports")
++        self.results["aliases"]=load(out/"alias-ports/summary.json")
++
+     def finish(self,mode):
+         check(self.root,self.manifest,self.anchor)
+         equal(self.code,{p.name:file_sha(p) for p in sorted(HERE.glob("*.py"))},"PROGRAMS","end")
+@@ -127,7 +146,7 @@
+     p.add_argument("manifest",type=Path)
+     p.add_argument("sha256")
+     p.add_argument("out",type=Path)
+-    p.add_argument("--mode",choices=("controls","projects","public","all","sources"),default="all")
++    p.add_argument("--mode",choices=("controls","projects","public","all","sources","hosts"),default="all")
+     p.add_argument("--adapt",action="store_true",help="regenerate every cohort from prior approved archives")
+     p.add_argument("--sweep",action="store_true",help="stream the entire archived BinKit dataset again")
+     p.add_argument("--workers",type=int,choices=range(1,7),default=4)
+@@ -148,11 +167,17 @@
+             c.controls()
+         if mode in ("projects","all"):
+             c.engineering(mode=="all")
++        if mode in ("hosts","all"):
++            c.hosts()
+         if mode in ("public","all"):
++            c.aliases(a.adapt)
+             c.cohort("public","mass",True)
+         if mode=="all":
+             c.call("statistics","rollup.py",out/"cases" if a.adapt else parent/"库03",c.series["public"],
+-                   out/"mass",out/"mass-ports",out/"engine",out/"engine-ports",out/"direct",out/"statistics")
++                   out/"mass",out/"mass-ports",out/"engine",out/"engine-ports",out/"direct",out/"statistics",
++                   "--alias",out/"alias","--alias-ports",out/"alias-ports")
++            c.call("stability","stability.py",out/"ms",out/"stability","--passes","8")
++            c.results["stability"]=load(out/"stability/summary.json")
+             c.results["statistics"]=load(out/"statistics/summary.json")["combined"]
+         c.finish(mode)
+     except Exception as e:
+--- v2.3/supplement.py
++++ v2.4/supplement.py
+@@ -0,0 +1,59 @@
++"""Fetch public artifacts as opaque files with version, full-body digest, CRC and member list."""
++import argparse, concurrent.futures, hashlib, io, json, subprocess, zipfile
++from pathlib import Path
++
++TCE="https://zenodo.org/records/268492/files/compiler.zip?download=1"
++def nuget(arch,version):
++    name="microsoft.netcore.app.host.win-"+arch
++    n=name+"."+version+".nupkg"
++    return n,"https://api.nuget.org/v3-flatcontainer/"+name+"/"+version+"/"+n
++
++def save(p,value):
++    with p.open("xb") as f:
++        f.write((json.dumps(value,sort_keys=True,ensure_ascii=False,indent=2)+"\n").encode())
++def fetch(folder,name,url):
++    args=["curl.exe","--fail","--silent","--show-error","--location","--proto","=https","--proto-redir","=https",
++          "--connect-timeout","30","--max-time","1800","--max-filesize","20000000","--retry","1",url]
++    log=dict(name=name,url=url,argv=args,ok=False)
++    try:
++        p=subprocess.run(args,capture_output=True,stdin=subprocess.DEVNULL,timeout=3700)
++        log.update(rc=p.returncode,error=p.stderr.decode("utf8","replace"))
++        if p.returncode:
++            return log
++        data=p.stdout
++        log.update(size=len(data),sha256=hashlib.sha256(data).hexdigest(),sha512=hashlib.sha512(data).hexdigest())
++        with (folder/name).open("xb") as f:
++            f.write(data)
++        if url==TCE:
++            log["catalog_md5"]=hashlib.md5(data,usedforsecurity=False).hexdigest()
++            if log["catalog_md5"]!="b554fbe87a86d0afbea61154d3a920dd":
++                raise ValueError("different Zenodo archive")
++        with zipfile.ZipFile(io.BytesIO(data)) as z:
++            if sum(f.file_size for f in z.infolist())>500*1024**2:
++                raise ValueError("member budget")
++            if z.testzip() is not None:
++                raise ValueError("CRC")
++            rows=[dict(path=m.filename,size=m.file_size,header=m.header_offset,
++                       sha256=hashlib.sha256(z.read(m)).hexdigest()) for m in z.infolist() if not m.is_dir()]
++            save(folder/(name+".json"),rows)
++        log.update(ok=True,members=len(rows))
++    except Exception as exc:
++        log.update(error=repr(exc))
++    finally:
++        save(folder/(name+".result.json"),log)
++        print(name,log["ok"],log.get("error","")[:180],flush=True)
++    return log
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    cli.add_argument("out",type=Path)
++    cli.add_argument("what",choices=("hosts","zenodo"))
++    cli.add_argument("--version",default="9.0.23")
++    a=cli.parse_args()
++    jobs=[("compiler.zip",TCE)] if a.what=="zenodo" else [nuget(cpu,a.version) for cpu in ("x86","x64","arm64")]
++    a.out.mkdir(parents=True,exist_ok=False)
++    save(a.out/"inputs.json",dict(jobs=jobs,script=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()))
++    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
++        rows=list(pool.map(lambda t:fetch(a.out,*t),jobs))
++    save(a.out/"sources.json",{r["name"]:r for r in rows})
++    if not all(x["ok"] for x in rows):
++        raise SystemExit(2)
+--- v2.3/zenodo_ranges.py
++++ v2.4/zenodo_ranges.py
+@@ -0,0 +1,48 @@
++"""Fetch an archived distribution in verified HTTP ranges. Never extract files to executable paths."""
++import argparse, concurrent.futures, hashlib, io, json, re, subprocess, time, zipfile
++from pathlib import Path
++from foundation import create_dir, descriptor, emit, file_sha, put, read, require, sha
++URL="https://zenodo.org/api/records/268492/files/compiler.zip/content"
++SIZE=6779186
++PUBLISHED="b554fbe87a86d0afbea61154d3a920dd"
++
++def run(out,workers):
++    out=create_dir(out)
++    ranges=[(i,min(i+399999,SIZE-1)) for i in range(0,SIZE,400000)]
++    emit(out/"requests.json",dict(url=URL,size=SIZE,md5=PUBLISHED,ranges=ranges,script=file_sha(Path(__file__))))
++    def fetch(task):
++        start,end=task
++        key=str(start)+"-"+str(end)
++        for i in range(4):
++            args=["curl.exe","--silent","--show-error","--fail","--location","--max-time","180",
++                  "--proto","=https","--proto-redir","=https","--range",key,"--dump-header","-",URL]
++            p=subprocess.run(args,capture_output=True,stdin=subprocess.DEVNULL,timeout=210)
++            data=p.stdout[-(end-start+1):]
++            head=p.stdout[:len(p.stdout)-len(data)]
++            proof=re.findall(rb"(?im)^content-range:\s*bytes\s+([0-9-]+/[0-9]+)",head)
++            good=not p.returncode and len(data)==end-start+1 and proof==[(key+"/"+str(SIZE)).encode()]
++            emit(out/(key+"-"+str(i)+".json"),dict(cmd=args,rc=p.returncode,range_header=[v.decode() for v in proof],
++                stderr=p.stderr.decode(errors="replace"),ok=good,content=descriptor(data)))
++            if good:
++                put(out/(key+".part"),data)
++                return data
++            time.sleep(1+i)
++        raise RuntimeError(key)
++    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
++        raw=b"".join(pool.map(fetch,ranges))
++    require(len(raw)==SIZE and hashlib.md5(raw,usedforsecurity=False).hexdigest()==PUBLISHED,"ORIGINAL",URL)
++    put(out/"compiler.zip",raw)
++    with zipfile.ZipFile(io.BytesIO(raw)) as z:
++        require(sum(m.file_size for m in z.infolist())<=512*1024**2,"UNPACKED",URL)
++        require(z.testzip() is None,"CRC",URL)
++        rows=[dict(name=q.filename,offset=q.header_offset,**descriptor(z.read(q))) for q in z.infolist() if not q.is_dir()]
++        emit(out/"files.json",rows)
++    info=dict(url=URL,md5=PUBLISHED,**descriptor(raw),members=len(rows),index=file_sha(out/"files.json"))
++    emit(out/"summary.json",info)
++    print(info)
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    p.add_argument("out",type=Path)
++    p.add_argument("--workers",type=int,choices=range(1,5),default=3)
++    a=p.parse_args()
++    run(a.out,a.workers)
+--- v2.3/接口与范围.md
++++ v2.4/接口与范围.md
+@@ -1,6 +1,6 @@
+ # 1.1 工程候选的接口与范围
+ 
+-本入口只做原件、来源、预期集合与全文件范围冻结。任何认可交接都要求独立保管的指纹。交接中的语义结论固定为空。v1 原样保留，先前的 v2、v2.1 与 v2.2 只供复查。
++本入口只做原件、来源、预期集合与全文件范围冻结。任何认可交接都要求独立保管的指纹。交接中的语义结论固定为空。v1 原样保留，先前的 v2、v2.1、v2.2 和 v2.3 只供复查。
+ 
+ ## 控制方
+ 
+@@ -34,6 +34,12 @@
+ 
+ 接收侧使用 intake.py 校验 read 的原始 JSON、端口、外部锚点、全目录和各视图。返回 RECEIVED 只说明接收一致。测试用的 ports.py、wire_tests.py 另做来源、字节和差异检查，不参与生产判定。
+ 
++## 资源与链接索引
++
++所有布局保留 string_table 的物理起点、记录长度和实际占用范围。普通 COFF 可以用完整的四字节零值表示空表，此时不得存在节名、符号名对该表的引用，辅助记录不得越界。非空字符串表须有终止零值。依据为 [LLVM 的 COFF 读取实现](https://github.com/llvm/llvm-project/blob/main/llvm/lib/Object/COFFObjectFile.cpp)和已归档公开原件。无独立代码的资源对象可以作为展开库的存储成员保留，不能作为独立代码目标冻结。
++
++按[微软归档格式说明](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#archive-library-file-format)读取第一和第二张链接索引。第二表按物理顺序指向全部成员，末尾空位只有在不被引用、所有有效项都能逐个对回物理记录且两张表中符号和位置的多重集合一致时才能保留。每表最多一百万个索引项或绑定项的检查仅用于双表。保留表体与完整外层指纹。导入库只作索引及附件身份核对。短导入记录不视作普通目标文件。
++
+ ## 表达边界
+ 
+ 原生 x86/x64 PE EXE、DLL、普通 COFF、普通 ar、ZIP 及目录。Windows 本机已固定的 MinGW、GNU 工具与 LLVM。编译语言覆盖 C、C++、独立 Fortran 单元、受限 GNU 汇编及先预处理的汇编。普通 COFF 节数上限 32,767，PE 上限 96，单文件 512 MiB，目录总量 3 GiB，元数据 128 MiB，文件数 65,536，合同目标 4,096，步骤预算 32,000，逐层预算另计。上限是保护条件，实测规模见批次证据。无权把其他格式、无代码独立件、受限工具链和资源不足判为已通过。

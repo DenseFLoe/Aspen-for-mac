@@ -1,0 +1,1310 @@
+--- v2.2/archive_fixture.py
++++ v2.3/archive_fixture.py
+@@ -0,0 +1,70 @@
++"""Position and inclusion controls made from unmodified vendor members and matching upstream files."""
++import argparse, io, zipfile
++from pathlib import Path
++from authority import ingest, walk_originals
++from foundation import (create_dir, descriptor, emit, equal, file_sha, hashes, load, pack, read, require)
++from workloads import ctrl, target
++from libraries import MAGIC
++
++def repeated(entries):
++    result=bytearray(MAGIC)
++    for name,b in entries:
++        require(name.isascii() and len(name)<16,"MEMBER_NAME",name)
++        hdr=((name+"/").ljust(16)+"0".ljust(12)+"0".ljust(6)+"0".ljust(6)+
++              "100644".ljust(8)+str(len(b)).ljust(10)+chr(96)+"\n").encode()
++        require(len(hdr)==60,"HEADER",name)
++        result.extend(hdr+b+(b"\n" if len(b)%2 else b""))
++    return bytes(result)
++
++def prepare(base,out):
++    approved=load(base/"approval.json")
++    a=ingest(base/"control",approved["contract_sha256"])
++    out=create_dir(out)
++    # Same ar name with two different member identities plus a duplicate first member.
++    selected=[]
++    for stem in ("lz4hc.c","huf_decompress_amd64.S","lz4hc.c"):
++        match=[k for k,job in a.jobs.items() if a.contract["expected"][k]["kind"]=="obj"
++               and len(job["groups"])==1 and Path(job["groups"][0]["units"][0]).name==stem]
++        require(len(match)==1,"PARENT_UNIT",stem)
++        selected.append(match[0])
++    repeat=repeated([("module.o",a.original[k]) for k in selected])
++    raw={"pack.zip":pack({"modules/repeat.lib":repeat})}
++    expand=[["pack.zip","modules/repeat.lib"]]
++    inventory=walk_originals(raw,expand)
++    require(len(inventory)==len(selected),"MEMBER_COUNT","positions")
++    targets={}
++    index={}
++    expected={}
++    for j,(pos,k) in enumerate(zip(inventory,selected,strict=True),1):
++        t=a.contract["expected"][k]
++        require(inventory[pos][1]==a.original[k],"MEMBER",k)
++        key="position"+str(j)
++        index[key]=dict(prior=k,route=t["route"],archive_position=pos,sha256=descriptor(a.original[k])["sha256"])
++        targets[key]=target(t["product"],t["version"],t["arch"],"obj",a.jobs[k],pos,
++                            "repacked "+hashes(index[key])+" | "+t["origin"])
++        expected[key]=dict(source_id=k,recipe=t["recipe_sha256"],member=index[key]["sha256"])
++    keep={"lz/lib/lz4hc.c","lz/lib/lz4.c","lz/lib/lz4hc.h","lz/lib/lz4.h","zs/lib/decompress/huf_decompress_amd64.S"}
++    keep.update(n for n in a.sources if n.startswith(("zs/","lz/")) and n.endswith(".h"))
++    files={n:a.source_map["files"][n] for n in keep}
++    up={n:a.source_map["upstream"][n] for n in {f["archive"] for f in files.values()}}
++    origins={n:read(base/"control/origins"/n) for n in up}
++    meta=dict(schema="sources.2",upstream=up,files=files)
++    emit(out/"lineage.json",dict(parent=approved,records=index))
++    emit(out/"expected.json",dict(objects=expected,profile="positions-and-includes",
++          prior=approved["contract_sha256"],mapping=file_sha(out/"lineage.json"),
++          sources={"lz/lib/lz4.c":"included twice, never standalone",
++                   "zs/lib/decompress/huf_decompress_amd64.S":"preprocessed and assembled"},
++          expected="3 x module.o, positions 1 and 3 identical, position 2 different"))
++    approval=ctrl(out/"control",base/"control/sdk.json",meta,origins,raw,targets,"archive-controls",
++       "在受审发行库提取成员并另行封成同名控制包，原发行件的外层及成员链保留在 lineage.json "+file_sha(out/"lineage.json"),
++       ["两个 lz4hc 编译单元都必须实读 lz4.c，编译参数由原配方固定。"],expand=expand)
++    emit(out/"approval.json",dict(contract_sha256=approval,expected=file_sha(out/"expected.json"),
++                                 adapter=file_sha(Path(__file__))))
++    print(approval)
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    p.add_argument("parent",type=Path)
++    p.add_argument("out",type=Path)
++    a=p.parse_args()
++    prepare(a.parent,a.out)
+--- v2.2/authority.py
++++ v2.3/authority.py
+@@ -124,11 +124,15 @@
+     groups=seq(recipe["groups"],1,32)
+     units=[]
+     for g in groups:
+-        exact(g,"units includes defines dialect","group")
++        logical=type(g) is dict and "logical_file" in g
++        exact(g,"units includes defines dialect"+(" logical_file" if logical else ""),"group")
+         require(g["dialect"] in ("gnu11","gnu89",None),"DIALECT",out,2)
+         for name in seq(g["units"],1,2048):
+             path_name(name)
+             require(name in sources and Path(name).suffix in TYPES,"UNIT",name)
++            if logical:
++                require(g["logical_file"]=="basename" and Path(name).suffix in (".c",".cc",".cpp"),
++                        "LOGICAL_FILE",name,2)
+             units.append(name)
+         for inc in seq(g["includes"],0,64):
+             path_name(inc)
+@@ -268,7 +272,9 @@
+         b=claim(t["route"],found,used,a_tree)
+         original[key]=b
+         layouts[key]=identify(b,t["arch"],t["kind"])
+-    same_set(units,(k for k in sources if Path(k).suffix in TYPES),"COMPILATION_UNITS")
++    # Code suffixes can be textually included by another translation unit.
++    # The full used set is enforced after collecting actual dependency traces.
++    require(units,"COMPILATION_UNITS","no direct units")
+     for aux in seq(cc["auxiliary"],0,65536):
+         exact(aux,"route reason","auxiliary")
+         text(aux["reason"],"reason",1200)
+--- v2.2/cohort.py
++++ v2.3/cohort.py
+@@ -0,0 +1,84 @@
++"""External research cohort descriptions. Used by reruns only, never by production."""
++import argparse, collections, json, zipfile
++from pathlib import Path
++from foundation import canonical, descriptor, emit, equal, file_sha, hashes, load, parse, read, require, scan
++
++INPUTS={"projects":"pr02","projects_source":"pr01","public":"coff02","raw_public":"coff01",
++        "controls":"pairs01","archives":"lib02"}
++INDEXES=["sdk02.json","upstream01/sources.json","upstream02/sources.json","BinKit01/summary.json",
++         "库03/cases.json","筛02/events.jsonl","旧式01/events.jsonl","独立原料复核/06a/mutants.json",
++         "独立原料复核/04a/summary.json","错件01/expectations.json"]
++
++def described(path):
++    """Cohort identities omit run times, derived log addresses and new signatures, never source or answers."""
++    ctrl=path/"control"
++    policy=load(ctrl/"contract.json")
++    approval=load(path/"approval.json")
++    require(file_sha(ctrl/"contract.json")==approval["contract_sha256"] and
++            file_sha(path/"expected.json")==approval["expected"],"APPROVAL",path)
++    meta=load(ctrl/"sources.json")
++    require(file_sha(ctrl/"sources.json")==policy["sources_sha256"] and
++            file_sha(ctrl/"sdk.json")==policy["sdk_sha256"],"APPROVAL","source or SDK")
++    plan=load(ctrl/"plan.json")
++    items=policy["expected"]
++    require(set(items)==set(plan["jobs"])==set(load(path/"expected.json")["objects"]),"SCOPE",path)
++    for k in items:
++        require(items[k]["recipe_sha256"]==hashes(plan["jobs"][k]),"RECIPE",k)
++    public=None
++    if (path/"lineage.json").exists() and "adapted.zip" in meta["upstream"]:
++        with zipfile.ZipFile(ctrl/"origins/adapted.zip") as z:
++            proof=z.read("lineage.json")
++            require(proof==read(path/"lineage.json"),"DERIVED",path)
++            entries=parse(proof)["records"]
++        public=dict(originals=hashes({k:n["original"] for k,n in entries.items()}),
++                    comparison=hashes({k:n["comparison"] for k,n in entries.items()}),
++                    inputs=hashes({k:n["input"] for k,n in entries.items()}),
++                    arguments=hashes({k:[n["A_args"],n["B_args"]] for k,n in entries.items()}),
++                    count=len(entries))
++    stable={k:{p:x[p] for p in ("route","product","version","arch","kind","recipe_sha256")} for k,x in items.items()}
++    cases=dict(objects=len(items),positions=hashes(stable),all_A=hashes(scan(ctrl/"A")),
++        auxiliary=hashes(policy["auxiliary"]),expansion=hashes(policy.get("expand",[])),
++        sources=hashes(meta["files"]),source_count=len(meta["files"]),coverage=policy["coverage"],
++        plan=hashes(plan),sdk=policy["sdk_sha256"],public=public)
++    if not public:
++        cases["origins"]=hashes(meta["upstream"])
++    if (path/"disposition.json").exists():
++        cases["disposition"]=file_sha(path/"disposition.json")
++    return cases
++
++def produce(root,out):
++    cohorts={name:dict(folder=rel,approved=file_sha(root/rel/"approval.json"),
++                       contract=file_sha(root/rel/"control/contract.json"),expected=file_sha(root/rel/"expected.json"),
++                       identity=described(root/rel)) for name,rel in INPUTS.items()}
++    require(cohorts["public"]["expected"]==cohorts["raw_public"]["expected"] and
++            cohorts["public"]["identity"]["public"]==cohorts["raw_public"]["identity"]["public"],
++            "REFERENCE","independent answers changed")
++    emit(out,dict(schema="cohorts.1",entries=cohorts,inputs={k:file_sha(root/k) for k in INDEXES}))
++    print(file_sha(out))
++
++def check(root,manifest,anchor):
++    require(file_sha(manifest)==anchor,"COHORTS",manifest)
++    registry=load(manifest)
++    require(registry["schema"]=="cohorts.1" and set(registry["entries"])==set(INPUTS)
++            and set(registry["inputs"])==set(INDEXES),"COHORTS","coverage")
++    for rel,digest in registry["inputs"].items():
++        require(file_sha(root/rel)==digest,"RESEARCH_INPUT",rel)
++    for name,rel in INPUTS.items():
++        entry=registry["entries"][name]
++        require(entry["folder"]==rel and entry["approved"]==file_sha(root/rel/"approval.json") and
++                entry["contract"]==file_sha(root/rel/"control/contract.json") and
++                entry["expected"]==file_sha(root/rel/"expected.json"),"COHORT_ANCHOR",name)
++        equal(described(root/rel),entry["identity"],"COHORT_CONSISTENCY",name)
++    return registry
++
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    cli.add_argument("root",type=Path)
++    cli.add_argument("manifest",type=Path)
++    cli.add_argument("--verify")
++    a=cli.parse_args()
++    if a.verify:
++        check(a.root,a.manifest,a.verify)
++        print("cohort identity confirmed")
++    else:
++        produce(a.root,a.manifest)
+--- v2.2/compiler.py
++++ v2.3/compiler.py
+@@ -43,6 +43,8 @@
+                 else:
+                     args.extend({"gcc":["-std="+str(g["dialect"])],"g++":["-std=gnu++17"],
+                                  "gfortran":["-cpp"]}[tool])
++                if g.get("logical_file")=="basename":
++                    args.append("-fmacro-prefix-map="+name+"="+Path(name).name)
+                 args.extend("-Isrc/"+inc for inc in g["includes"])
+                 args.extend("-D"+d for d in g["defines"])
+                 args+=["-MD","-MF",dep,"-MT","unit"]
+@@ -139,6 +141,8 @@
+                     k[4:] in a.sources),"UNDECLARED_READ",k)
+             paths.append(k)
+     require(set(op["inputs"])<=set(paths),"TRACE_INPUT",op["outputs"][0])
++    if op["mode"]=="compile":
++        require(paths and paths[0]==op["inputs"][0],"TRACE_SOURCE",op["outputs"][0])
+     if op["mode"]=="link":
+         require(any(k.startswith("sdk/") for k in paths),"NO_LINK_SDK",op["outputs"][0])
+     return paths
+@@ -147,6 +151,20 @@
+     files=["src/"+n for n in a.sources]+[n for program in plan.values() for op in program for n in op["outputs"]]
+     require(len(set(files))==len(files),"GENERATED_COLLISION","recipe")
+     return set(files)
++
++def roles(a,reports):
++    """Both separately compiled and actually included code files must be accounted for."""
++    usage={n:{"direct":[],"included":[]} for n in a.sources if Path(n).suffix in TYPES}
++    for k,records in sorted(reports.items()):
++        for step,op in enumerate(records):
++            if op["tool"] not in ("as","gcc","g++","gfortran"):
++                continue
++            for name in set(op["inputs"]):
++                if name.startswith("src/") and name[4:] in usage:
++                    role="direct" if name==op["inputs"][0] else "included"
++                    usage[name[4:]][role].append([k,step])
++    same_set((name for name,t in usage.items() if t["direct"] or t["included"]),usage,"COMPILATION_UNITS")
++    return usage
+ 
+ def receipt(a,lock,root,tree,plan,diags):
+     same_set(tree,expected_files(a,plan),"DELIVERY_SET")
+@@ -181,6 +199,7 @@
+                     input_set_sha256=hashes(bound),outputs={n:tree[n] for n in op["outputs"]},
+                     rc=0,stderr_hex=diag))
+         reports[key]=steps_done
++    roles(a,reports)
+     same_set(known,tree,"UNACCOUNTED_OUTPUT")
+     return dict(schema="receipt.2",lock_sha256=lock,jobs=reports,files=tree)
+ 
+--- v2.2/direct_build.py
++++ v2.3/direct_build.py
+@@ -0,0 +1,224 @@
++"""Separate engineering build. No 1.1 imports and no submitted commands. Compile to COFF with -c."""
++from __future__ import annotations
++import argparse, collections, concurrent.futures, hashlib, io, json, os, subprocess, time, zipfile
++from pathlib import Path
++
++def check(test,msg):
++    if not test:
++        raise ValueError(msg)
++def desc(data):
++    return {"sha256":hashlib.sha256(data).hexdigest(),"size":len(data)}
++def pin(path):
++    return desc(path.read_bytes())["sha256"]
++def take(path):
++    return json.loads(path.read_bytes())
++def encode(obj):
++    return (json.dumps(obj,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode()
++def write(p,data):
++    p.parent.mkdir(parents=True,exist_ok=True)
++    with p.open("xb") as f:
++        f.write(data)
++def emit(p,obj):
++    write(p,encode(obj))
++def pack_files(control,root):
++    meta=take(control/"sources.json")
++    seen={}
++    for name,up in meta["upstream"].items():
++        raw=(control/"origins"/name).read_bytes()
++        check(pin(control/"origins"/name)==up["sha256"] and len(raw)==up["size"],name)
++        with zipfile.ZipFile(io.BytesIO(raw)) as z:
++            for logical,record in meta["files"].items():
++                if record["archive"]!=name:
++                    continue
++                member=record["member"]
++                check(z.namelist().count(member)==1,member)
++                b=z.read(member)
++                check(desc(b)=={k:record[k] for k in ("size","sha256")},logical)
++                for side in "AB":
++                    path=(root/side/"src"/logical).absolute()
++                    check(path.resolve().is_relative_to(root/side/"src"),logical)
++                    write(path,b)
++                seen[logical]=desc(b)
++    check(set(seen)==set(meta["files"]),"source set")
++    return seen
++
++DRIVER={".c":"gcc",".cc":"g++",".cpp":"g++",".f":"gfortran",".f90":"gfortran",".S":"gcc"}
++def independent_recipe(key,rec,target,side):
++    # A is the archived one-pass local reference at O1. B is reconstructed from logical groups.
++    direct=side=="A"
++    base="" if direct else "b/"+key+"/"
++    local=target["origin"].split(" @ ")[0].rsplit("/",1)[-1].split(".")[0] if direct else None
++    files=[]
++    units=[]
++    libs=[]
++    drivers=[]
++    for ix,g in enumerate(rec["groups"]):
++        objects=[]
++        for n in g["units"]:
++            src="src/"+n
++            extension=Path(n).suffix
++            tool=DRIVER[extension]
++            drivers.append(tool)
++            stem=local+("%04d"%len(units)) if direct else base+"u%04d"%(len(units)+1)
++            dest=base+rec["output"] if target["kind"]=="obj" else stem+".obj"
++            opts=["-no-canonical-prefixes","-O1" if direct else "-"+rec["optimization"],
++                  "-frandom-seed=7" if direct else "-frandom-seed=1","-fno-ident"]
++            if extension==".c":
++                opts+=["-std="+g["dialect"]]
++            if tool=="g++":
++                opts+=["-std=gnu++17"]
++            if tool=="gfortran":
++                opts+=["-cpp"]
++            opts.extend("-Isrc/"+d for d in g["includes"])
++            opts.extend("-D"+d for d in g["defines"])
++            opts+=["-MD","-MT","unit","-MF",stem+".d","-c",src,"-o",dest]
++            units.append(dict(tool=tool,args=opts,mode="object",out=dest,dep=stem+".d"))
++            objects.append(dest)
++        if ix and not direct:
++            dest=base+"lib%02d.a"%ix
++            libs.append(dict(tool="ar",args=["rcsD",dest,*objects],mode="archive",out=dest))
++            files.append(dest)
++        else:
++            files.extend(objects)
++    links=[]
++    if target["kind"]!="obj":
++        compiler=next(name for name in ("gfortran","g++","gcc") if name in drivers)
++        dst=local+".dll" if direct else base+rec["output"]
++        opts=["-no-canonical-prefixes","-Wl,--no-insert-timestamp,--trace","-static-libgcc"]
++        if compiler=="g++" and not direct:
++            opts+=["-static-libstdc++"]
++        if target["kind"]=="dll":
++            opts+=["-shared","-Wl,--export-all-symbols"]
++        opts.extend([*files,"-o",dst])
++        links.append(dict(tool=compiler,args=opts,mode="image",out=dst,
++                          trace=(local+".link.txt") if direct else base+"link.txt"))
++    return units,libs+links
++
++def run(parent,engineering,reference,out,workers,approval):
++    started=time.monotonic()
++    control=parent/"control"
++    check(pin(control/"contract.json")==approval,"external approval")
++    cc=take(control/"contract.json")
++    spec=take(control/"sdk.json")
++    check(pin(control/"sdk.json")==cc["sdk_sha256"] and pin(control/"sources.json")==cc["sources_sha256"],"inputs")
++    plan=take(control/"plan.json")["jobs"]
++    check(set(plan)==set(cc["expected"]),"targets")
++    # Validate the approved recipes before using any parameter. Never read build instructions from delivery.
++    for key,rec in plan.items():
++        check(desc(encode(rec))["sha256"]==cc["expected"][key]["recipe_sha256"],key)
++    out.mkdir(parents=True,exist_ok=False)
++    sources=pack_files(control,out)
++    sdk={}
++    for arch in sorted(set(t["arch"] for t in cc["expected"].values())):
++        root=spec["sdk"][arch]
++        real=Path(__file__).resolve().parents[6]/"tool"/"编译工具链"/"MinGW"/arch/("m32" if arch=="x86" else "m64")
++        check(real.samefile(root["prefix"]) and real.samefile(root["root"]),arch)
++        for tool in ("gcc","gfortran","g++","as","ar","ld"):
++            t="bin/"+tool+".exe"
++            check(pin(real/t)==root["catalog"][t]["sha256"],t)
++        sdk[arch]=root
++    declared={}
++    expected={}
++    aliases={}
++    for key,rec in sorted(plan.items()):
++        t=cc["expected"][key]
++        for side in "BA":
++            if side=="A" and not t["origin"].startswith("Local independent-A/"):
++                continue
++            if side=="A":
++                log,identity=t["origin"].split(" @ ")
++                old=reference/"independent-A"/Path(log).name
++                check(pin(old)==identity,key)
++                tag=side+"/"+old.stem
++                aliases[key]=tag
++                if tag in declared:
++                    check(declared[tag]["identity"]==t["route"][-1]["sha256"],"original alias")
++                    continue
++                archived=take(old)
++            else:
++                tag=side+"/"+key
++            units,final=independent_recipe(key,rec,t,side)
++            expected[tag]={}
++            for j,op in enumerate(units+final):
++                output=op["out"]
++                if side=="A":
++                    item=archived[j]
++                    check(item["rc"]==0 and item["arch"]==t["arch"] and item["argv"][0]==op["tool"] and
++                          item["argv"][-1]==output,"archived command "+output)
++                    expected[tag][output]=item["output"]
++                else:
++                    expected[tag][output]=desc((engineering/"d"/output).read_bytes())
++                    for field in ("dep","trace"):
++                        if field in op:
++                            expected[tag][op[field]]=desc((engineering/"d"/op[field]).read_bytes())
++            declared[tag]=dict(arch=t["arch"],units=units,final=final,identity=t["route"][-1]["sha256"])
++    emit(out/"expected.json",dict(source_files=sources,contract=approval,script=pin(Path(__file__)),
++         tools=cc["sdk_sha256"],commands=declared,reference=expected,local=aliases,
++         required="all direct -c object, ar, link, B dependencies and B trace bytes must match"))
++    def command(tag,op):
++        arch=declared[tag]["arch"]
++        env=sdk[arch]["env"]
++        tool=op["tool"]
++        exe=Path(sdk[arch]["prefix"])/"bin"/(tool+".exe")
++        root=out/tag[0]
++        destination=root/op["out"]
++        destination.parent.mkdir(parents=True,exist_ok=True)
++        check(destination.resolve().is_relative_to(root) and not destination.exists(),str(destination))
++        cmd=[str(exe),*op["args"]]
++        p=subprocess.run(cmd,cwd=root,env=env,capture_output=True,timeout=900,stdin=subprocess.DEVNULL)
++        result=dict(tag=tag,mode=op["mode"],rc=p.returncode,cmd=cmd,tool=sdk[arch]["catalog"]["bin/"+exe.name],
++                    stderr=p.stderr.hex(),stdout=desc(p.stdout),files={})
++        if "trace" in op:
++            write(root/op["trace"],p.stdout)
++        for field in ("out","dep","trace"):
++            if field in op:
++                f=op[field]
++                if (root/f).is_file():
++                    result["files"][f]=desc((root/f).read_bytes())
++        return result
++    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
++        pending=[pool.submit(command,tag,op) for tag,row in declared.items() for op in row["units"]]
++        rows=[future.result() for future in pending]
++        def finish(tag):
++            return [command(tag,op) for op in declared[tag]["final"]]
++        for group in pool.map(finish,declared):
++            rows.extend(group)
++    emit(out/"commands.json",rows)
++    actual={k:{} for k in declared}
++    for row in rows:
++        actual[row["tag"]].update(row["files"])
++    differences=[]
++    counts=collections.Counter()
++    for tag,files in expected.items():
++        for name,desired in files.items():
++            got=actual[tag].get(name)
++            counts[tag[0]+"/"+Path(name).suffix]+=1
++            if got!=desired:
++                dif=dict(tag=tag,file=name,expected=desired,actual=got)
++                if got:
++                    ref=reference/"independent-A" if tag[0]=="A" else engineering/"d"
++                    base=(ref/name).read_bytes()
++                    other=(out/tag[0]/name).read_bytes()
++                    dif["first"]=next((i for i,(a,b) in enumerate(zip(base,other)) if a!=b),min(len(base),len(other)))
++                differences.append(dif)
++    for key,tag in aliases.items():
++        dest=declared[tag]["final"][-1]["out"]
++        check(actual[tag].get(dest,{}).get("sha256")==cc["expected"][key]["route"][-1]["sha256"],"original binding "+key)
++    emit(out/"differences.json",differences)
++    summary=dict(A_positions=len(aliases),A_builds=len(set(aliases.values())),B_targets=len(plan),
++        commands=len(rows),failed=sum(x["rc"]!=0 for x in rows),warnings=sum(bool(x["stderr"]) for x in rows),
++        compared=sum(counts.values()),groups=dict(counts),differences=len(differences),
++        artifacts={k:pin(out/k) for k in ("expected.json","commands.json","differences.json")},
++        ms=round(1000*(time.monotonic()-started)))
++    emit(out/"summary.json",summary)
++    print(summary)
++    check(not differences and not summary["failed"],"direct build differs")
++
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    for name in ("project","engineering","reference","out"):
++        cli.add_argument(name,type=Path)
++    cli.add_argument("--contract-sha256",required=True)
++    cli.add_argument("--workers",type=int,choices=range(1,7),default=4)
++    a=cli.parse_args()
++    run(a.project.resolve(),a.engineering.resolve(),a.reference.resolve(),a.out.absolute(),a.workers,a.contract_sha256)
+--- v2.2/evidence.py
++++ v2.3/evidence.py
+@@ -0,0 +1,92 @@
++"""Portable SHA-256 evidence catalog. No verifier imports. Read-only unless explicitly creating a new manifest."""
++from __future__ import annotations
++import argparse, concurrent.futures, gzip, hashlib, itertools, json, os, stat, sys, time
++from pathlib import Path
++
++def sha(p):
++    with p.open("rb") as f:
++        return hashlib.file_digest(f,"sha256").hexdigest()
++
++def stamp(path,is_dir):
++    t=path.lstat()
++    if (getattr(t,"st_file_attributes",0)&1024 or path.is_symlink() or
++        not (stat.S_ISDIR(t.st_mode) if is_dir else stat.S_ISREG(t.st_mode) and t.st_nlink==1)):
++        raise ValueError("not an ordinary item "+str(path))
++    return (t.st_dev,t.st_ino,t.st_size,t.st_mtime_ns,t.st_ctime_ns)
++
++def paths(folder,manifest):
++    stamp(folder,True)
++    with os.scandir(folder) as d:
++        entries=sorted(d,key=lambda e:e.name)
++    for item in entries:
++        p=Path(item.path)
++        if p==manifest:
++            continue
++        if item.is_dir(follow_symlinks=False):
++            yield from paths(p,manifest)
++        else:
++            yield p
++
++def describe(path):
++    before=stamp(path,False)
++    h=sha(path)
++    if before!=stamp(path,False):
++        raise ValueError("changed while reading "+str(path))
++    return [before[2],h]
++
++def rows(roots,manifest,workers):
++    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
++        for root in roots:
++            seq=paths(root,manifest)
++            while group:=list(itertools.islice(seq,1024)):
++                for p,info in zip(group,pool.map(describe,group),strict=True):
++                    yield [root.name+"/"+p.relative_to(root).as_posix(),*info]
++
++def encoded(record):
++    return (json.dumps(record,ensure_ascii=False,separators=(",",":"))+"\n").encode()
++
++def audit(action,roots,manifest,digest,workers):
++    roots=sorted((x.absolute() for x in roots),key=lambda p:p.name)
++    if len(roots)!=len(set(x.name for x in roots)) or any(
++            i!=j and p.is_relative_to(q) for i,p in enumerate(roots) for j,q in enumerate(roots)):
++        raise ValueError("duplicate roots")
++    index=manifest.absolute()
++    header=encoded(["research-evidence.1",[p.name for p in roots],"bytes","sha256"])
++    count=size=0
++    started=time.monotonic()
++    if action=="seal":
++        with index.open("xb") as raw,gzip.GzipFile(fileobj=raw,filename="",mode="wb",mtime=0,compresslevel=5) as out:
++            out.write(header)
++            for row in rows(roots,index,workers):
++                count+=1
++                size+=row[1]
++                out.write(encoded(row))
++        digest=sha(index)
++    else:
++        if not digest or sha(index)!=digest:
++            raise ValueError("manifest identity")
++        with gzip.open(index,"rb") as f:
++            if f.readline()!=header:
++                raise ValueError("roots or schema")
++            for row in rows(roots,index,workers):
++                prior=f.readline()
++                if prior!=encoded(row):
++                    raise ValueError(("first difference",prior[:700],row))
++                count+=1
++                size+=row[1]
++            if f.read(1):
++                raise ValueError("missing items")
++        if sha(index)!=digest:
++            raise ValueError("manifest changed")
++    print(json.dumps(dict(action=action,files=count,bytes=size,manifest_sha256=digest,
++        elapsed_ms=round(1000*(time.monotonic()-started))),sort_keys=True),flush=True)
++
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    cli.add_argument("action",choices=("seal","verify"))
++    cli.add_argument("manifest",type=Path)
++    cli.add_argument("roots",nargs="+",type=Path)
++    cli.add_argument("--sha256")
++    cli.add_argument("--workers",type=int,default=4,choices=range(1,9))
++    a=cli.parse_args()
++    audit(a.action,a.roots,a.manifest,a.sha256,a.workers)
+--- v2.2/freeze.py
++++ v2.3/freeze.py
+@@ -102,6 +102,7 @@
+     scope=dict(schema="scope.2",contract=a.contract,contract_sha256=a.tree["contract.json"]["sha256"],
+                lock_sha256=anchor,delivery_sha256=hashes(identity),coverage="whole-file",objects={})
+     scope.update(libraries=a.libraries,data_only=a.data_only,built_libraries={})
++    scope["source_usage"]=compiler.roles(a,load(root/"payload/receipt.json")["jobs"])
+     payload=subset(tree,"payload/")
+     for steps in compiler.schedule(a).values():
+         for op in steps:
+--- v2.2/intake.py
++++ v2.3/intake.py
+@@ -0,0 +1,50 @@
++"""Read-only, stdlib receipt for a 1.1 wire response, checked against an externally retained bundle SHA."""
++from __future__ import annotations
++import argparse, hashlib, json, re, sys
++from pathlib import Path
++from ports import ROUTES, catalog, describe, digest, encoded, hashobj, need, take
++
++class Receipt:
++    def __init__(self,bundle,anchor):
++        self.folder=Path(bundle).absolute()
++        need(re.fullmatch("[0-9a-f]{64}",anchor),"external SHA-256 required")
++        self.anchor=anchor
++        tree=catalog(self.folder)
++        need(hashobj(tree)==anchor,"bundle identity")
++        marker=tree.pop("handoff.json")
++        head=take(self.folder/"handoff.json")
++        need(describe(encoded(head))==marker and head["materials"]==tree,"handoff catalog")
++        need(head["routes"]==ROUTES and head["schema"]=="handoff.2" and head["status"]=="FROZEN" and
++             head["semantic_verdict"] is None,"handoff scope")
++        self.lock=head["lock_sha256"]
++        need(tree["lock.json"]["sha256"]==self.lock and
++             tree["control/contract.json"]["sha256"]==head["contract_sha256"],"control identity")
++        self.catalog=tree
++
++    def check(self,port,raw):
++        need(port in ROUTES,"unknown port")
++        obj=json.loads(raw.decode("utf8"))
++        need(encoded(obj)==raw,"canonical wire")
++        need(set(obj)=={"status","consumer","bundle_sha256","lock_sha256","outputs","semantic_verdict"},
++             "wire schema")
++        need(obj["status"]=="READ" and obj["consumer"]==port and obj["semantic_verdict"] is None,"wire status")
++        need(obj["bundle_sha256"]==self.anchor and obj["lock_sha256"]==self.lock,"wire identity")
++        need(type(obj["outputs"]) is dict and set(obj["outputs"])==set(ROUTES[port]),"wire files")
++        for fn,value in obj["outputs"].items():
++            need(describe(encoded(value))==self.catalog[fn],"wire content")
++        return obj["outputs"]
++
++def main():
++    cli=argparse.ArgumentParser()
++    cli.add_argument("bundle",type=Path)
++    cli.add_argument("bundle_sha256")
++    cli.add_argument("consumer",choices=ROUTES)
++    cli.add_argument("response",type=Path)
++    a=cli.parse_args()
++    receipt=Receipt(a.bundle,a.bundle_sha256)
++    views=receipt.check(a.consumer,a.response.read_bytes())
++    print(json.dumps(dict(status="RECEIVED",consumer=a.consumer,objects=len(views["scope.json"]["objects"]),
++                          bundle_sha256=a.bundle_sha256,semantic_verdict=None)))
++
++if __name__=="__main__":
++    main()
+--- v2.2/library_checks.py
++++ v2.3/library_checks.py
+@@ -0,0 +1,195 @@
++"""Additional fixed cases for archive members, dependency-only sources and raw member tables."""
++from __future__ import annotations
++import argparse, io, json, struct, subprocess, sys, zipfile
++from pathlib import Path
++from foundation import (HERE, SDK, TOOLS, Issue, canonical, create_dir, descriptor, emit, file_sha, hashes,
++    load, pack, parse, put, read, require, scan, sha, unzip)
++from authority import ingest, source_policy, walk_originals
++from ports import archive_map
++import libraries, sdk
++
++TABLE={
++ "real-lib":"OK","repeat-name":"OK","archive-outer":"OK","link-index":"LIBRARY_INDEX_TARGET",
++ "long-name":"LIBRARY_LONG_REFERENCE","header-suffix":"LIBRARY_HEADER","size-format":"LIBRARY_HEADER",
++ "outside":"LIBRARY_BOUNDARY","missing-pad":"LIBRARY_BOUNDARY","trailing-byte":"LIBRARY_HEADER",
++ "short-archive":"LIBRARY_HEADER","thin":"LIBRARY_FORMAT","bad-width":"LIBRARY_HEADER",
++ "build-order":"LIBRARY_BUILD_MEMBER","object-content":"LIBRARY_BUILD_MEMBER",
++ "dropped-member":"LIBRARY_BUILD_SET","wrong-select":"LIBRARY_SCOPE","double-select":"LIBRARY_DUPLICATE",
++ "raw-asm-file":"ASSEMBLY_TEXT","asm-data-directive":"ASSEMBLY_TEXT","unneeded-source":"COMPILATION_UNITS",
++ "no-expansion":"A_MISSING","dropped-position":"A_SCOPE","duplicate-position":"POSITION_DUPLICATE",
++ "hide-code":"A_BINARY_EXCLUDED","position-digest":"A_IDENTITY","recipe-logical":"LOGICAL_FILE",
++ "included-confirmed":"OK","isolated-roles":"OK"}
++
++def original(root,loc):
++    names=[q["path"] for q in loc]
++    raw=read(root/names[0])
++    for n in names[1:]:
++        raw=unzip(raw)[n]
++    return raw
++
++def fixture_case(case,base,folder):
++    root=base/"control"
++    data={k:read(root/k) for k in scan(root)}
++    cc=parse(data["contract.json"])
++    plan=parse(data["plan.json"])
++    items=cc["expected"]
++    meta=parse(data["sources.json"])
++    if case=="no-expansion":
++        del cc["expand"]
++    elif case=="duplicate-position":
++        items["position3"]["route"]=items["position1"]["route"]
++    elif case in ("dropped-position","hide-code"):
++        row=items.pop("position3")
++        plan["jobs"].pop("position3")
++        if case=="hide-code":
++            cc["auxiliary"].append(dict(route=row["route"],reason="metadata"))
++    elif case=="position-digest":
++        items["position2"]["route"][-1]["sha256"]=items["position1"]["route"][-1]["sha256"]
++    elif case=="recipe-logical":
++        rec=plan["jobs"]["position1"]
++        rec["groups"][0]["logical_file"]="other"
++        items["position1"]["recipe_sha256"]=hashes(rec)
++    elif case=="unneeded-source":
++        name="lz4-1.10.0.zip"
++        with zipfile.ZipFile(io.BytesIO(data["origins/"+name])) as z:
++            member,=[n for n in z.namelist() if n.endswith("/lib/lz4frame.c")]
++            meta["files"]["lz/lib/lz4frame.c"]=dict(archive=name,member=member,**descriptor(z.read(member)))
++        data["sources.json"]=canonical(meta)
++        cc["sources_sha256"]=sha(data["sources.json"])
++    else:
++        raise ValueError(case)
++    data["contract.json"]=canonical(cc)
++    data["plan.json"]=canonical(plan)
++    control=folder/"control"
++    for n,b in data.items():
++        put(control/n,b)
++    approval=file_sha(control/"contract.json")
++    emit(folder/"approval.json",dict(contract_sha256=approval))
++    if case!="unneeded-source":
++        ingest(control,approval)
++        return
++    args=[sys.executable,"-B","-X","utf8",str(HERE/"freeze.py")]
++    def call(cmd,extra):
++        invocation=args+[cmd,"--control",str(control),*extra]
++        p=subprocess.run(invocation,capture_output=True,timeout=600,stdin=subprocess.DEVNULL)
++        record=parse(p.stdout)
++        emit(folder/(cmd+".json"),dict(argv=invocation,result=record,rc=p.returncode,stderr=p.stderr.hex()))
++        return p.returncode,record
++    rc,result=call("pin",["--contract-sha256",approval,"--out",str(folder/"lock")])
++    require(rc==0,"FIXTURE_PIN",result)
++    rc,result=call("build",["--lock",str(folder/"lock/lock.json"),"--lock-sha256",result["lock_sha256"],
++                            "--workers","2","--out",str(folder/"attempt")])
++    if rc:
++        require(rc==1 and result["status"]=="REJECTED" and not (folder/"attempt/receipt.json").exists(),
++                "BUILD_STATE",case)
++        raise Issue(result["reason"],case)
++
++def run(engine,fixture,base,out):
++    out=create_dir(out)
++    data=base/"f"
++    scope=load(data/"scope.json")
++    delivered=load(engine/"f/scope.json")
++    emit(out/"expectations.json",dict(cases=TABLE,script=file_sha(Path(__file__)),scope=file_sha(data/"scope.json"),
++         engineering=file_sha(engine/"f/scope.json"),contract=file_sha(fixture/"control/contract.json"),
++         archive_tool=file_sha(SDK["x64"]/"bin/ar.exe")))
++    # Compare all physical objects with the archive utility, independently of the application index.
++    catalogs=[]
++    def compare_ar(label,raw,index):
++        path=out/(label+".a")
++        put(path,raw)
++        argv=[str(sdk.prefix("x64")/"bin/ar.exe"),"t",path.name]
++        p=subprocess.run(argv,cwd=out,capture_output=True,env=sdk.environment("x64"),
++                         stdin=subprocess.DEVNULL,timeout=120)
++        table=archive_map(raw,index)
++        listing=p.stdout.decode().splitlines()
++        require(p.returncode==0 and not p.stderr and listing==[n for n,b in table.values()],"AR_NAMES",label)
++        catalogs.append(dict(id=label,raw=descriptor(raw),cmd=argv,rc=p.returncode,stderr=p.stderr.hex(),names=listing))
++        return table
++    original_libs=[]
++    for i,lib in enumerate(delivered["libraries"]):
++        raw=original(engine/"f/control/A",lib["route"])
++        compare_ar("source"+str(i),raw,lib)
++        if lib["expanded"]:
++            original_libs.append((raw,lib))
++    for i,(name,lib) in enumerate(delivered["built_libraries"].items()):
++        compare_ar("rebuilt"+str(i),read(engine/"f"/name),lib)
++    sample=scope["libraries"][0]
++    rep=original(data/"control/A",sample["route"])
++    entries=compare_ar("repeated",rep,sample)
++    emit(out/"ar.json",catalogs)
++    raw,lib=next((b,l) for b,l in original_libs if any(x["role"]=="long-names" for x in l["members"]))
++    headers=lib["members"]
++    odd=next(x for x in headers if x["size"]%2)
++    longname=next(x for x in headers if x["role"]=="member" and raw[x["header"]]==47)
++    first=headers[0]
++    records=[x for x in headers if x["role"]=="member"]
++    names=[m["name"] for m in records]
++    files={m["name"]:{p:m[p] for p in ("size","sha256")} for m in records}
++    def replace(pos,new):
++        return raw[:pos]+new+raw[pos+len(new):]
++    def one(case):
++        if case=="real-lib":
++            for b,l in original_libs:
++                require(libraries.index(b)["members"]==l["members"],"AR_ORIGINAL",case)
++            libraries.verify_build(raw,names,files)
++        elif case=="repeat-name":
++            bodies=[b for n,b in entries.values()]
++            require(len(entries)==3 and len(set(n for n,b in entries.values()))==1 and
++                    bodies[0]==bodies[2]!=bodies[1],"REPEAT",case)
++        elif case=="archive-outer":
++            cc=scope["contract"]
++            actual=walk_originals({"pack.zip":read(data/"control/A/pack.zip")},cc["expand"])
++            require(len(actual)==3 and all(ch[0][0]["path"]=="pack.zip" for ch in actual.values()),"POSITIONS",case)
++        elif case=="link-index":libraries.index(replace(first["data"]+4,bytes(4)))
++        elif case=="long-name":libraries.index(replace(longname["header"],b"/999999999999999"))
++        elif case=="header-suffix":libraries.index(replace(first["header"]+59,b"?"))
++        elif case=="size-format":libraries.index(replace(first["header"]+48,b"-"))
++        elif case=="outside":libraries.index(replace(first["header"]+48,b"9999999999"))
++        elif case=="missing-pad":libraries.index(replace(odd["next"]-1,b" "))
++        elif case=="trailing-byte":libraries.index(raw+b"\x00")
++        elif case=="short-archive":libraries.index(raw[:26])
++        elif case=="thin":libraries.index(libraries.THIN+raw[8:])
++        elif case=="bad-width":libraries.index(replace(first["header"]+48,b" 000000001"))
++        elif case=="build-order":libraries.verify_build(raw,list(reversed(names)),files)
++        elif case=="object-content":
++            bad={**files,names[0]:files[names[1]]}
++            libraries.verify_build(raw,names,bad)
++        elif case=="dropped-member":libraries.verify_build(raw,names[:-1],files)
++        elif case=="wrong-select":walk_originals({"lib.a":raw},[["other.a"]])
++        elif case=="double-select":walk_originals({"lib.a":raw},[["lib.a"],["lib.a"]])
++        elif case=="raw-asm-file":source_policy("out.s",b'.text\n.include "data.inc"\nret\n')
++        elif case=="asm-data-directive":source_policy("out.s",b".text\nret; .byte 0\n")
++        elif case=="included-confirmed":
++            roles=scope["source_usage"]["lz/lib/lz4.c"]
++            require(not roles["direct"] and roles["included"]==[["position1",0],["position3",0]],
++                    "SOURCE_ROLE",case)
++        elif case=="isolated-roles":
++            roles=delivered["source_usage"]["lz/lib/lz4.c"]
++            require(len(roles["direct"])==2 and len(roles["included"])==2,"SOURCE_ROLE",case)
++        else:
++            fixture_case(case,fixture,out/case)
++    rows=[]
++    for name,expected in TABLE.items():
++        try:
++            one(name)
++            code="OK"
++            rc=0
++        except Issue as e:
++            code=e.code
++            rc=e.rc
++        rows.append(dict(id=name,expected=expected,actual=code,rc=rc,ok=code==expected))
++    emit(out/"cases.json",rows)
++    result=dict(total=len(rows),correct=sum(row["ok"] for row in rows),
++                positive=sum(row["rc"]==0 for row in rows),rejected=sum(row["rc"]==1 for row in rows),
++                unresolved=sum(row["rc"]==2 for row in rows),archives=len(catalogs),
++                members=sum(len(x["names"]) for x in catalogs),fingerprints={n:file_sha(out/n)
++                     for n in ("ar.json","cases.json","expectations.json")})
++    emit(out/"summary.json",result)
++    print(result,[row for row in rows if not row["ok"]])
++    require(result["correct"]==len(rows),"REGRESSION","archives")
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    for k in ("engineering","fixture","run","out"):
++        p.add_argument(k,type=Path)
++    a=p.parse_args()
++    run(a.engineering.absolute(),a.fixture.absolute(),a.run.absolute(),a.out.absolute())
+--- v2.2/logical_names.py
++++ v2.3/logical_names.py
+@@ -0,0 +1,59 @@
++"""Retain original C/C++ source spelling in a fresh signed recipe. Never regenerate a reference object."""
++import argparse, copy, json, zipfile
++from pathlib import Path
++from foundation import (create_dir, emit, equal, file_sha, hashes, load, put, read, require, scan)
++
++def project(parent,out):
++    out=create_dir(out)
++    approval=load(parent/"approval.json")
++    base=parent/"control"
++    require(file_sha(base/"contract.json")==approval["contract_sha256"] and
++            file_sha(parent/"expected.json")==approval["expected"],"INPUT","parent")
++    cc=load(base/"contract.json")
++    old=copy.deepcopy(cc)
++    plan=load(base/"plan.json")
++    lineage=load(parent/"lineage.json")
++    expected=load(parent/"expected.json")
++    require(set(expected["objects"])==set(cc["expected"])==set(lineage["records"])==set(plan["jobs"]),
++            "NAMES","exact previous scope")
++    for k in ("disposition.json","expected.json","lineage.json"):
++        put(out/k,read(parent/k))
++    folder=out/"control"
++    for name in scan(base):
++        if name not in ("contract.json","plan.json"):
++            put(folder/name,read(base/name))
++    changed=[]
++    for k,job in plan["jobs"].items():
++        require(hashes(job)==cc["expected"][k]["recipe_sha256"],"RECIPE",k)
++        has=False
++        for g in job["groups"]:
++            if all(Path(n).suffix in (".c",".cc",".cpp") for n in g["units"]):
++                command=lineage["records"][k]["B_args"]
++                require(len(g["units"])==1 and "-c" in command and
++                        command[command.index("-c")+1]==Path(g["units"][0]).name,"SOURCE_SPELLING",k)
++                g["logical_file"]="basename"
++                has=True
++        if has:
++            changed.append(k)
++            cc["expected"][k]["recipe_sha256"]=hashes(job)
++            old["expected"][k]["recipe_sha256"]=hashes(job)
++    equal(cc,old,"RETAIN_OTHER_FIELDS","preexisting authority")
++    emit(folder/"plan.json",plan)
++    emit(folder/"contract.json",cc)
++    raw={k:row["comparison"] for k,row in lineage["records"].items()}
++    with zipfile.ZipFile(folder/"origins/adapted.zip") as z:
++        require(z.read("lineage.json")==read(parent/"lineage.json"),"REFERENCE","lineage")
++    proof=dict(parent=approval,targets=len(raw),changed=len(changed),purpose="preserve direct driver input spelling",
++               names=changed,comparison_sha256=hashes(raw),lineage=file_sha(out/"lineage.json"))
++    emit(out/"derivation.json",proof)
++    emit(out/"approval.json",dict(contract_sha256=file_sha(folder/"contract.json"),
++         expected=file_sha(out/"expected.json"),adapter=file_sha(Path(__file__)),
++         disposition=file_sha(out/"disposition.json"),derivation=file_sha(out/"derivation.json")))
++    print(len(raw),len(changed),hashes(raw),file_sha(folder/"contract.json"))
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    p.add_argument("parent",type=Path)
++    p.add_argument("out",type=Path)
++    a=p.parse_args()
++    project(a.parent,a.out)
+--- v2.2/ports.py
++++ v2.3/ports.py
+@@ -275,18 +275,24 @@
+     need(set(plan["jobs"])==set(cc["expected"])==set(report["jobs"])==set(lock["jobs"]),"target sets")
+     generated=set()
+     archives=set()
++    code={p:{"direct":[],"included":[]} for p in sources["files"]
++          if Path(p).suffix in (".s",".S",".c",".cc",".cpp",".f",".f90")}
+     steps=0
+     for k,ops in report["jobs"].items():
+         need(hashobj(plan["jobs"][k])==cc["expected"][k]["recipe_sha256"]==programs["objects"][k]["recipe_sha256"],
+              "recipe "+k)
+         arch=cc["expected"][k]["arch"]
+         sdk=spec["sdk"][arch]["catalog"]
+-        for op,decl in zip(ops,lock["jobs"][k],strict=True):
++        for pos,(op,decl) in enumerate(zip(ops,lock["jobs"][k],strict=True)):
+             steps+=1
+             need(op["argv"]==decl["args"] and op["tool"]==decl["tool"] and
+                  set(decl["outputs"])==set(op["outputs"]) and set(decl["inputs"])<=set(op["inputs"])
+                  and type(op["rc"]) is int and op["rc"]==0,"step "+k)
+             tool=op["tool"]
++            for s in dict.fromkeys(op["inputs"]):
++                if s.startswith("src/") and s[4:] in code:
++                    key="direct" if s in decl["inputs"] else "included"
++                    code[s[4:]][key].append([k,pos])
+             identity=spec["llvm"][tool] if tool=="llvm-objdump" else sdk["bin/"+tool+".exe"]["sha256"]
+             need(op["tool_sha256"]==identity,"tool "+tool)
+             used={}
+@@ -308,6 +314,7 @@
+                 need(identity==work[path] and path not in generated,"outputs "+path)
+                 generated.add(path)
+     need(archives==set(scope["built_libraries"]),"library coverage")
++    need(code==scope["source_usage"] and all(any(row.values()) for row in code.values()),"source usage")
+     need(generated|sources_seen==set(work),"unexplained files")
+     return steps
+ 
+--- v2.2/rollup.py
++++ v2.3/rollup.py
+@@ -0,0 +1,117 @@
++"""Turn completed 1.1 executions into a reproducible table of instance outcomes and differences."""
++import argparse, collections, csv, json, re
++from pathlib import Path
++from foundation import (create_dir, descriptor, emit, equal, file_sha, hashes, load, put, read, require)
++import freeze
++
++def table(path,rows):
++    require(rows,"EMPTY_TABLE",path)
++    with path.open("x",encoding="utf-8-sig",newline="") as f:
++        writer=csv.DictWriter(f,fieldnames=list(rows[0]))
++        writer.writeheader()
++        writer.writerows(rows)
++
++def data_rows(run,ports,tag):
++    summary=load(run/"summary.json")
++    observed,main=summary["observed"],summary["freeze"]
++    audit=load(ports/"summary.json")
++    require(audit["bundle"]==main["bundle_sha256"]==summary["replay"]["bundle_sha256"] and
++            audit["status"]=="verified" and main["semantic_verdict"] is None and
++            all(c["status"]==c["expected"] and not c["rc"] for c in summary["calls"]) and
++            summary["setup"]["expected"]==[c["status"] for c in summary["calls"]],"VERIFIED",tag)
++    equal(summary["setup"]["core"],freeze.code(),"VERSION",tag)
++    scope=load(run/"f/scope.json")
++    receipt=load(run/"f/payload/receipt.json")
++    ref=scope["contract"]["expected"]
++    require(len(observed["items"])==len(ref) and {t["id"] for t in observed["items"]}==set(ref),"IDS",tag)
++    rows=[]
++    warns=collections.Counter()
++    for item in observed["items"]:
++        k=item["id"]
++        record=ref[k]
++        pair=scope["objects"][k]
++        require(item["A"]==record["route"][-1]["sha256"]==pair["A"]["sha256"] and
++                item["B"]==pair["B"]["sha256"] and
++                item["equality"]==(item["first"] is None)==(item["A"]==item["B"]),"IDENTITY",k)
++        warnings=[]
++        for step in receipt["jobs"][k]:
++            if step["stderr_hex"]:
++                diag=bytes.fromhex(step["stderr_hex"]).decode("utf8","replace")
++                problems=re.findall(r"\[(-W[^\]]+)\]",diag) or ["see-stderr"]
++                warnings.extend(problems)
++                warns.update(problems)
++        rows.append(dict(group=tag,id=k,product=record["product"],version=record["version"],arch=item["arch"],
++            kind=item["kind"],A=item["A"],B=item["B"],A_bytes=item["A_bytes"],B_bytes=item["B_bytes"],
++            first_difference=item["first"],same=item["equality"],units=item["units"],steps=item["steps"],
++            sections=sum(len(z["sections"]) for z in pair.values()),intervals=item["segments"],
++            sdk_files=item["external_files"],nesting=item["nesting"],warning_categories="|".join(sorted(set(warnings))),
++            origin=record["origin"],physical_location=" > ".join(q["path"] for q in record["route"]),
++            recipe=record["recipe_sha256"],bundle=main["bundle_sha256"]))
++    flat={k:v for k,v in observed.items() if k!="items"}
++    flat.update(bundle=main["bundle_sha256"],bundle_bytes=main["bytes"],bundle_files=main["files"],audit=audit,
++                warnings=dict(warns),calls_ms={c["tag"]:c["ms"] for c in summary["calls"]},
++                max_single=max(x["size"] for x in load(run/"f/handoff.json")["materials"].values()),
++                max_depth=max(x["nesting"] for x in rows),notes=len([x for x in rows if x["warning_categories"]]),
++                direct_only=sum(bool(x["direct"]) and not x["included"] for x in scope["source_usage"].values()),
++                included_only=sum(not x["direct"] and bool(x["included"]) for x in scope["source_usage"].values()),
++                both=sum(bool(x["direct"]) and bool(x["included"]) for x in scope["source_usage"].values()))
++    return rows,flat
++
++def total(rows):
++    return dict(positions=len(rows),A_ids=len({x["A"] for x in rows}),B_ids=len({x["B"] for x in rows}),
++        ordered_id_pairs=len({(x["A"],x["B"]) for x in rows}),identical=sum(x["same"] for x in rows),
++        different=sum(not x["same"] for x in rows),arch_kind=dict(collections.Counter(x["arch"]+"."+x["kind"] for x in rows)),
++        **{name:sum(x[name] for x in rows) for name in ("A_bytes","B_bytes","units","steps","sections","intervals")})
++
++def run(corpus,dataset,run_public,ports_public,run_projects,ports_projects,direct,out):
++    out=create_dir(out)
++    inv=load(corpus/"inventory.json")
++    disposition=load(dataset/"disposition.json")
++    require(file_sha(dataset/"disposition.json")==load(dataset/"expected.json")["disposition"],"DECISIONS","inputs")
++    public,pstats=data_rows(run_public,ports_public,"public")
++    engineering,estats=data_rows(run_projects,ports_projects,"projects")
++    expected={k for k,d in disposition.items() if d["status"]=="eligible"}
++    require({x["id"] for x in public}==expected and len(disposition)==inv["case_count"],"MASS","no scope contraction")
++    prior=load(dataset/"lineage.json")["records"]
++    require(set(prior)==expected and all(row["B"]==prior[row["id"]]["comparison"]["sha256"] for row in public),
++            "REFERENCE","direct compiler")
++    external=load(direct/"summary.json")
++    require(external["B_targets"]==len(engineering) and not external["differences"] and not external["failed"] and
++            load(direct/"expected.json")["contract"]==file_sha(run_projects/"f/control/contract.json"),
++            "ENGINEERING","direct compiler")
++    for key in external["artifacts"]:
++        require(external["artifacts"][key]==file_sha(direct/key),"DIRECT",key)
++    for tag,files in load(direct/"expected.json")["reference"].items():
++        if tag.startswith("B/"):
++            for name,desc in files.items():
++                equal(desc,descriptor(read(run_projects/"f/payload"/name)),"FROZEN_DIRECT",name)
++    all_rows=public+engineering
++    table(out/"positions.csv",all_rows)
++    table(out/"differences.csv",[x for x in all_rows if not x["same"]])
++    table(out/"unresolved-or-invalid.csv",[dict(id=k,**v) for k,v in sorted(disposition.items()) if v["status"]!="eligible"])
++    categories={}
++    for g,count in inv["groups"].items():
++        rows=[x for x in public if x["product"]==g]
++        stats=collections.Counter(x["status"] for x in disposition.values() if x["group"]==g)
++        require(sum(stats.values())==count and stats["eligible"]==len(rows),"BATCH_COUNT",g)
++        categories[g]=dict(population=count,success=len(rows),failed=stats["failure"],pending=stats["pending"],
++                           observed=total(rows))
++    na=dict(CUDA=inv["TVM"],Python=sum(inv[n] for n in ("OJ_A","OJ_V","OJ_VA")),
++            EqBench_Java=inv["eq_java_files"]//2,MutantBench_Java=inv["mutant_java"])
++    outcomes=dict(success=len(public),failure=sum(v["status"]=="failure" for v in disposition.values()),
++            pending=sum(v["status"]=="pending" for v in disposition.values()),not_applicable=sum(na.values()))
++    counts=collections.Counter(x["reason"] for x in disposition.values() if x["reason"])
++    summary=dict(core=freeze.code(),inputs={str(k):file_sha(k) for k in [
++          corpus/"inventory.json",dataset/"disposition.json",run_public/"summary.json",ports_public/"summary.json",
++          run_projects/"summary.json",ports_projects/"summary.json",direct/"summary.json"]},
++          author=file_sha(Path(__file__)),categories=categories,reasons=dict(counts),not_applicable=na,
++          corpus=outcomes,projects=estats,public=pstats,combined=total(all_rows),direct=external,
++          tables={k.name:file_sha(k) for k in out.glob("*.csv")})
++    emit(out/"summary.json",summary)
++    print(summary["corpus"],summary["combined"])
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    for key in ("corpus","subjects","mass","mass_ports","engineering","engine_ports","direct","out"):
++        p.add_argument(key,type=Path)
++    a=p.parse_args()
++    run(*vars(a).values())
+--- v2.2/study2.py
++++ v2.3/study2.py
+@@ -0,0 +1,162 @@
++"""Offline controller for authorized 1.1 research fixtures. Out must be new. No target programs are run."""
++import argparse, json, os, subprocess, sys, time
++from pathlib import Path
++from foundation import (HERE, MODULE, V1, canonical, create_dir, emit, equal, file_sha,
++                        hashes, load, put, read, require, scan)
++from cohort import INPUTS, check, described
++
++class Campaign:
++    def __init__(self,root,manifest,anchor,out,workers):
++        self.root,self.out=root,out
++        self.workers=workers
++        self.option=["--workers",str(workers)]
++        self.registry=check(root,manifest,anchor)
++        self.series={name:root/rel for name,rel in INPUTS.items()}
++        self.events=[]
++        self.manifest=manifest
++        self.anchor=anchor
++        self.tick=time.monotonic()
++        self.code={p.name:file_sha(p) for p in sorted(HERE.glob("*.py"))}
++        self.results={}
++        emit(out/"setup.json",dict(pins=anchor,manifest=str(manifest),source=str(root),argv=sys.argv,
++                                   code=self.code,workers=workers))
++
++    def call(self,label,script,*args):
++        source=HERE/script
++        require(file_sha(source)==self.code[script],"SCRIPT_CHANGED",script)
++        invocation=[sys.executable,"-B","-X","utf8",str(source),*map(str,args)]
++        tick=time.monotonic()
++        print("start",label,flush=True)
++        p=subprocess.run(invocation,capture_output=True,stdin=subprocess.DEVNULL)
++        log=dict(argv=invocation,rc=p.returncode,ms=round(1000*(time.monotonic()-tick)),
++                 tool=self.code[script],stdout=p.stdout.decode("utf8","replace"),stderr=p.stderr.decode("utf8","replace"))
++        emit(self.out/("logs/"+label+".json"),log)
++        self.events.append(dict(name=label,rc=p.returncode,ms=log["ms"],log=file_sha(self.out/("logs/"+label+".json"))))
++        require(p.returncode==0,"CAMPAIGN",label+"  "+log["stderr"][-480:],2)
++
++    def adapt(self):
++        out,root=self.out,self.root
++        w=self.option
++        sdk=root/"sdk02.json"
++        upstream=root/"upstream01"
++        cases=out/"cases"
++        self.call("cases","public_cases.py",upstream,root/"upstream02/libcsmith-dev_2.3.0-7_amd64.deb",cases)
++        require(file_sha(cases/"cases.json")==self.registry["inputs"]["库03/cases.json"],"CORPUS","adapter output")
++        self.call("screen","screen.py",cases,out/"screen",*w)
++        self.call("legacy","legacy.py",cases,out/"legacy",*w)
++        self.call("public-source","subjects.py",cases,out/"screen",out/"legacy",sdk,out/"raw_public")
++        self.call("public-name","logical_names.py",out/"raw_public",out/"public")
++        self.call("secondary","second_opinion.py",cases,out/"screen",out/"legacy",out/"raw_public",out/"secondary",*w)
++        self.call("cases-control","controls_setup.py",out/"raw_public",out/"controls")
++        self.call("prepare","workloads.py",upstream,sdk,out/"projects_source",*w)
++        self.call("extend","library_workload.py",out/"projects_source",out/"projects")
++        self.call("library","archive_fixture.py",out/"projects",out/"archives")
++        # Identical original fingerprints, recipes, code, target positions and comparison answers
++        # are required on regeneration. New log timestamps may give the derived package a new digest.
++        for name,old in self.registry["entries"].items():
++            equal(described(out/name),old["identity"],"REGENERATION",name)
++            self.series[name]=out/name
++        emit(out/"adapted.json",{name:dict(contract=file_sha(parent/"control/contract.json"),
++             expected=file_sha(parent/"expected.json"),identity=described(parent)) for name,parent in self.series.items()})
++
++    def ancestry(self,adapt,sweep):
++        out,root=self.out,self.root
++        ix=out/"sweep" if sweep else root/"BinKit01"
++        if sweep:
++            self.call("sweep","archive_sweep.py",ix,*self.option)
++            first=load(root/"BinKit01/summary.json")
++            second=load(ix/"summary.json")
++            for field in ("sha256","size","blocks","verified_files","verified_bytes","kinds"):
++                equal(first[field],second[field],"BINKIT",field)
++            equal([x["index_sha256"] for x in first["results"]],[x["index_sha256"] for x in second["results"]],
++                  "BINKIT","member identities")
++        self.call("indexes","archive_cases.py",out/"cases" if adapt else root/"库03",out/"legacy" if adapt else root/"旧式01",
++                  ix,out/"indexes","--independent",root/"独立原料复核/06a/mutants.json")
++        self.call("holdout","reassessment.py",root/"独立原料复核",out/"holdout")
++        self.call("sdk","sdk_audit.py",root/"sdk02.json",out/"sdk","--cache",root/"发行核对01")
++
++    def cohort(self,key,name,packed):
++        dst=self.out/name
++        parent=self.series[key]
++        equal(described(parent),self.registry["entries"][key]["identity"],"PRECONDITION",key)
++        self.call(name,"batch.py",parent,dst,*self.option,*(["--zip"] if packed else []))
++        audit=self.out/(name+"-ports")
++        self.call(name+"-ports","ports.py",dst,audit)
++        one=load(dst/"summary.json")
++        ports=load(audit/"summary.json")
++        require(ports["status"]=="verified" and ports["bundle"]==one["freeze"]["bundle_sha256"]==
++                one["replay"]["bundle_sha256"],"CROSS_CHECK",name)
++        if self.registry["entries"][key]["identity"]["public"]:
++            require(ports["alternate"]==self.registry["entries"][key]["identity"]["public"]["count"]
++                    ==ports["alternate_same"],"CROSS_CHECK","reference objects")
++        self.results[name]=dict(observed={k:v for k,v in one["observed"].items() if k!="items"},
++                                ports=ports,report=file_sha(dst/"summary.json"))
++
++    def controls(self):
++        out=self.out
++        self.cohort("controls","pair",False)
++        self.cohort("archives","lib",True)
++        self.call("wire","wire_tests.py",out/"lib",out/"wire")
++        self.call("faults","faults.py",self.series["controls"],out/"pair",out/"faults",*self.option)
++        preserved=load(self.root/"错件01/expectations.json")
++        repeated=load(out/"faults/expectations.json")
++        for k in ("jobs","ids","tester"):
++            equal(preserved[k],repeated[k],"NEGATIVE_MATRIX",k)
++        self.results["wire"]=load(out/"wire/summary.json")
++        self.results["faults"]=load(out/"faults/summary.json")["counts"]
++
++    def engineering(self,include_lib):
++        out=self.out
++        self.cohort("projects","engine",False)
++        if not include_lib:
++            self.cohort("archives","lib",True)
++        self.call("ar","library_checks.py",out/"engine",self.series["archives"],out/"lib",out/"ar")
++        self.call("direct","direct_build.py",self.series["projects"],out/"engine",self.series["projects_source"],
++                  out/"direct","--contract-sha256",file_sha(self.series["projects"]/"control/contract.json"),*self.option)
++        self.results.update(direct=load(out/"direct/summary.json"),ar=load(out/"ar/summary.json"))
++
++    def finish(self,mode):
++        check(self.root,self.manifest,self.anchor)
++        equal(self.code,{p.name:file_sha(p) for p in sorted(HERE.glob("*.py"))},"PROGRAMS","end")
++        emit(self.out/"summary.json",dict(profile=mode,results=self.results,events=self.events,
++                     inputs=self.anchor,elapsed_ms=round(1000*(time.monotonic()-self.tick))))
++        print(mode,"complete",file_sha(self.out/"summary.json"))
++
++def main():
++    p=argparse.ArgumentParser()
++    p.add_argument("manifest",type=Path)
++    p.add_argument("sha256")
++    p.add_argument("out",type=Path)
++    p.add_argument("--mode",choices=("controls","projects","public","all","sources"),default="all")
++    p.add_argument("--adapt",action="store_true",help="regenerate every cohort from prior approved archives")
++    p.add_argument("--sweep",action="store_true",help="stream the entire archived BinKit dataset again")
++    p.add_argument("--workers",type=int,choices=range(1,7),default=4)
++    a=p.parse_args()
++    mode=a.mode
++    out=a.out.absolute()
++    parent=a.manifest.absolute().parent
++    require(not out.resolve().is_relative_to(HERE.parent.resolve()),"RESEARCH_PATH",out)
++    require(not a.sweep or mode in ("sources","all"),"SWEEP","use --mode sources or all")
++    create_dir(out)
++    try:
++        c=Campaign(parent,a.manifest.absolute(),a.sha256,out,a.workers)
++        if a.adapt:
++            c.adapt()
++        if mode in ("sources","all"):
++            c.ancestry(a.adapt,a.sweep)
++        if mode in ("controls","all"):
++            c.controls()
++        if mode in ("projects","all"):
++            c.engineering(mode=="all")
++        if mode in ("public","all"):
++            c.cohort("public","mass",True)
++        if mode=="all":
++            c.call("statistics","rollup.py",out/"cases" if a.adapt else parent/"库03",c.series["public"],
++                   out/"mass",out/"mass-ports",out/"engine",out/"engine-ports",out/"direct",out/"statistics")
++            c.results["statistics"]=load(out/"statistics/summary.json")["combined"]
++        c.finish(mode)
++    except Exception as e:
++        emit(out/"failure.json",dict(error=type(e).__name__,detail=str(e)[:5000]))
++        raise
++if __name__=="__main__":
++    main()
+--- v2.2/wire_tests.py
++++ v2.3/wire_tests.py
+@@ -0,0 +1,77 @@
++"""Negative tests for every exported wire. Does not decode code, plan tasks or decide equivalence."""
++from __future__ import annotations
++import argparse, collections, copy, json
++from pathlib import Path
++from ports import ROUTES, digest, emit, encoded, need, take
++from intake import Receipt
++
++CASES={
++    "original":None,"missing-field":"wire schema","claim-equivalence":"wire status","status":"wire status",
++    "port":"wire status","archive-pin":"wire identity","lock-pin":"wire identity","missing-view":"wire files",
++    "range":"wire content","shrink":"wire content","version":"wire content","origin":"wire content",
++    "macro":"wire content","path":"wire content","new-file":"wire files","duplicate-key":"canonical wire",
++    "moved-location":"wire content","coverage":"wire content","dependency-role":"wire content",
++    "new-field":"wire schema"}
++
++def mutate(name,port,raw):
++    value=json.loads(raw)
++    scope=value["outputs"]["scope.json"]
++    key=sorted(scope["objects"])[0]
++    item=scope["contract"]["expected"][key]
++    if name=="missing-field":del value["semantic_verdict"]
++    elif name=="claim-equivalence":value["semantic_verdict"]=True
++    elif name=="status":value["status"]="REPLAYED"
++    elif name=="port":value["consumer"]=next(x for x in ROUTES if x!=port)
++    elif name=="archive-pin":value["bundle_sha256"]="a"*64
++    elif name=="lock-pin":value["lock_sha256"]="b"*64
++    elif name=="missing-view":value["outputs"].pop("scope.json")
++    elif name=="range":scope["objects"][key]["A"]["ranges"].pop()
++    elif name=="shrink":
++        scope["objects"].pop(key)
++        scope["contract"]["expected"].pop(key)
++    elif name=="version":item["version"]+="-unapproved"
++    elif name=="origin":item["origin"]="foreign"
++    elif name=="macro":item["recipe_sha256"]="0"*64
++    elif name=="path":item["route"][-1]["path"]+=".other"
++    elif name=="new-file":value["outputs"]["auxiliary.json"]={}
++    elif name=="duplicate-key":return b'{"consumer":"1.1",'+raw[1:]
++    elif name=="moved-location":item["route"][0]["sha256"]="1"*64
++    elif name=="coverage":scope["coverage"]="code"
++    elif name=="dependency-role":scope["source_usage"].pop(next(iter(scope["source_usage"])))
++    elif name=="new-field":value["extra"]=0
++    else:need(name=="original","unknown test")
++    return encoded(value)
++
++def run(base,out):
++    out.mkdir(parents=True,exist_ok=False)
++    pin=take(base/"calls/04-freeze.json")["bundle_sha256"]
++    need(pin==take(base/"calls/06-replay.json")["bundle_sha256"],"unverified primary")
++    emit(out/"expectations.json",dict(matrix=CASES,ports=ROUTES,pin=pin,script=digest(Path(__file__).read_bytes()),
++        intake=digest(Path(__file__).with_name("intake.py").read_bytes())))
++    reader=Receipt(base/"f",pin)
++    cases=[]
++    for port in ROUTES:
++        raw=(base/("calls/05-read-"+port+".json")).read_bytes()
++        for name,expected in CASES.items():
++            b=mutate(name,port,raw)
++            got=None
++            try:
++                reader.check(port,b)
++            except ValueError as e:
++                got=str(e)
++            cases.append(dict(port=port,id=name,sha256=digest(b),expected=expected,observed=got,ok=got==expected))
++    emit(out/"cases.json",cases)
++    totals=dict(total=len(cases),match=sum(x["ok"] for x in cases),accepted=sum(x["observed"] is None for x in cases),
++        false_accept=sum(x["expected"] is not None and x["observed"] is None for x in cases),
++        false_reject=sum(x["expected"] is None and x["observed"] is not None for x in cases))
++    emit(out/"summary.json",dict(**totals,wire=digest((out/"cases.json").read_bytes()),
++                                 matrix=digest((out/"expectations.json").read_bytes())))
++    print(totals)
++    need(totals["match"]==len(cases),"receipt regression")
++
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    cli.add_argument("run",type=Path)
++    cli.add_argument("out",type=Path)
++    a=cli.parse_args()
++    run(a.run,a.out)
+--- v2.2/接口与范围.md
++++ v2.3/接口与范围.md
+@@ -1,6 +1,6 @@
+ # 1.1 工程候选的接口与范围
+ 
+-本入口只做原件、来源、预期集合与全文件范围冻结。任何认可交接都要求独立保管的指纹。交接中的语义结论固定为空。v1 原样保留，先前的 v2 与 v2.1 只供复查。
++本入口只做原件、来源、预期集合与全文件范围冻结。任何认可交接都要求独立保管的指纹。交接中的语义结论固定为空。v1 原样保留，先前的 v2、v2.1 与 v2.2 只供复查。
+ 
+ ## 控制方
+ 
+@@ -26,6 +26,14 @@
+ 4. scope.json 保存控制合同、每个 A/B 的字节区间、布局、原始节名字段和名称引用、普通库清单及存储成员。programs.json 保存实物、文本和首差。交接还包含 control、lock.json、payload、a、handoff.json，ZIP 交付另存外层件。收据按实际命令记录工具与参数、运行诊断、输入序列、输入指纹集合和输出目录。哈希树覆盖每个文件，空目录不作为文件。
+ 5. 锁和包摘要必须由控制方在可信通道独立保管。只读核验验证结构、指纹与批准关系，不能替代独立重编。若外部批准、控制物或历史指纹整体失去可信保管，需要回到来源重建批准。不得让输入端自行计算一套新锚点代替已保管指纹。
+ 
++## 可追溯的编译单元
++
++每份代码型源文件都要登记为直接单元、由编译器依赖清单证实的被包含文件，或同时具备两种身份。scope.json 的 source_usage 按源文件列出相关的任务和从零开始的步骤号。头文件允许随真实源包完整提交，实际读取集合另看每步 inputs。仅 pin 不能认定编译器读取了任何文件。真实使用情况要到 build 与冷重编后才能确认。无法证明被使用的代码型源文件会阻断交接。
++
++获批 C/C++ 分组可明定 logical_file 为 basename。此时生成的 GCC 命令用 -fmacro-prefix-map 把该翻译单元的暂存文件名映回短名，保留原一步编译中宏看到的源文件名。未指定时保留暂存路径。两者分开批准，全部原始路径、映射参数、依赖、结果和配方摘要均保留。未对结果文件作字节替换。依据见 [GCC 预处理选项](https://gcc.gnu.org/onlinedocs/gcc/Preprocessor-Options.html)。
++
++接收侧使用 intake.py 校验 read 的原始 JSON、端口、外部锚点、全目录和各视图。返回 RECEIVED 只说明接收一致。测试用的 ports.py、wire_tests.py 另做来源、字节和差异检查，不参与生产判定。
++
+ ## 表达边界
+ 
+ 原生 x86/x64 PE EXE、DLL、普通 COFF、普通 ar、ZIP 及目录。Windows 本机已固定的 MinGW、GNU 工具与 LLVM。编译语言覆盖 C、C++、独立 Fortran 单元、受限 GNU 汇编及先预处理的汇编。普通 COFF 节数上限 32,767，PE 上限 96，单文件 512 MiB，目录总量 3 GiB，元数据 128 MiB，文件数 65,536，合同目标 4,096，步骤预算 32,000，逐层预算另计。上限是保护条件，实测规模见批次证据。无权把其他格式、无代码独立件、受限工具链和资源不足判为已通过。

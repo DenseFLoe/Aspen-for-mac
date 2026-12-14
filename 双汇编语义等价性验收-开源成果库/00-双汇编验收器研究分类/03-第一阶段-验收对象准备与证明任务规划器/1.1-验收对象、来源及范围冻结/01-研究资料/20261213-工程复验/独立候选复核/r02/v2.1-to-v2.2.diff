@@ -1,0 +1,717 @@
+--- v2.1/authority.py
++++ v2.2/authority.py
+@@ -6,10 +6,11 @@
+ from foundation import (Budget, Issue, canonical, descriptor, equal, exact, fingerprint, hashes,
+                         load, names_valid, read, relative, require, same_set, scan, sha, text, unzip)
+ from image_layout import identify
++import libraries
+ 
+ ID=r"[a-zA-Z][a-zA-Z0-9_-]{0,47}"
+ PATH=r"[A-Za-z0-9_][A-Za-z0-9_./+-]{0,140}"
+-TYPES={".c":"gcc",".cc":"g++",".cpp":"g++",".f":"gfortran",".f90":"gfortran",".s":"as"}
++TYPES={".c":"gcc",".cc":"g++",".cpp":"g++",".f":"gfortran",".f90":"gfortran",".s":"as",".S":"gcc"}
+ HEADERS={".h",".inc",".hh",".hxx",".hpp",".inl",".tcc"}
+ MAX_JOBS=4096
+ MAX_STEPS=32000
+@@ -35,9 +36,10 @@
+             "SOURCE_TEXT",n,2)
+     if ext==".s":
+         ops=0
+-        for l in b.splitlines():
+-            s=l.partition(b"#")[0].strip()
+-            if not s or s==b".text" or re.fullmatch(rb"\.globl\s+[.a-zA-Z_][.\w]*",s):
++        statements=(s.strip() for l in b.split(b"\n") for s in l.partition(b"#")[0].split(b";"))
++        for s in statements:
++            if (not s or s==b".text" or re.fullmatch(rb"\.(?:global|globl)\s+[.a-zA-Z_][.\w]*",s)
++                    or re.fullmatch(rb"\.p2align\s+(?:[0-9]|1[0-2])",s)):
+                 continue
+             if re.fullmatch(rb"[.a-zA-Z_][.\w]*:",s):
+                 continue
+@@ -144,10 +146,15 @@
+     require((recipe["optimization"] is None)==all(x.endswith(".s") for x in units),"OPT_NOT_USED",out)
+     return units
+ 
+-def walk_originals(a_files):
++def walk_originals(a_files,expand=(),archives=None):
+     """Every physical position has its own path/size/digest chain, including nested ZIPs."""
+     budget=Budget()
+     found={}
++    if archives is None:
++        archives=[]
++    required={tuple(relative(n) for n in seq(k,1,7)) for k in expand}
++    require(len(required)==len(expand),"LIBRARY_DUPLICATE","scope")
++    expanded=set()
+     def branch(chain,files):
+         require(len(chain)<=6,"NESTING",len(chain),2)
+         names_valid(files)
+@@ -160,17 +167,34 @@
+             else:
+                 position=tuple(x["path"] for x in route)
+                 require(position not in found,"A_DUPLICATE",position)
++                if b.startswith((libraries.MAGIC,libraries.THIN)) or path.lower().endswith((".lib",".a")):
++                    archive=libraries.index(b)
++                    active=position in required
++                    archives.append(dict(route=route,expanded=active,**archive))
++                    if active:
++                        expanded.add(position)
++                        for entry in archive["members"]:
++                            if entry["role"]!="member":
++                                continue
++                            data=libraries.member_bytes(b,entry)
++                            budget.debit(len(data))
++                            where=position+(entry["key"],)
++                            found[where]=(route+[dict(path=entry["key"],**descriptor(data))],data)
++                        continue
+                 found[position]=(route,b)
+     branch([],a_files)
++    same_set(expanded,required,"LIBRARY_SCOPE")
+     return found
+ 
+-def claim(route,found,used):
++def claim(route,found,used,a_tree):
+     pos=[]
+-    for node in seq(route,1,7):
++    for node in seq(route,1,8):
+         exact(node,"path sha256 size","location")
+         pos.append(relative(node["path"]))
+     pos=tuple(pos)
+     require(pos not in used,"POSITION_DUPLICATE",pos)
++    if pos[0] in a_tree:
++        equal(a_tree[pos[0]],{k:route[0][k] for k in ("size","sha256")},"A_IDENTITY",pos[0])
+     require(pos in found,"A_MISSING",pos)
+     actual,b=found[pos]
+     equal(route,actual,"A_IDENTITY",str(pos))
+@@ -188,6 +212,8 @@
+     original:dict
+     layouts:dict
+     sdk:dict
++    libraries:list
++    data_only:list
+ 
+ def ingest(root,approval):
+     root=Path(root).absolute()
+@@ -196,7 +222,8 @@
+     require(common<=tree.keys(),"CONTROL_FILE",sorted(common-tree.keys()))
+     require(tree["contract.json"]["sha256"]==fingerprint(approval),"APPROVAL","contract")
+     cc=load(root/"contract.json")
+-    exact(cc,"schema batch reviewer review coverage terms expected auxiliary sources_sha256 sdk_sha256","contract")
++    exact(cc,"schema batch reviewer review coverage terms expected auxiliary sources_sha256 sdk_sha256"
++          +(" expand" if type(cc) is dict and "expand" in cc else ""),"contract")
+     require(cc["schema"]=="contract.2" and cc["coverage"]=="whole-file","CONTRACT","scope",2)
+     for k in ("batch","reviewer","review"):
+         text(cc[k],k,1500)
+@@ -211,8 +238,8 @@
+     plan=load(root/"plan.json")
+     exact(plan,"schema jobs","plan")
+     jobs,expected=plan["jobs"],cc["expected"]
+-    require(plan["schema"]=="plan.2" and type(jobs) is dict and type(expected) is dict,
+-            "PLAN","plan",2)
++    require(plan["schema"]=="plan.2","PLAN_VERSION","plan",2)
++    require(type(jobs) is dict and type(expected) is dict,"PLAN","jobs and expected must be objects")
+     require(0<len(expected)<=MAX_JOBS,"OBJECT_COUNT",len(expected),2)
+     names_valid(expected)
+     same_set(jobs,expected,"EXPECTED")
+@@ -220,7 +247,11 @@
+     same_set(tree,common|{"A/"+k for k in a_tree}|{"origins/"+k for k in meta["upstream"]},"CONTROL")
+     a={k:read(root/"A"/k) for k in a_tree}
+     equal(a_tree,{k:descriptor(b) for k,b in a.items()},"A_CHANGED","control")
+-    found=walk_originals(a)
++    archives=[]
++    data_only=[]
++    expansion=seq(cc.get("expand",[]),0,4096)
++    found=walk_originals(a,expansion,archives)
++    expanded_paths={tuple(k) for k in expansion}
+     original,layouts,used={},{},set()
+     units=set()
+     steps=0
+@@ -234,17 +265,25 @@
+         units.update(job_units)
+         steps+=2*len(job_units)+len(jobs[key]["groups"])+2
+         require(steps<=MAX_STEPS,"STEP_LIMIT",steps,2)
+-        b=claim(t["route"],found,used)
++        b=claim(t["route"],found,used,a_tree)
+         original[key]=b
+         layouts[key]=identify(b,t["arch"],t["kind"])
+     same_set(units,(k for k in sources if Path(k).suffix in TYPES),"COMPILATION_UNITS")
+     for aux in seq(cc["auxiliary"],0,65536):
+         exact(aux,"route reason","auxiliary")
+         text(aux["reason"],"reason",1200)
+-        b=claim(aux["route"],found,used)
++        b=claim(aux["route"],found,used,a_tree)
+         tail=aux["route"][-1]["path"]
++        if tuple(x["path"] for x in aux["route"][:-1]) in expanded_paths:
++            arch={b"\x4c\x01":"x86",b"\x64\x86":"x64"}.get(b[:2])
++            require(arch,"MEMBER_PROFILE",tail,2)
++            layout=identify(b,arch,"obj",allow_storage=True)
++            require(not any(s["bytes"] and s["decode"] for s in layout["sections"]),
++                    "A_BINARY_EXCLUDED",tail)
++            data_only.append(dict(route=aux["route"],layout=layout,reason=aux["reason"]))
++            continue
+         require(not tail.lower().endswith((".dll",".exe",".obj",".o",".sys",".pyd",".ocx"))
+                 and not b.startswith((b"MZ",b"\x4c\x01",b"\x64\x86",b"\x7fELF")),"A_BINARY_EXCLUDED",tail)
+     same_set(used,found,"A_SCOPE")
+     require(tree["contract.json"]["sha256"]==sha(read(root/"contract.json")),"CONTROL_CHANGED","contract")
+-    return Authority(root,tree,cc,jobs,meta,sources,original,layouts,sdk)
++    return Authority(root,tree,cc,jobs,meta,sources,original,layouts,sdk,archives,data_only)
+--- v2.1/compiler.py
++++ v2.2/compiler.py
+@@ -3,7 +3,7 @@
+ from concurrent.futures import ThreadPoolExecutor
+ from pathlib import Path
+ import os, re, subprocess
+-from authority import TYPES
++from authority import TYPES, source_policy
+ from foundation import (Issue, SDK, TOOLS, canonical, compare, create_dir, descriptor, emit,
+                         equal, exact, file_sha, hashes, load, put, read, relative, require,
+                         same_set, scan, sha, toolchain)
+@@ -38,11 +38,17 @@
+             if tool!="as":
+                 asm,dep=u+".s",u+".d"
+                 args=["-no-canonical-prefixes","-fno-ident","-frandom-seed=1","-"+recipe["optimization"]]
+-                args.extend({"gcc":["-std="+str(g["dialect"])],"g++":["-std=gnu++17"],
+-                             "gfortran":["-cpp"]}[tool])
++                if n.endswith(".S"):
++                    args.extend(["-x","assembler-with-cpp","-E","-P"])
++                else:
++                    args.extend({"gcc":["-std="+str(g["dialect"])],"g++":["-std=gnu++17"],
++                                 "gfortran":["-cpp"]}[tool])
+                 args.extend("-Isrc/"+inc for inc in g["includes"])
+                 args.extend("-D"+d for d in g["defines"])
+-                args+=["-MD","-MF",dep,"-MT","unit","-S",name,"-o",asm]
++                args+=["-MD","-MF",dep,"-MT","unit"]
++                if not n.endswith(".S"):
++                    args.append("-S")
++                args+=[name,"-o",asm]
+                 programs.append(step(tool,args,[name],[asm,dep],"compile"))
+             obj=output if target["kind"]=="obj" else u+".obj"
+             args=["--32" if arch=="x86" else "--64","--fatal-warnings","-o",obj,asm]
+@@ -96,6 +102,8 @@
+         require(not p.stdout,"TOOL_STDOUT",outputs[0],2)
+     for n in outputs:
+         require((root/n).is_file() and (root/n).stat().st_size,"NO_OUTPUT",n,2)
++    if op["mode"]=="compile" and op["inputs"][0].endswith(".S"):
++        source_policy(outputs[0],read(root/outputs[0]))
+     return p.stderr.hex()
+ 
+ def _sdk_name(s,spec):
+@@ -141,7 +149,7 @@
+     return set(files)
+ 
+ def receipt(a,lock,root,tree,plan,diags):
+-    same_set(tree,expected_files(a,plan),"DELIVERY")
++    same_set(tree,expected_files(a,plan),"DELIVERY_SET")
+     same_set(diags,plan,"RECEIPT_JOBS")
+     known={"src/"+n:descriptor(b) for n,b in a.sources.items()}
+     compare({n:tree[n] for n in known},known,"APPROVED_SOURCE")
+@@ -154,6 +162,8 @@
+         for op,diag in zip(program,diags[key]):
+             require(type(diag) is str and re.fullmatch("(?:[0-9a-f]{2})*",diag),"DIAGNOSTIC",key)
+             inputs=dependencies(op,arch,root,a)
++            if op["mode"]=="compile" and op["inputs"][0].endswith(".S"):
++                source_policy(op["outputs"][0],read(root/op["outputs"][0]))
+             bound={}
+             for n in inputs:
+                 if n.startswith("sdk/"):
+@@ -204,7 +214,8 @@
+ def check(a,lock,root,tree,plan):
+     require("receipt.json" in tree,"NO_RECEIPT","receipt.json")
+     report=load(root/"receipt.json")
+-    exact(report,"schema lock_sha256 jobs files","receipt")
++    require(type(report) is dict and set(report)=={"schema","lock_sha256","jobs","files"},
++            "RECEIPT","mandatory receipt fields")
+     require(report["schema"]=="receipt.2" and report["lock_sha256"]==lock,"WRONG_LOCK","receipt")
+     require(type(report["jobs"]) is dict and type(report["files"]) is dict,"RECEIPT","receipt")
+     body={n:v for n,v in tree.items() if n!="receipt.json"}
+--- v2.1/foundation.py
++++ v2.2/foundation.py
+@@ -172,8 +172,8 @@
+                     dirs.add(k)
+                 else:
+                     files.append(k)
++            require(not any(k.casefold() in prefixes for k in files),"ZIP_CONFLICT","directory/file")
+             names_valid(files)
+-            require(not any(k.casefold() in prefixes for k in files),"ZIP_CONFLICT","directory/file")
+             for i in items:
+                 b=z.read(i)
+                 require(len(b)==i.file_size,"ZIP_LENGTH",i.filename)
+--- v2.1/freeze.py
++++ v2.2/freeze.py
+@@ -8,9 +8,9 @@
+    put, read, require, same_set, scan, separate, sha, unzip)
+ from authority import ingest
+ from image_layout import identify
+-import compiler, sdk
+-
+-CORE=("foundation.py","image_layout.py","authority.py","sdk.py","compiler.py","freeze.py")
++import compiler, sdk, libraries
++
++CORE=("foundation.py","image_layout.py","authority.py","sdk.py","compiler.py","libraries.py","freeze.py")
+ BASE=("integrity.py","toolchain.py","formats.py","policy.py")
+ ROUTES={"1.2":["programs.json","scope.json"],"1.6":["scope.json"],
+         "2.8":["programs.json","scope.json"],"4.4":["programs.json","scope.json"]}
+@@ -101,6 +101,15 @@
+ def outputs(root,tree,a,anchor,identity):
+     scope=dict(schema="scope.2",contract=a.contract,contract_sha256=a.tree["contract.json"]["sha256"],
+                lock_sha256=anchor,delivery_sha256=hashes(identity),coverage="whole-file",objects={})
++    scope.update(libraries=a.libraries,data_only=a.data_only,built_libraries={})
++    payload=subset(tree,"payload/")
++    for steps in compiler.schedule(a).values():
++        for op in steps:
++            if op["tool"]=="ar":
++                name=op["outputs"][0]
++                raw=read(root/"payload"/name)
++                equal(descriptor(raw),payload[name],"LIBRARY_COPY",name)
++                scope["built_libraries"]["payload/"+name]=libraries.verify_build(raw,op["inputs"],payload)
+     programs=dict(schema="programs.2",lock_sha256=anchor,delivery=identity,
+                   sources="control/sources.json",sdk="control/sdk.json",receipt="payload/receipt.json",
+                   jobs="lock.json",objects={})
+@@ -193,7 +202,8 @@
+         put(root/"delivery.zip",outer[0])
+         # ZIP data is first checked as data, never executed. Use the predeclared expected
+         # output names before materializing; no submitted names can choose arbitrary paths.
+-        same_set(outer[1],compiler.expected_files(a,plan)|{"receipt.json"},"DELIVERY")
++        require("receipt.json" in outer[1],"NO_RECEIPT","receipt.json")
++        same_set(outer[1],compiler.expected_files(a,plan)|{"receipt.json"},"DELIVERY_SET")
+         for k,b in outer[1].items():
+             put(root/"payload"/k,b)
+     else:
+--- v2.1/image_layout.py
++++ v2.2/image_layout.py
+@@ -23,7 +23,7 @@
+     return struct.unpack_from("<I", data, at)[0]
+ 
+ 
+-def identify(data: bytes, arch: str, kind: str) -> dict:
++def identify(data: bytes, arch: str, kind: str, *, allow_storage=False) -> dict:
+     """Return section coordinates and a disjoint partition of the entire on-disk file.
+ 
+     This is input identification. No certificate of executable validity or decoding
+@@ -140,7 +140,8 @@
+         intervals.sort()
+         require(all(a[1] <= b[0] for a, b in zip(intervals, intervals[1:])),
+                 "SECTION_OVERLAP", kind, 2)
+-    require(any(s["decode"] and s["bytes"] for s in sections), "NO_CODE", kind, 2)
++    require((allow_storage and not image) or any(s["decode"] and s["bytes"] for s in sections),
++            "NO_CODE", kind, 2)
+     if image and entry:
+         require(any(s["decode"] and s["address"] <= entry < s["address"] + s["bytes"]
+                     for s in sections), "ENTRY_RANGE", entry, 2)
+--- v2.1/libraries.py
++++ v2.2/libraries.py
+@@ -0,0 +1,109 @@
++"""Ordinary ar / COFF archives. Positions use archive-relative header offsets, not basenames."""
++from __future__ import annotations
++import re
++from foundation import descriptor, require, sha, text
++
++MAGIC=b"!<arch>\n"
++THIN=b"!<thin>\n"
++
++def key(offset):
++    return "@"+format(offset,"016x")
++
++def member_bytes(raw,entry):
++    start=entry["data"]
++    return raw[start:start+entry["size"]]
++
++def _name_table(data):
++    names={}
++    pos=0
++    delimiter=re.compile(rb"/\n|\0")
++    while pos<len(data):
++        if len(data)-pos<=2 and data[pos:] in (b"\n",b"\0",b"\0\0"):
++            break
++        m=delimiter.search(data,pos)
++        require(m and pos<m.start()<=pos+4096 and len(names)<65536,"LIBRARY_LONGNAME",pos,2)
++        names[pos]=data[pos:m.start()]
++        pos=m.end()
++    return names
++
++def _index(data,valid,second,is64):
++    width=8 if is64 else 4
++    require(len(data)>=width,"LIBRARY_INDEX","size",2)
++    order="little" if second else "big"
++    count=int.from_bytes(data[:width],order)
++    end=width*(count+1)
++    require(end<=len(data),"LIBRARY_INDEX","offset table",2)
++    for pos in range(width,end,width):
++        value=int.from_bytes(data[pos:pos+width],order)
++        require(value in valid,"LIBRARY_INDEX_TARGET",value,2)
++    symbols=count
++    if second:
++        require(not is64 and len(data)>=end+4,"LIBRARY_SECOND_INDEX",end,2)
++        symbols=int.from_bytes(data[end:end+4],"little")
++        end+=4
++        require(len(data)>=end+symbols*2,"LIBRARY_INDEX","symbol table",2)
++        for pos in range(end,end+symbols*2,2):
++            value=int.from_bytes(data[pos:pos+2],"little")
++            require(1<=value<=count,"LIBRARY_SYMBOL",value,2)
++        end+=symbols*2
++    require(data.count(b"\0",end)>=symbols,"LIBRARY_SYMBOL_NAMES",symbols,2)
++    return symbols
++
++def index(raw):
++    """Every byte is covered by the whole-file digest plus the ordered header/body/pad records."""
++    require(raw.startswith(MAGIC),"LIBRARY_FORMAT","ordinary archive required",2)
++    offset=8
++    members=[]
++    long={}
++    indices=[]
++    while offset<len(raw):
++        require(len(members)<65536 and offset+60<=len(raw),"LIBRARY_HEADER",offset,2)
++        header=raw[offset:offset+60]
++        token=header[:16].rstrip(b" ")
++        decimal=header[48:58].rstrip(b" ")
++        require(header[-2:]==b"\x60\n" and decimal.isdigit() and token,"LIBRARY_HEADER",offset,2)
++        count=int(decimal)
++        start=offset+60
++        end=start+count
++        after=end+(end&1)
++        require(after<=len(raw) and (after==end or raw[end:after]==b"\n"),"LIBRARY_BOUNDARY",offset,2)
++        payload=raw[start:end]
++        role="member"
++        name=token
++        if token==b"//":
++            require(not any(x["role"]=="long-names" for x in members),"LIBRARY_LONG_TABLE",offset,2)
++            long=_name_table(payload)
++            role="long-names"
++        elif token in (b"/",b"/SYM64/"):
++            require(len(indices)<2,"LIBRARY_INDEX","multiple",2)
++            role="linker"
++            indices.append(len(members))
++        elif token.startswith(b"/"):
++            require(token[1:].isdigit() and int(token[1:]) in long,"LIBRARY_LONG_REFERENCE",offset,2)
++            name=long[int(token[1:])]
++        else:
++            require(not token.startswith(b"#1/"),"LIBRARY_BSD_NAME",offset,2)
++            name=token.removesuffix(b"/")
++        try:
++            name=name.decode("utf8")
++        except UnicodeError:
++            require(False,"LIBRARY_NAME_ENCODING",offset,2)
++        text(name,"member name",4096)
++        members.append(dict(header=offset,data=start,next=after,header_sha256=sha(header),
++                       name=name,role=role,key=key(offset),**descriptor(payload)))
++        offset=after
++    actual={m["header"] for m in members if m["role"]=="member"}
++    require(actual and offset==len(raw),"LIBRARY_EMPTY","members",2)
++    for i,j in enumerate(indices):
++        m=members[j]
++        m["symbols"]=_index(member_bytes(raw,m),actual,i==1,m["name"]=="/SYM64/")
++    return dict(kind="archive",identity=descriptor(raw),magic_bytes=8,members=members)
++
++def verify_build(raw,inputs,files):
++    inventory=index(raw)
++    members=[m for m in inventory["members"] if m["role"]=="member"]
++    require(len(members)==len(inputs),"LIBRARY_BUILD_SET","archive input count")
++    for m,n in zip(members,inputs,strict=True):
++        require(m["name"]==n.rsplit("/",1)[-1] and files[n]==
++                {"size":m["size"],"sha256":m["sha256"]},"LIBRARY_BUILD_MEMBER",n)
++    return inventory
+--- v2.1/library_workload.py
++++ v2.2/library_workload.py
+@@ -0,0 +1,83 @@
++"""Extend a signed-off project cohort using every code member of both upstream static libraries."""
++import argparse, io, zipfile
++from pathlib import Path
++from authority import ingest, walk_originals
++from foundation import create_dir, descriptor, emit, equal, file_sha, hashes, load, read, require, scan
++from image_layout import identify
++from workloads import ctrl, group, recipe, target
++
++def prepare(parent,out):
++    origin=parent/"control"
++    approval=load(parent/"approval.json")
++    require(approval["expected"]==file_sha(parent/"expected.json"),"MATRIX","parent")
++    a=ingest(origin,approval["contract_sha256"])
++    out=create_dir(out)
++    raw={p:read(origin/"A"/p) for p in scan(origin/"A")}
++    meta=a.source_map
++    packages={k:read(origin/"origins"/k) for k in meta["upstream"]}
++    with zipfile.ZipFile(io.BytesIO(packages["zstd-1.5.7.zip"])) as source:
++        for n in source.namelist():
++            if "/lib/decompress/" in n and n.endswith(".S"):
++                path="zs/"+n.split("/",1)[1]
++                meta["files"][path]=dict(archive="zstd-1.5.7.zip",member=n,**descriptor(source.read(n)))
++    jobs={k:target(t["product"],t["version"],t["arch"],t["kind"],a.jobs[k],
++                   [q["path"] for q in t["route"]],t["origin"]) for k,t in a.contract["expected"].items()}
++    expand=[[x["path"] for x in lib["route"]] for lib in a.libraries
++            if lib["route"][-1]["path"].endswith("_static.lib")]
++    require(len(expand)==2 and len(jobs)==12,"PROJECT_BASE","unexpected upstream release")
++    archives=[]
++    physical=walk_originals(raw,expand,archives)
++    matrix=[]
++    for lib in archives:
++        if not lib["expanded"]:
++            continue
++        route=[x["path"] for x in lib["route"]]
++        candidates=[k for k in ("lz4","zstdlib") if jobs[k]["route"][:-1]==route[:-1]]
++        require(len(candidates)==1,"ARCHIVE_ORIGIN",route)
++        parent_key=candidates[0]
++        project=jobs[parent_key]
++        specs=project["recipe"]["groups"][-1]
++        pool=[*specs["units"],*(n for n in meta["files"] if n.endswith(".S") and
++                                any(n.startswith(x+"/") for x in specs["includes"]))]
++        defs=[d for d in specs["defines"] if d.split("=")[0]!="ZSTD_DISABLE_ASM"]
++        for item in lib["members"]:
++            if item["role"]!="member":
++                continue
++            where=[*route,item["key"]]
++            chain,b=physical[tuple(where)]
++            row=dict(member=item["name"],route=chain)
++            matrix.append(row)
++            info=identify(b,project["arch"],"obj",allow_storage=True)
++            if not any(s["bytes"] and s["decode"] for s in info["sections"]):
++                row.update(expected="retain-storage")
++                continue
++            matches=[p for p in pool if Path(p).stem==Path(item["name"]).stem]
++            require(len(matches)==1,"SOURCE_MATCH",item["name"])
++            ident="member_"+parent_key+"_"+item["key"][1:]
++            rec=recipe([group(matches,specs["includes"],defs)],"unit.obj")
++            jobs[ident]=target(project["product"],project["version"],project["arch"],"obj",rec,
++                       where,project["origin"]+" | "+route[-1]+" | "+item["name"]+" @ "+str(item["header"]))
++            row.update(id=ident,unit=matches[0],expected="freeze")
++    require(len(matrix)==40,"UPSTREAM_COUNT","static library inventory")
++    expectation={k:dict(product=x["product"],version=x["version"],arch=x["arch"],kind=x["kind"],
++                        units=sum(len(g["units"]) for g in x["recipe"]["groups"]),route=x["route"],
++                        recipe_sha256=hashes(x["recipe"])) for k,x in jobs.items()}
++    emit(out/"expected.json",dict(profile="extend-all",base=approval,objects=expectation,
++         sdk=file_sha(origin/"sdk.json"),members=matrix,expected="build,freeze,read-all,replay"))
++    pin=ctrl(out/"control",origin/"sdk.json",meta,packages,raw,jobs,"engineering-with-libraries",
++             "承接原 12 件合同 "+approval["contract_sha256"]+"，扩展到两份原厂发行静态库的全部代码成员。",
++             ["GNU 导入库逐物理位置保留，未作为本合同的普通 COFF 代码目标。",
++              "上游 A 编译参数不详。B 配方单独锁定，绝不借此声称还原了发行命令。"],expand=expand)
++    expanded=ingest(out/"control",pin)
++    for k,old in a.contract["expected"].items():
++        equal(old,expanded.contract["expected"][k],"PRESERVE_TARGET",k)
++    emit(out/"approval.json",dict(contract_sha256=pin,adapter=file_sha(Path(__file__)),
++                                  expected=file_sha(out/"expected.json")))
++    print(pin,len(expanded.jobs),len(expanded.data_only))
++
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    cli.add_argument("base",type=Path)
++    cli.add_argument("out",type=Path)
++    a=cli.parse_args()
++    prepare(a.base,a.out)
+--- v2.1/ports.py
++++ v2.2/ports.py
+@@ -44,8 +44,52 @@
+     with path.open("xb") as f:
+         f.write(encoded(data))
+ 
+-def original_inventory(path):
++def archive_map(raw,declared):
++    """A stream reader checks the producer's physical table, including non-object bytes."""
++    need(declared["identity"]==describe(raw) and declared["kind"]=="archive","library identity")
++    stream=io.BytesIO(raw)
++    need(stream.read(8)==b"!<arch>\n" and declared["magic_bytes"]==8,"library signature")
++    table=b""
++    members={}
++    for row in declared["members"]:
++        start=stream.tell()
++        h=stream.read(60)
++        need(len(h)==60 and row["header"]==start and row["key"]=="@%016x"%start and
++             row["header_sha256"]==digest(h) and row["data"]==stream.tell(),"library header")
++        label,_,_,_,_,count,tail=struct.unpack("16s12s6s6s8s10s2s",h)
++        need(tail==bytes([96,10]) and int(count)==row["size"],"ar fields")
++        content=stream.read(int(count))
++        need(describe(content)=={k:row[k] for k in ("size","sha256")},"library body")
++        if int(count)%2:
++            need(stream.read(1)==b"\n","odd-length member padding")
++        need(stream.tell()==row["next"],"member end")
++        tag=label.decode().strip()
++        if tag=="//":
++            role="long-names"
++            table=content
++        elif tag in ("/","/SYM64/"):
++            role="linker"
++            need(isinstance(row["symbols"],int) and row["symbols"]>=0,"linker member")
++        else:
++            role="member"
++            if tag[0]=="/":
++                tag=table[int(tag[1:]):].replace(b"/\n",b"\0").split(b"\0",1)[0].decode()
++            else:
++                tag=tag.rstrip("/")
++            members[row["key"]]=(tag,content)
++        need(row["name"]==tag and row["role"]==role,"ar name and role")
++    need(stream.tell()==len(raw) and members,"complete archive")
++    return members
++
++def original_inventory(path,cc,scope):
+     leaves={}
++    expansion={tuple(keys) for keys in cc.get("expand",[])}
++    indexed={tuple(n["path"] for n in x["route"]):x for x in scope["libraries"]}
++    storage={tuple(n["path"] for n in x["route"]):x for x in scope["data_only"]}
++    declared={tuple(n["path"] for n in x["route"]):x for x in cc["auxiliary"]}
++    need(len(indexed)==len(scope["libraries"]) and len(storage)==len(scope["data_only"]),"library duplicates")
++    seen=set()
++    data_seen=set()
+     def walk(prefix,n,b):
+         route=prefix+[{"path":n,**describe(b)}]
+         if n.lower().endswith(".zip") or b.startswith((b"PK\x03\x04",b"PK\x05\x06")):
+@@ -56,10 +100,29 @@
+         else:
+             key=tuple(x["path"] for x in route)
+             need(key not in leaves,"duplicate archive entry")
++            if b.startswith(b"!<arch>\n"):
++                entry=indexed[key]
++                seen.add(key)
++                need(route==entry["route"] and entry["expanded"]==(key in expansion),"library route")
++                members=archive_map(b,entry)
++                if key in expansion:
++                    for offset,(_,child) in members.items():
++                        item=key+(offset,)
++                        route2=route+[dict(path=offset,**describe(child))]
++                        leaves[item]=route2
++                        if item in declared:
++                            record=storage[item]
++                            data_seen.add(item)
++                            need(record["route"]==route2 and record["reason"]==declared[item]["reason"],"auxiliary position")
++                            verify_span(child,record["layout"])
++                            need(all(not s["bytes"] or not s["flags"]&0x20000020
++                                     for s in record["layout"]["sections"]),"executable auxiliary")
++                    return
+             leaves[key]=route
+     for f in path.rglob("*"):
+         if f.is_file():
+             walk([],f.relative_to(path).as_posix(),f.read_bytes())
++    need(seen==set(indexed) and expansion<=seen and data_seen==set(storage),"archive enumeration")
+     return leaves
+ 
+ def verify_positions(cc,actual):
+@@ -85,6 +148,7 @@
+     machine,count,_,symtab,nsyms,opt,flags=struct.unpack_from("<HHIIIHH",raw,header)
+     need(machine==layout["machine"]=={32:0x14c,64:0x8664}[layout["mode"]] and count==len(layout["sections"]),"machine")
+     need((image and bool(flags&0x2000)==(layout["kind"]=="dll")) or (not image and opt==0),"role")
++    regions={(p["start"],p["end"],p["region"]) for p in layout["ranges"]}
+     for i,section in enumerate(layout["sections"]):
+         at=header+20+opt+40*i
+         name,vsz,rva,length,ptr,rel,_,nrel,_,ch=struct.unpack_from("<8s6I2HI",raw,at)
+@@ -93,8 +157,8 @@
+              and section["flags"]==ch and section["address"]==rva,"section header")
+         if ptr and length:
+             need(section["bytes"]==length and section["offset"]==ptr and
+-                 any(p["start"]==ptr and p["end"]==ptr+length and p["region"]=="section-"+str(i+1)
+-                     for p in layout["ranges"]),"section map")
++                 (ptr,ptr+length,"section-"+str(i+1)) in regions,"section map")
++            need(section["decode"]==bool(ch&0x20000020),"code classification")
+         else:
+             need(not section["bytes"] and section["offset"] is None,"virtual storage")
+         if nrel and not ch&0x01000000:
+@@ -158,8 +222,8 @@
+     need(contract["terms"] and all(len(x["ranges"])>0 for pair in scope["objects"].values() for x in pair.values()),"ranges")
+     return sum(len(x["ranges"]) for pair in scope["objects"].values() for x in pair.values())
+ 
+-def probe28(root,cc,programs):
+-    leaves=original_inventory(root/"control/A")
++def probe28(root,cc,programs,scope):
++    leaves=original_inventory(root/"control/A",cc,scope)
+     verify_positions(cc,leaves)
+     need(set(programs["objects"])==set(cc["expected"]),"program IDs")
+     for k,row in programs["objects"].items():
+@@ -210,6 +274,7 @@
+     need(len(sources_seen)==len(sources["files"]),"source set")
+     need(set(plan["jobs"])==set(cc["expected"])==set(report["jobs"])==set(lock["jobs"]),"target sets")
+     generated=set()
++    archives=set()
+     steps=0
+     for k,ops in report["jobs"].items():
+         need(hashobj(plan["jobs"][k])==cc["expected"][k]["recipe_sha256"]==programs["objects"][k]["recipe_sha256"],
+@@ -232,9 +297,17 @@
+                     need(inp in sources_seen or inp in generated,"step order "+inp)
+                     used[inp]=work[inp]
+             need(hashobj(used)==op["input_set_sha256"],"inputs")
++            if tool=="ar":
++                label,=op["outputs"]
++                path="payload/"+label
++                archives.add(path)
++                members=archive_map((root/path).read_bytes(),scope["built_libraries"][path])
++                for (member,raw),src in zip(members.values(),op["inputs"],strict=True):
++                    need(member==Path(src).name and raw==(root/"payload"/src).read_bytes(),"built library member")
+             for path,identity in op["outputs"].items():
+                 need(identity==work[path] and path not in generated,"outputs "+path)
+                 generated.add(path)
++    need(archives==set(scope["built_libraries"]),"library coverage")
+     need(generated|sources_seen==set(work),"unexplained files")
+     return steps
+ 
+@@ -266,8 +339,11 @@
+         for name in names:
+             need(describe(encoded(record["outputs"][name]))==first[name],"wire "+port)
+     inputs=probe12(root,scope,programs)
+-    stats={"1.2":len(inputs),"1.6":probe16(scope,cc,expected["contract_sha256"]),"2.8":probe28(root,cc,programs),
++    stats={"1.2":len(inputs),"1.6":probe16(scope,cc,expected["contract_sha256"]),"2.8":probe28(root,cc,programs,scope),
+            "4.4":probe44(run,root,cc,programs,scope,frozen,head)}
++    stats["archives"]=dict(originals=len(scope["libraries"]),built=len(scope["built_libraries"]),
++            physical_members=sum(len(lib["members"]) for lib in scope["libraries"]+list(scope["built_libraries"].values())),
++            storage=len(scope["data_only"]))
+     comparison=llvm(root,inputs,out)
+     alternate={}
+     for n,meta in take(root/"control/sources.json")["upstream"].items():
+--- v2.1/workloads.py
++++ v2.2/workloads.py
+@@ -14,7 +14,7 @@
+ def recipe(groups,name,optimization="O2"):
+     return dict(groups=groups,output=name,optimization=optimization)
+ 
+-def ctrl(root,sdkin,meta,packages,raw,targets,batch,review,additional=()):
++def ctrl(root,sdkin,meta,packages,raw,targets,batch,review,additional=(),expand=()):
+     create_dir(root)
+     for k,b in packages.items():
+         put(root/"origins"/k,b)
+@@ -22,7 +22,7 @@
+         put(root/"A"/k,b)
+     put(root/"sdk.json",read(sdkin))
+     emit(root/"sources.json",meta)
+-    found=walk_originals(raw)
++    found=walk_originals(raw,expand)
+     used=set()
+     expected={}
+     plan={}
+@@ -41,6 +41,11 @@
+                    "A 与 B 可以不同。不对语义、运行结果或历史构建行为作判定。",*additional],
+             expected=expected,auxiliary=extras,sources_sha256=file_sha(root/"sources.json"),
+             sdk_sha256=file_sha(root/"sdk.json"))
++    if expand:
++        cc["expand"]=list(expand)
++        for aux in cc["auxiliary"]:
++            if [i["path"] for i in aux["route"][:-1]] in expand:
++                aux["reason"]="普通 COFF 成员，无非空可解码节，保留完整成员及布局"
+     emit(root/"contract.json",cc)
+     return file_sha(root/"contract.json")
+ 
+--- v2.1/接口与范围.md
++++ v2.2/接口与范围.md
+@@ -0,0 +1,31 @@
++# 1.1 工程候选的接口与范围
++
++本入口只做原件、来源、预期集合与全文件范围冻结。任何认可交接都要求独立保管的指纹。交接中的语义结论固定为空。v1 原样保留，先前的 v2 与 v2.1 只供复查。
++
++## 控制方
++
++控制方从交付以外保管以下资料。所有哈希均为小写完整 SHA-256。文件目录以相对路径为键，值为字节数和哈希。对象或目录清单使用 UTF-8、键排序、无多余空格、非 ASCII 原样、末尾单换行的 JSON 后取哈希。文件与原始压缩包直接对实际字节取哈希。禁止将交付自报的同名清单作外部批准。
++
++|控制目录|内容|
++|---|---|
++|contract.json|整体范围、合同条款、审核者和审核依据、应交对象与附件位置、允许展开的普通库、源码表及 SDK 表摘要。批准者单独保存此文件摘要。|
++|A/|全部外层原件。对象按产品、版本、架构、类别和逐层路径、大小、指纹绑定，允许多位置同内容。ZIP 递归读，普通库头偏移标识成员。库内只含存储的普通 COFF 留全件布局，声明展开的库不得把有代码成员列作附件。|
++|sources.json、origins/|原始源包、上游位置和版本、批准源文件和包内路径。派生题库带还原索引。签批者负责将归档指纹与外部来源、版本及变换逐一核对。控制目录应来自受信只读来源。|
++|plan.json|以合同 ID 为键，逐件绑定配方摘要，规定编译单元、分组和静态库顺序、头路径、宏、方言、优化和目标名。无任意命令入口。|
++|sdk.json|本机 sdk.py 生成的基准，全工具树清单、编译工具版本、受控环境、LLVM 工具、Python、pefile。换机须重新批准。|
++
++必须先审查控制方的源包、全部文件、依赖和构建配置。允许受审的工程源码及汇编，实际字节与符号、编译选项、调用顺序、编译和链接依赖、诊断及文件集合均作为证据。当前外部审计在控制方批准之前进行。工具不证明任意上游声明真实，也不裁定任意源代码语义、未申报的外部构建史或源码创作过程。仅用于可信本机和受审输入。未使用操作系统级隔离、强制只读快照或系统调用级全量观察。
++
++## 命令和交接
++
++用 py -3 -B -X utf8 运行 freeze.py。所有输出目录必须是全新路径。命令参数可由各子命令的 --help 查阅。故障目录和冷构建目录保留待核。标准输出为 JSON，程序正常时返回 0。证据明确矛盾拒绝，当前能力、环境或证据不足时待核。崩溃、超时或不完整交接均不得向下游放行。
++
++1. pin 按 --control 和 --contract-sha256 固定锁，单独保存 lock_sha256。build 凭 --control、--lock、--lock-sha256 得到 B 侧完整提交目录。接收者以 measure --delivery 绑定目录或 ZIP 交付。压缩重打包须重新接收。
++2. freeze 同时取控制目录、锁与交付、两份外置指纹和 --out。从空目录按批准配方重建全部 B，完整交付目录与新产物全等，A、B 相互允许不同。只有退出成功的 FROZEN 和外置 bundle_sha256 才是交接凭据。replay 再加 --bundle 与 --bundle-sha256，在另一个新目录独立构建、重制交接、核对整包与外部指纹，要求 REPLAYED。
++3. read --bundle 目录 --bundle-sha256 摘要 --consumer 端口。1.2 取对象、汇编、完整区间和架构。1.6 取合同、应交集合和范围。2.8 和 4.4 独立读回原件位置、来源、版本、合同及产物。只读完整路径从交接根开始，取数后使用方应在使用点复核摘要。四个接口都是输入层探针。
++4. scope.json 保存控制合同、每个 A/B 的字节区间、布局、原始节名字段和名称引用、普通库清单及存储成员。programs.json 保存实物、文本和首差。交接还包含 control、lock.json、payload、a、handoff.json，ZIP 交付另存外层件。收据按实际命令记录工具与参数、运行诊断、输入序列、输入指纹集合和输出目录。哈希树覆盖每个文件，空目录不作为文件。
++5. 锁和包摘要必须由控制方在可信通道独立保管。只读核验验证结构、指纹与批准关系，不能替代独立重编。若外部批准、控制物或历史指纹整体失去可信保管，需要回到来源重建批准。不得让输入端自行计算一套新锚点代替已保管指纹。
++
++## 表达边界
++
++原生 x86/x64 PE EXE、DLL、普通 COFF、普通 ar、ZIP 及目录。Windows 本机已固定的 MinGW、GNU 工具与 LLVM。编译语言覆盖 C、C++、独立 Fortran 单元、受限 GNU 汇编及先预处理的汇编。普通 COFF 节数上限 32,767，PE 上限 96，单文件 512 MiB，目录总量 3 GiB，元数据 128 MiB，文件数 65,536，合同目标 4,096，步骤预算 32,000，逐层预算另计。上限是保护条件，实测规模见批次证据。无权把其他格式、无代码独立件、受限工具链和资源不足判为已通过。
