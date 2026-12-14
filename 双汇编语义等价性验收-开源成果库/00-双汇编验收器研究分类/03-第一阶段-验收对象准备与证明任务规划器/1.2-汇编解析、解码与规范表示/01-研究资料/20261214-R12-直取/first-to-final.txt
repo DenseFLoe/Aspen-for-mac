@@ -1,0 +1,114 @@
+archive.py 74b521278eb2fc6942b9b1e9362cd4dd52104fce5e665daba9d3f2eb9cbff11d
+--- first/archive.py
++++ final/archive.py
+@@ -60,9 +60,13 @@
+     idx, formal = tables()
+     sources = {t.name:sha(t) for t in (LEDGER, INDEX, FORMAL, HERE.parent/'20261214-R12-继承/objects.csv')}
+     old = {int(r['row']):r for r in rows(HERE.parent/'20261214-R12-继承/objects.csv')}
++    hits=HERE.parent/'20261214-R12-继承/matches.jsonl'
++    sources[hits.name]=sha(hits)
++    with hits.open(encoding='utf8') as f:
++        receipts=Counter(z['original'] for z in map(json.loads,f) if 'original' in z)
+     seen, stats, details = set(), Counter(), Counter()
+     w=csv.writer(sys.stdout,lineterminator='\n')
+-    w.writerow('row original layer prior source location name index_status package_status package_hash actual_zip format reason record receipt_sha archive_probe'.split())
++    w.writerow('row original layer prior source location name index_status package_status package_hash actual_zip format reason record receipt_sha archive_probe old_receipts'.split())
+     for no,r in enumerate(rows(LEDGER),2):
+         if r['状态']!=PASS:
+             continue
+@@ -103,12 +107,14 @@
+                     probe='supplement'
+         obj='exact' if (r['产品'],r['原路径'])==(x['产品'],x['原相对路径']) else 'alias'
+         src=r['状态来源'].split('·')[0]
++        if report and (not isinstance(report,str) or ':' in report or '\\' in report):
++            report='[local]'
+         w.writerow([no,k,r['层级'],'match',src,obj,x['文件名'],x['2A静态状态'],x['源码包状态'],pkg,actual,kind,
+-                    x['验收依据或缺口'],report,pin,probe])
++                    x['验收依据或缺口'],report,pin,probe,receipts[k]])
+         sys.stdout.flush()
+         def count(c):
+             for a,b in [('layer',r['层级']),('status',x['源码包状态']),('source',src),('index',x['2A静态状态']),
+-                        ('kind',kind),('probe',probe),('path',obj)]:
++                        ('kind',kind),('probe',probe),('path',obj),('old_receipts',str(receipts[k]))]:
+                 c[a+'/'+b]+=1
+         count(stats)
+         if k not in seen:
+@@ -120,7 +126,7 @@
+         require(len(old)==sum(v for k,v in stats.items() if k.startswith('layer/')) and
+                 seen.intersection(formal)==set(formal),'coverage')
+         require(all(sha(t)==sources[t.name] for t in (LEDGER,INDEX,FORMAL)), 'changed')
+-    print(json.dumps(dict(inputs=sources,locations=stats,distinct=details,resources=guard.usage()),
++    print(json.dumps(dict(inputs=sources,prior_receipts=sum(receipts.values()),prior_objects=len(receipts),locations=stats,distinct=details,resources=guard.usage()),
+                      ensure_ascii=False,indent=2),file=sys.stderr)
+ 
+ if __name__=='__main__':
+direct.py ddba9b4a7da2e818d440acf6a0498d2a6f7f651e9f66c6f849264901f0e4c3cd
+--- first/direct.py
++++ final/direct.py
+@@ -39,17 +39,20 @@
+     require(digest(receipt)==j['当前空目录验收报告SHA256'] and
+             r['状态来源'].endswith('本机空目录回编复验 '+j['当前空目录验收报告']), 'report')
+     v=parse(receipt)
++    require('record' in v and '整件验收' in v['record'],'different report schema')
++    require(not v.get('present_tool_limitation'),'recorded tool limitation')
+     require(v['original_sha256']==k and v['original_path']==r['本机完整路径']
+             and v['archive_sha256']==j['sha'] and v['static_verdict']=='pass'
+-            and v['empty_working_directory'] is True and not v.get('present_tool_limitation'), 'verdict')
++            and v['empty_working_directory'] is True, 'verdict')
+     a=v['record']
+     w=a['整件验收']
+-    require(a['入口']=='native_source_x64_v4' and a['包SHA256']==j['sha'] and a['退出']==0
++    require(type(a['退出']) is int and type(a['空输出目录初始文件数']) is int and a['入口']=='native_source_x64_v4' and a['包SHA256']==j['sha'] and a['退出']==0
+             and a['空输出目录初始文件数']==0 and not a.get('缺口') and w['scope']=='native_typed_source'
+             and w['status']=='pass' and w['findings']==[], 'whole')
+     m=w['metrics']
+     out=v['output_sha256']
+-    require(j['output']==[out] and out==a['落盘产物SHA256']==m['rebuilt_sha256']==v['compiler_run']['target_sha256']
++    require(isinstance(m['original_normalized_sha256'],str) and len(m['original_normalized_sha256'])==64
++            and j['output']==[out] and out==a['落盘产物SHA256']==m['rebuilt_sha256']==v['compiler_run']['target_sha256']
+             and m['original_normalized_sha256']==m['rebuilt_normalized_sha256']
+             and m['bytes_compared']==m['rebuilt_bytes']==v['output_bytes']>0
+             and m['instruction_rows']==v['compiler_run']['assembled_instruction_starts']>0,'comparison')
+run.py 6b4f72b8588e8ef2bab81cc677513c4e3f720f1b1cbede1c5b04f566bb69fcf6
+--- first/run.py
++++ final/run.py
+@@ -1,5 +1,5 @@
+ """One object by full SHA-256 or survey the current x64 JSONL cold report family."""
+-import argparse, time, json, sys
++import argparse, time, json, sys, zipfile, pefile
+ from archive import guard, rows, KEY, LEDGER, PASS, INDEX, P, bounded, parse, Path, require
+ from direct import read_a, read_b
+ from instructions import checked
+@@ -36,8 +36,8 @@
+             else:
+                 out=checked(info,a,t,b)
+             result.update(out,parse_ms=round((wall()-tb)*1000,3))
+-    except (ValueError,KeyError,IndexError,TypeError,OSError) as e:
+-        result.update(state='HOLD',reason=type(e).__name__+' '+str(e)[:90])
++    except (ValueError,KeyError,IndexError,TypeError,OSError,zipfile.BadZipFile,pefile.PEFormatError) as e:
++        result.update(state='HOLD',reason=type(e).__name__+(' '+str(e)[:90] if isinstance(e,(ValueError,KeyError)) else ''))
+     print(json.dumps(result,ensure_ascii=False),flush=True)
+     return result['state'] in ('A only','checked rows')
+ 
+instructions.py 30b4b28765f6fcb143c273cbabb23506361a6a95f8fd8af2740f71c9e078fb8c
+--- first/instructions.py
++++ final/instructions.py
+@@ -63,6 +63,8 @@
+         a['prefix']='redundant_rex'
+     if raw.startswith(b'\x48\xff') and i.mnemonic in (ix.Mnemonic.CALL,ix.Mnemonic.JMP,ix.Mnemonic.PUSH):
+         a['prefix']='redundant_rex_w'
++    if raw.startswith(b'\x49\xff') and i.code==ix.Code.JMP_RM64:
++        a['prefix']='register_jump_w'
+     if i.mnemonic==ix.Mnemonic.NOP:
+         count=len(raw)-len(raw.lstrip(b'\x66'))
+         if count>1:
+@@ -116,6 +118,9 @@
+             if side=='A':
+                 length=i.len
+                 for k,real,given in zip(('code','operands','attributes','text'),struct,item[1:]):
++                    if k=='text' and given!=real and given==real.replace(', ', ','):
++                        total['compact_commas']+=1
++                        continue
+                     if real!=given or (k in ('attributes','operands') and
+                                       json.dumps(real,sort_keys=True)!=json.dumps(given,sort_keys=True)):
+                         total['mismatch_'+k]+=1
