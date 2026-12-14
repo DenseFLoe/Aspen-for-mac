@@ -1,0 +1,64 @@
+name: Assembly roadmap Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/index.html'
+      - '双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/app.js'
+      - '双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/style.css'
+      - '双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/data/roadmap.js'
+      - '双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/07-整体/02-统一证据与版本管理/状态更新记录/已发布.json'
+      - '双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/07-整体/02-统一证据与版本管理/状态更新记录/*/状态快照.json'
+      - '双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/自动更新/pages/**'
+      - '.github/workflows/assembly-roadmap-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: assembly-roadmap-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/index.html
+            /双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/app.js
+            /双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/style.css
+            /双汇编语义等价性验收-开源成果库/双汇编验收器-交互式研发路线图/data/roadmap.js
+            /双汇编语义等价性验收-开源成果库/00-调查报告.md
+            /双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/自动更新/pages/
+            /双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/自动更新/归档证据.json
+            /双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/07-整体/02-统一证据与版本管理/状态更新记录/已发布.json
+      - name: Reject stale website inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 '双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/自动更新/pages/check_latest.py' "$GITHUB_SHA"
+      - uses: actions/configure-pages@v5
+      - name: Read pinned formal snapshot
+        run: |
+          python3 '双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/自动更新/pages/checkout_snapshot.py'
+      - name: Build from formal snapshot
+        run: |
+          python3 '双汇编语义等价性验收-开源成果库/00-双汇编验收器研究分类/自动更新/pages/build_site.py' --repository . --output "$RUNNER_TEMP/assembly-site" --commit "$GITHUB_SHA"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/assembly-site
+      - id: deploy
+        uses: actions/deploy-pages@v4
