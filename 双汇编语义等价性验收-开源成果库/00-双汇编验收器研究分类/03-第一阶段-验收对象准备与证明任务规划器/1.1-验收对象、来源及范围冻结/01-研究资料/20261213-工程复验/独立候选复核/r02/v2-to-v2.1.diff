@@ -1,0 +1,720 @@
+--- v2/authority.py
++++ v2.1/authority.py
+@@ -31,7 +31,8 @@
+ def source_policy(n,b):
+     ext=Path(n).suffix
+     require(ext in HEADERS or ext in TYPES,"SOURCE_KIND",n,2)
+-    require(0<len(b)<=64*1024**2 and b"\0" not in b,"SOURCE_TEXT",n,2)
++    require((len(b)>0 or ext in HEADERS) and len(b)<=64*1024**2 and b"\0" not in b,
++            "SOURCE_TEXT",n,2)
+     if ext==".s":
+         ops=0
+         for l in b.splitlines():
+@@ -46,7 +47,9 @@
+         require(ops,"ASSEMBLY_EMPTY",n,2)
+         return
+     # Engineering mode assumes independent source approval. Never infer it from compilation.
+-    require(not re.search(rb"(?im)(?:\.incbin\b|^\s*#\s*embed\b|^\s*\.byte\b)",b),
++    require(not re.search(rb"(?im)(?:\.incbin\b|^\s*#\s*embed\b|^\s*\.byte\b|"
++                          rb"\b(?:__asm__|__asm|asm)\s*(?:(?:volatile|__volatile__)\s*)?"
++                          rb"\(\s*\"[^\n]*\.(?:byte|incbin|ascii|word|quad)\b)",b),
+             "SOURCE_MATERIAL",n,2)
+     if ext in (".f",".f90"):
+         require(not re.search(rb"(?im)^\s*(?:include\s*['" + b'"' + rb"]|use(?:\s*,|\s+))",b),
+@@ -81,6 +84,10 @@
+         equal(descriptor(raw),tree[where],"ORIGIN_CHANGED",name)
+         try:
+             with zipfile.ZipFile(io.BytesIO(raw)) as z:
++                if re.fullmatch("[0-9a-f]{40}",record["revision"]):
++                    require(z.comment==record["revision"].encode("ascii"),"SOURCE_REVISION",name)
++                elif re.fullmatch(rb"[0-9a-f]{40}",z.comment):
++                    require(record["revision"]==z.comment.decode(),"SOURCE_REVISION",name)
+                 index={}
+                 require(len(z.infolist())<=65536,"SOURCE_COUNT",name,2)
+                 for item in z.infolist():
+--- v2/controls_setup.py
++++ v2.1/controls_setup.py
+@@ -0,0 +1,58 @@
++"""Small, separately approved differential fixture selected from the full public COFF pool."""
++import argparse, collections, io, zipfile
++from pathlib import Path
++from foundation import create_dir, descriptor, emit, file_sha, hashes, load, pack, parse, put, read, require
++from workloads import ctrl, target
++
++def prepare(dataset,out):
++    create_dir(out)
++    profiles=load(dataset/"expected.json")["objects"]
++    choose={}
++    for k,g in sorted(profiles.items(),key=lambda kv:hashes(kv[0])):
++        choose.setdefault(g,k)
++    ids=sorted(choose.values())
++    src=dataset/"control"
++    cc=load(src/"contract.json")
++    plan=load(src/"plan.json")
++    material=load(src/"sources.json")
++    require(file_sha(src/"contract.json")==load(dataset/"approval.json")["contract_sha256"],
++            "BASELINE","approval")
++    emit(out/"sample.json",dict(selection="lowest SHA256(canonical id) in each category",
++                               population=len(profiles),selected=choose))
++    with zipfile.ZipFile(src/"origins/adapted.zip") as z:
++        lineage=parse(z.read("lineage.json"))
++        lineage["records"]={k:lineage["records"][k] for k in ids}
++        keep={n for k in ids for g in plan["jobs"][k]["groups"] for n in g["units"]} | {
++               n for n in material["files"] if n.startswith("include/")}
++        sources={n:z.read(n) for n in keep}
++    emit(out/"lineage.json",lineage)
++    sourcezip=pack({**sources,"lineage.json":read(out/"lineage.json")})
++    package="adapted.zip"
++    meta=dict(schema="sources.2",upstream={package:dict(uri="urn:sha256:"+hashes(lineage),
++         revision="isolated differential controls",**descriptor(sourcezip))},
++         files={n:material["files"][n] for n in sources})
++    old={}
++    jobs={}
++    with zipfile.ZipFile(src/"A/objects.zip") as z:
++        for k in ids:
++            t=cc["expected"][k]
++            old[k+"/item.obj"]=z.read(t["route"][-1]["path"])
++            jobs[k]=target(t["product"],t["version"],t["arch"],t["kind"],plan["jobs"][k],
++                           ["套件.zip","一级/inputs.zip",k+"/item.obj"],t["origin"])
++    dup=choose["eq"]
++    jobs["replica"]=dict(jobs[dup],route=["异地/item.obj"])
++    raw={"套件.zip":pack({"一级/inputs.zip":pack(old),"notes.txt":b"must stay in scope\n"}),
++         "异地/item.obj":old[dup+"/item.obj"]}
++    emit(out/"expected.json",dict(profile="controls",objects={k:j["product"] for k,j in jobs.items()},
++        reference=load(dataset/"approval.json")["contract_sha256"],expected="all positive, no semantic verdict"))
++    approval=ctrl(out/"control",src/"sdk.json",meta,{package:sourcezip},raw,jobs,"pair-controls",
++                  "分组确定性抽样，保留重复位置及两级 ZIP，独立小批仅作差异测试。")
++    emit(out/"approval.json",dict(contract_sha256=approval,adapter=file_sha(Path(__file__)),
++                                  expected=file_sha(out/"expected.json")))
++    print("controls",choose,approval)
++if __name__=="__main__":
++    cli=argparse.ArgumentParser()
++    cli.add_argument("coff",type=Path)
++    cli.add_argument("out",type=Path)
++    a=cli.parse_args()
++    prepare(a.coff,a.out)
+--- v2/faults.py
++++ v2.1/faults.py
+@@ -0,0 +1,393 @@
++"""Black-box paired controls on real public sources, with expected outcomes sealed first."""
++from __future__ import annotations
++import argparse, collections, copy, io, json, os, re, shutil, subprocess, sys, time, warnings, zipfile
++from pathlib import Path
++from foundation import (HERE, canonical, create_dir, descriptor, emit, file_sha, hashes, load, pack,
++                        parse, put, read, require, scan, sha, unzip)
++import freeze
++
++# R means concrete evidence conflict. U means the evidence/profile cannot settle the input.
++CONTROLS={
++ "authority":{
++  "shrink-signed":"APPROVAL","version":"APPROVAL","remove-clause":"APPROVAL",
++  "drop-plan":"EXPECTED","add-plan":"EXPECTED","reorder-recipe":"RECIPE_IDENTITY",
++  "wrong-original":"A_IDENTITY","duplicate-position":"POSITION_DUPLICATE",
++  "extra-location":"A_SCOPE","remove-original":"A_MISSING","wrong-arch":"MACHINE",
++  "treat-object-as-note":"A_BINARY_EXCLUDED","recipe-option":"RECIPE_IDENTITY",
++  "origin-missing":"ORIGIN_MISSING","origin-byte":"ORIGIN_HASH","header-id":"SOURCE_HASH",
++  "declared-revision":"SOURCE_REVISION","upstream-link":"APPROVED_SOURCES","sdk-id":"APPROVED_SDK",
++  "unlisted-control":"CONTROL","duplicate-key":"DUPLICATE_KEY","bad-plan-type":"PLAN",
++  "nested-path-case":"A_IDENTITY","repack-same-bytes":"A_IDENTITY","swap-members":"A_IDENTITY",
++  "zip-entry-twice":"PATH_COLLISION","zip-case-alias":"PATH_COLLISION","zip-parent":"PATH",
++  "zip-absolute":"PATH","archive-folder-clash":"ZIP_CONFLICT","archive-limit":"U:NESTING",
++  "code-only-profile":"U:CONTRACT","unsupported-isa":"U:PROFILE","wrong-compiler-tree":"U:TOOLCHAIN_CHANGED",
++  "raw-assembly":"U:ASSEMBLY_TEXT","raw-c-assembly":"U:SOURCE_MATERIAL"},
++ "delivery":{
++  "short-hash":"SHA256","wrong-delivery":"DELIVERY_HASH","wrong-lock":"LOCK_HASH","missing-receipt":"NO_RECEIPT",
++  "shrink-files":"DELIVERY_SET","extra-file":"DELIVERY_SET","silent-byte":"DELIVERY_CATALOG",
++  "remove-job":"RECEIPT_JOBS","remove-step":"MISSING_STEP","order-flip":"RECEIPT_CONTENT",
++  "compiler-id":"RECEIPT_CONTENT","parameters":"RECEIPT_CONTENT","input-hash":"RECEIPT_CONTENT",
++  "recorded-output":"RECEIPT_CONTENT","change-dialect":"RECEIPT_CONTENT","replace-success-by-bool":"RECEIPT_CONTENT",
++  "wrong-receipt-lock":"WRONG_LOCK","log-file-extra-field":"RECEIPT","unsigned-source":"APPROVED_SOURCE",
++  "approved-header":"APPROVED_SOURCE","indirect-header":"UNDECLARED_READ",
++  "fresh-header":"COLD_REBUILD","fresh-last":"COLD_REBUILD","fresh-assembly":"COLD_REBUILD",
++  "fresh-listing":"COLD_REBUILD","fresh-diagnostics":"COLD_REBUILD","identical-to-A":"COLD_REBUILD",
++  "wrong-zip-pin":"DELIVERY_HASH","nested-file-in-payload":"DELIVERY_SET"},
++ "handoff":{
++  "missing-marker":"BUNDLE_HASH","stale-pin":"BUNDLE_HASH","fake-judgement":"HANDOFF","omit-port":"HANDOFF",
++  "drop-range":"VIEW_BINDING","alter-arch":"VIEW_BINDING","omit-version":"VIEW_BINDING",
++  "omit-contract":"VIEW_BINDING","shrink-object-list":"VIEW_BINDING","rename-listing":"VIEW_BINDING",
++  "change-first":"VIEW_BINDING","missing-scope":"MATERIAL","extra-root":"BUNDLE_ROOT",
++  "rename-outer":"A_IDENTITY","altered-A":"A_COPY","altered-B":"DELIVERY_BINDING",
++  "false-link":"VIEW_BINDING","handoff-lock":"LOCK_BINDING","replay-mixed":"REPLAY_INPUTS",
++  "replay-edited-listing":"REPLAY"},
++}
++
++def byteset(folder):
++    return {k:(folder/k).read_bytes() for k in scan(folder)}
++
++def tree(files):
++    return {k:descriptor(b) for k,b in files.items()}
++
++def writefiles(root,files):
++    for k,b in files.items():
++        put(root/k,b)
++
++def flip(b,offset=-1):
++    i=len(b)-1 if offset<0 else offset
++    return b[:i]+bytes([b[i]^1])+b[i+1:]
++
++def ziprows(rows):
++    s=io.BytesIO()
++    with warnings.catch_warnings(),zipfile.ZipFile(s,"w") as z:
++        warnings.simplefilter("ignore",UserWarning)
++        for name,b in rows:
++            z.writestr(zipfile.ZipInfo(name,(2000,1,1,0,0,0)),b)
++    return s.getvalue()
++
++def prepare_control(which,folder,base,ids):
++    x=base.copy()
++    plan=parse(x["plan.json"])
++    cc=parse(x["contract.json"])
++    meta=parse(x["sources.json"])
++    sdk=parse(x["sdk.json"])
++    key=ids["eq"]
++    posts=cc["expected"]
++    approved=sha(x["contract.json"])
++    upstream="origins/adapted.zip"
++    outer="A/套件.zip"
++    current=unzip(x[outer])
++    inner=unzip(current["一级/inputs.zip"])
++    if which=="shrink-signed":
++        posts.pop("replica")
++    elif which=="version":
++        posts[key]["version"]+="-next"
++    elif which=="remove-clause":
++        cc["terms"].pop()
++    elif which=="drop-plan":
++        plan["jobs"].pop(key)
++    elif which=="add-plan":
++        plan["jobs"]["unapproved"]=plan["jobs"][key]
++    elif which=="reorder-recipe":
++        plan["jobs"][key],plan["jobs"][ids["mut"]]=plan["jobs"][ids["mut"]],plan["jobs"][key]
++    elif which=="recipe-option":
++        plan["jobs"][key]["optimization"]="O3"
++    elif which=="wrong-original":
++        x["A/异地/item.obj"]=flip(x["A/异地/item.obj"])
++    elif which=="duplicate-position":
++        posts["replica"]["route"]=posts[key]["route"]
++    elif which=="extra-location":
++        x["A/third/item.obj"]=x["A/异地/item.obj"]
++    elif which=="remove-original":
++        x.pop("A/异地/item.obj")
++    elif which=="wrong-arch":
++        posts[key]["arch"]="x86"
++    elif which=="treat-object-as-note":
++        cc["auxiliary"].append(dict(route=posts.pop("replica")["route"],reason="not a target"))
++        plan["jobs"].pop("replica")
++    elif which=="origin-missing":
++        x.pop(upstream)
++    elif which=="origin-byte":
++        x[upstream]=flip(x[upstream])
++    elif which=="header-id":
++        meta["files"]["include/csmith.h"]["sha256"]="0"*64
++    elif which=="declared-revision":
++        meta["upstream"]["adapted.zip"]["revision"]="f"*40
++    elif which=="upstream-link":
++        meta["upstream"]["adapted.zip"]["uri"]="urn:wrong-project"
++    elif which in ("sdk-id","wrong-compiler-tree"):
++        sdk["sdk"]["x64"]["catalog"]["bin/gcc.exe"]["sha256"]="f"*64
++    elif which=="unlisted-control":
++        x["extra"]=b"note"
++    elif which=="bad-plan-type":
++        plan["jobs"]=[]
++    elif which=="duplicate-key":
++        pass
++    elif which=="nested-path-case":
++        n=next(iter(inner))
++        inner[n.upper()]=inner.pop(n)
++        current["一级/inputs.zip"]=pack(inner)
++        x[outer]=pack(current)
++    elif which=="repack-same-bytes":
++        x[outer]=ziprows(list(current.items()))
++    elif which=="swap-members":
++        a,b=key+"/item.obj",ids["mut"]+"/item.obj"
++        inner[a],inner[b]=inner[b],inner[a]
++        current["一级/inputs.zip"]=pack(inner)
++        x[outer]=pack(current)
++    elif which in ("zip-entry-twice","zip-case-alias","zip-parent","zip-absolute","archive-folder-clash"):
++        rows=list(current.items())
++        extra={"zip-entry-twice":("notes.txt",b"extra"),"zip-case-alias":("NOTES.txt",b"extra"),
++               "zip-parent":("../a",b"x"),"zip-absolute":("/a",b"x"),
++               "archive-folder-clash":("notes.txt/sub",b"x")}[which]
++        x[outer]=ziprows(rows+[extra])
++    elif which=="archive-limit":
++        for _ in range(8):
++            x[outer]=pack({"inner.zip":x[outer]})
++    elif which=="code-only-profile":
++        cc["coverage"]="text-only"
++    elif which=="unsupported-isa":
++        posts[key]["arch"]="ARM64"
++    elif which in ("raw-assembly","raw-c-assembly"):
++        sources=unzip(x[upstream])
++        n=next(n for n in sources if n.endswith(".s" if which=="raw-assembly" else ".c"))
++        sources[n]=(b".text\n.byte 1,2\n" if which=="raw-assembly" else b'void x(void){__asm__(".byte 1,2");}\n')
++        x[upstream]=pack(sources)
++        meta["upstream"]["adapted.zip"].update(descriptor(x[upstream]))
++        meta["files"][n].update(descriptor(sources[n]))
++    else:
++        raise ValueError(which)
++    x["plan.json"]=canonical(plan)
++    x["sources.json"]=canonical(meta)
++    x["sdk.json"]=canonical(sdk)
++    if which!="upstream-link":
++        cc["sources_sha256"]=sha(x["sources.json"])
++    if which!="sdk-id":
++        cc["sdk_sha256"]=sha(x["sdk.json"])
++    x["contract.json"]=canonical(cc)
++    if which=="duplicate-key":
++        x["plan.json"]=b'{"schema":"plan.2",'+x["plan.json"][1:]
++    fixed=which in ("shrink-signed","version","remove-clause","upstream-link","sdk-id")
++    writefiles(folder,x)
++    return dict(control=folder,contract_sha256=approved if fixed else sha(x["contract.json"]))
++
++def prepare_delivery(which,folder,base,ids,control,sdk,anchor):
++    x=base.copy()
++    r=parse(x.pop("receipt.json"))
++    k=ids["dce"]
++    op=r["jobs"][k][0]
++    obj="b/"+k+"/item.obj"
++    asm="b/"+k+"/u0001.s"
++    listing="b/"+k+"/program.asm"
++    change=True
++    if which in ("short-hash","wrong-delivery","wrong-lock","missing-receipt","wrong-zip-pin"):
++        pass
++    elif which=="shrink-files":
++        x.pop(obj)
++    elif which=="extra-file":
++        x["b/unknown.obj"]=x[obj]
++    elif which=="silent-byte":
++        x[obj]=flip(x[obj])
++        change=False
++    elif which=="remove-job":
++        r["jobs"].pop(k)
++    elif which=="remove-step":
++        r["jobs"][k].pop()
++    elif which=="order-flip":
++        r["jobs"][k].reverse()
++    elif which=="compiler-id":
++        op["tool_sha256"]="f"*64
++    elif which=="parameters":
++        op["argv"].append("-O0")
++    elif which=="input-hash":
++        op["input_set_sha256"]="f"*64
++    elif which=="recorded-output":
++        op["outputs"][asm]["size"]+=1
++    elif which=="change-dialect":
++        op["argv"]=["-std=c17" if n.startswith("-std=") else n for n in op["argv"]]
++    elif which=="replace-success-by-bool":
++        op["rc"]=False
++    elif which=="wrong-receipt-lock":
++        r["lock_sha256"]="a"*64
++    elif which=="log-file-extra-field":
++        r["trusted"]=True
++    elif which=="unsigned-source":
++        x[op["inputs"][0]]+=b"\n"
++    elif which=="approved-header":
++        x["src/include/csmith.h"]+=b"\n"
++    elif which=="indirect-header":
++        x["b/"+k+"/u0001.d"]=b"unit: "+op["inputs"][0].encode()+b" src/unknown.h\n"
++    elif which=="fresh-header":
++        x[obj]=flip(x[obj],4)
++    elif which=="fresh-last":
++        x[obj]=flip(x[obj])
++    elif which=="fresh-assembly":
++        x[asm]+=b"\n"
++    elif which=="fresh-listing":
++        x[listing]+=b"\n"
++    elif which=="fresh-diagnostics":
++        op["stderr_hex"]="ff"
++    elif which=="identical-to-A":
++        material=unzip(unzip(control["A/套件.zip"])["一级/inputs.zip"])
++        for entry in sorted(material):
++            key="b/"+entry
++            if x[key]!=material[entry]:
++                x[key]=material[entry]
++                break
++        else:
++            raise ValueError("no differing object")
++    elif which=="nested-file-in-payload":
++        x["more.zip"]=pack({"item.obj":x[obj]})
++    else:
++        raise ValueError(which)
++    if change:
++        r["files"]=tree(x)
++    if which.startswith("fresh-") or which=="identical-to-A":
++        for ops in r["jobs"].values():
++            for step in ops:
++                step["outputs"]={n:r["files"][n] for n in step["outputs"]}
++                used={n:(sdk["sdk"]["x64"]["catalog"][n.split("/",2)[2]] if n.startswith("sdk/")
++                         else r["files"][n]) for n in step["inputs"]}
++                step["input_set_sha256"]=hashes(used)
++    if which!="missing-receipt":
++        x["receipt.json"]=canonical(r)
++    pin=hashes(dict(kind="directory",tree_sha256=hashes(tree(x))))
++    if which in ("wrong-zip-pin","nested-file-in-payload"):
++        folder=folder.with_suffix(".zip")
++        raw=pack(x)
++        put(folder,raw)
++        if which!="wrong-zip-pin":
++            pin=hashes(dict(kind="zip",tree_sha256=hashes(tree(x)),outer=descriptor(raw)))
++    else:
++        writefiles(folder,x)
++    if which=="short-hash":
++        pin=pin[:13]
++    elif which=="wrong-delivery":
++        pin="0"*64
++    return dict(delivery=folder,delivery_sha256=pin,lock_sha256="f"*64 if which=="wrong-lock" else anchor)
++
++def prepare_handoff(which,folder,base,ids):
++    x=base.copy()
++    head=parse(x.pop("handoff.json"))
++    scope=parse(x["scope.json"])
++    prog=parse(x["programs.json"])
++    k=ids["dce"]
++    if which=="fake-judgement":
++        head["semantic_verdict"]="PASS"
++    elif which=="omit-port":
++        head["routes"].pop("4.4")
++    elif which=="drop-range":
++        scope["objects"][k]["B"]["ranges"].pop()
++    elif which=="alter-arch":
++        scope["objects"][k]["A"]["mode"]=32
++    elif which=="omit-version":
++        scope["contract"]["expected"][k].pop("version")
++    elif which=="omit-contract":
++        scope.pop("contract")
++    elif which=="shrink-object-list":
++        scope["objects"].pop(k)
++    elif which=="rename-listing":
++        prog["objects"][k]["A"]["listing"]="payload/b/"+k+"/program.asm"
++    elif which=="change-first":
++        prog["objects"][k]["first_difference"]=-1
++    elif which=="false-link":
++        prog["objects"][k]["B"]["path"]=prog["objects"][k]["A"]["path"]
++    elif which=="extra-root":
++        x["extra.txt"]=b"test"
++    elif which=="rename-outer":
++        x["control/A/异地/item.obj"]=flip(x["control/A/异地/item.obj"])
++    elif which=="altered-A":
++        path=prog["objects"][k]["A"]["path"]
++        x[path]=flip(x[path])
++    elif which=="altered-B":
++        path=prog["objects"][k]["B"]["path"]
++        x[path]=flip(x[path])
++    elif which=="handoff-lock":
++        head["lock_sha256"]="c"*64
++    elif which=="replay-edited-listing":
++        p=prog["objects"][k]["A"]
++        x[p["listing"]]+=b"\n"
++        p["listing_identity"]=descriptor(x[p["listing"]])
++    elif which not in ("missing-marker","stale-pin","missing-scope","replay-mixed"):
++        raise ValueError(which)
++    x["scope.json"]=canonical(scope)
++    x["programs.json"]=canonical(prog)
++    if which=="missing-scope":
++        x.pop("scope.json")
++    head["materials"]=tree(x)
++    if which!="missing-marker":
++        x["handoff.json"]=canonical(head)
++    writefiles(folder,x)
++    return dict(bundle=folder,bundle_sha256=hashes(tree(x)) if which!="stale-pin" else "0"*64)
++
++def exercise(pool,run,out,workers):
++    out=create_dir(out)
++    data=pool/"control"
++    lock=run/"lock/lock.json"
++    delivery=run/"d"
++    frozen=load(run/"calls/04-freeze.json")
++    ids=load(pool/"sample.json")["selected"]
++    jobs={}
++    for group,entries in CONTROLS.items():
++        for name,reason in entries.items():
++            jobs[name]=dict(group=group,rc=2 if reason.startswith("U:") else 1,reason=reason.split(":")[-1])
++    emit(out/"expectations.json",dict(jobs=jobs,issuer=freeze.code(),tester=file_sha(Path(__file__)),
++                                     anchor=frozen,ids=ids))
++    c,d,f=byteset(data),byteset(delivery),byteset(run/"f")
++    s=parse(c["sdk.json"])
++    outcomes=[]
++    for ix,(name,exp) in enumerate(jobs.items(),1):
++        folder=out/(f"{ix:02}-"+name)
++        sample=folder/"input"
++        group=exp["group"]
++        if group=="authority":
++            verb="pin"
++            args=prepare_control(name,sample,c,ids)
++        elif group=="delivery":
++            verb="freeze"
++            args=prepare_delivery(name,sample,d,ids,c,s,frozen["lock_sha256"])
++            args.update(control=data,lock=lock,workers=workers)
++        else:
++            args=prepare_handoff(name,sample,f,ids)
++            if name.startswith("replay-"):
++                verb="replay"
++                args.update(control=data,lock=lock,lock_sha256=frozen["lock_sha256"],workers=workers,
++                     delivery=delivery,delivery_sha256="0"*64 if name=="replay-mixed" else frozen["delivery_sha256"])
++            else:
++                verb="read"
++                args["consumer"]=list(freeze.ROUTES)[ix%4]
++        dest=folder/"result"
++        if verb!="read":
++            args["out"]=dest
++        argv=[sys.executable,"-B","-X","utf8",str(HERE/"freeze.py"),verb]
++        for k,v in args.items():
++            argv.extend(["--"+k.replace("_","-"),str(v)])
++        emit(folder/"launch.json",dict(argv=argv,expected=exp))
++        t=time.monotonic()
++        q=subprocess.run(argv,capture_output=True,stdin=subprocess.DEVNULL,timeout=900)
++        put(folder/"response.json",q.stdout)
++        if q.stderr:
++            put(folder/"stderr.txt",q.stderr)
++        got=parse(q.stdout)
++        marker=(dest/"handoff.json").exists()
++        ok=(q.returncode==exp["rc"] and got.get("reason")==exp["reason"] and not marker and
++            got.get("status")==("REJECTED" if q.returncode==1 else "UNRESOLVED"))
++        result=dict(id=name,group=group,ok=ok,expected=exp,actual=got.get("reason"),rc=q.returncode,
++             marker=marker,ms=round(1000*(time.monotonic()-t)),response=sha(q.stdout),case=folder.name)
++        emit(folder/"outcome.json",result)
++        outcomes.append(result)
++        if not ok or ix%10==0:
++            print(ix,name,q.returncode,got.get("reason"),"ok" if ok else "MISMATCH",flush=True)
++    counts=dict(total=len(outcomes),correct=sum(x["ok"] for x in outcomes),
++                unexpected_pass=sum(x["rc"]==0 for x in outcomes),markers=sum(x["marker"] for x in outcomes),
++                rejected=sum(x["rc"]==1 for x in outcomes),unresolved=sum(x["rc"]==2 for x in outcomes))
++    emit(out/"summary.json",dict(counts=counts,expectations=file_sha(out/"expectations.json"),cases=outcomes))
++    print(counts)
++    require(counts["correct"]==len(outcomes),"NEGATIVE_CONTROLS","investigate")
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    for k in ("pool","run","out"):
++        p.add_argument(k,type=Path)
++    p.add_argument("--workers",type=int,choices=range(1,7),default=2)
++    a=p.parse_args()
++    exercise(a.pool.absolute(),a.run.absolute(),a.out,a.workers)
+--- v2/freeze.py
++++ v2.1/freeze.py
+@@ -16,7 +16,7 @@
+         "2.8":["programs.json","scope.json"],"4.4":["programs.json","scope.json"]}
+ 
+ def code():
+-    return {f"v2/{n}":file_sha(HERE/n) for n in CORE}|{f"v1/{n}":file_sha(V1/n) for n in BASE}
++    return {f"{HERE.name}/{n}":file_sha(HERE/n) for n in CORE}|{f"v1/{n}":file_sha(V1/n) for n in BASE}
+ 
+ def profiles(a):
+     return {v["arch"] for v in a.contract["expected"].values()}
+--- v2/image_layout.py
++++ v2.1/image_layout.py
+@@ -71,16 +71,18 @@
+             pe.close()
+     else:
+         require(opt == 0 and not flags & 0x2002, "COFF_KIND", arch, 2)
+-        require(symbols or not num_symbols, "COFF_SYMBOLS", symbols, 2)
+-        if symbols:
+-            require(symbols >= end, "COFF_SYMBOLS", symbols, 2)
+-            strings = symbols + 18 * num_symbols
+-            length = _u32(data, strings)
+-            require(length >= 4, "COFF_STRINGS", length, 2)
+-            _range(strings, length, len(data), "string table")
++    # GNU PE images may retain COFF symbols and names after the last section.
++    # The table is evidence only when its complete bounds do not overlap data.
++    require(symbols or not num_symbols, "COFF_SYMBOLS", symbols, 2)
++    if symbols:
++        require(symbols >= header_size, "COFF_SYMBOLS", symbols, 2)
++        strings = symbols + 18 * num_symbols
++        length = _u32(data, strings)
++        require(length >= 4, "COFF_STRINGS", length, 2)
++        _range(strings, length, len(data), "string table")
+ 
+     sections, ranges, virtual, occupied = [], [], [], []
+-    if not image and symbols:
++    if symbols:
+         occupied.append((symbols, strings + length))
+     for i in range(count):
+         name, vsize, va, size, start, reloc, lines, nrel, nlines, ch = struct.unpack_from(
+@@ -117,15 +119,18 @@
+                 require(_u32(data, rec + 10 * ix + 4) < num_symbols,
+                         "RELOC_SYMBOL", label, 2)
+         actual_name = name.split(b"\0")[0]
+-        if not image and actual_name.startswith(b"/"):
++        name_reference = None
++        if actual_name.startswith(b"/") and (not image or actual_name[1:].isdigit()):
+             require(actual_name[1:].isdigit() and symbols, "SECTION_NAME", label, 2)
+             pos = int(actual_name[1:])
+             require(4 <= pos < length, "SECTION_NAME", label, 2)
+             finish = data.find(b"\0", strings + pos, min(strings + length,strings + pos + 4097))
+             require(finish > strings + pos, "SECTION_NAME", label, 2)
+             actual_name = data[strings+pos:finish]
++            name_reference = {"table": strings, "index": pos, "file_offset": strings+pos,
++                              "bytes": finish-strings-pos, "in_image": image}
+         require(nlines == 0, "LINE_TABLE", label, 2)
+-        sections.append(dict(index=i + 1, name_hex=name.hex(),
++        sections.append(dict(index=i + 1, name_hex=name.hex(), name_reference=name_reference,
+                              name=actual_name.decode("utf8", "backslashreplace"),
+                              flags=ch, header=header, offset=start if size else None, bytes=size,
+                              virtual_size=vsize, address=va, decode=executable,
+--- v2/ports.py
++++ v2.1/ports.py
+@@ -151,8 +151,8 @@
+     need(len(inputs)==2*len(scope["objects"]),"file locations")
+     return inputs
+ 
+-def probe16(scope,contract):
+-    need(encoded(scope["contract"])==encoded(contract) and scope["contract_sha256"]==hashobj(contract),"scope contract")
++def probe16(scope,contract,contract_sha256):
++    need(encoded(scope["contract"])==encoded(contract) and scope["contract_sha256"]==contract_sha256,"scope contract")
+     need(set(scope["objects"])==set(contract["expected"]) and scope["coverage"]==contract["coverage"]=="whole-file",
+          "expected set")
+     need(contract["terms"] and all(len(x["ranges"])>0 for pair in scope["objects"].values() for x in pair.values()),"ranges")
+@@ -174,7 +174,7 @@
+ 
+ def probe44(run,root,cc,programs,scope,frozen,review):
+     lock=take(root/"lock.json")
+-    need(frozen["contract_sha256"]==hashobj(cc)==scope["contract_sha256"]==lock["contract_sha256"],"contract pin")
++    need(frozen["contract_sha256"]==digest((root/"control/contract.json").read_bytes())==scope["contract_sha256"]==lock["contract_sha256"],"contract pin")
+     need(frozen["lock_sha256"]==hashobj(lock)==programs["lock_sha256"]==scope["lock_sha256"],"lock pin")
+     need(frozen["delivery_sha256"]==hashobj(programs["delivery"])==scope["delivery_sha256"],"delivery pin")
+     need(review["semantic_verdict"] is None and review["status"]=="FROZEN","incorrect conclusion")
+@@ -193,7 +193,7 @@
+     plan=take(root/"control/plan.json")
+     spec=take(root/"control/sdk.json")
+     sources=take(root/"control/sources.json")
+-    need(hashobj(sources)==cc["sources_sha256"] and digest((root/"control/sdk.json").read_bytes())==cc["sdk_sha256"],
++    need(digest((root/"control/sources.json").read_bytes())==cc["sources_sha256"] and digest((root/"control/sdk.json").read_bytes())==cc["sdk_sha256"],
+          "source policy")
+     work.pop("receipt.json")
+     need(work==report["files"] and report["lock_sha256"]==frozen["lock_sha256"],"receipt")
+@@ -256,7 +256,7 @@
+     head=take(root/"handoff.json")
+     need(head["materials"]==first and head["routes"]==ROUTES,"catalog")
+     cc=take(root/"control/contract.json")
+-    need(expected["contract_sha256"]==hashobj(cc),"external expectations")
++    need(expected["contract_sha256"]==digest((root/"control/contract.json").read_bytes()),"external expectations")
+     scope=take(root/"scope.json")
+     programs=take(root/"programs.json")
+     for port,names in ROUTES.items():
+@@ -266,7 +266,7 @@
+         for name in names:
+             need(describe(encoded(record["outputs"][name]))==first[name],"wire "+port)
+     inputs=probe12(root,scope,programs)
+-    stats={"1.2":len(inputs),"1.6":probe16(scope,cc),"2.8":probe28(root,cc,programs),
++    stats={"1.2":len(inputs),"1.6":probe16(scope,cc,expected["contract_sha256"]),"2.8":probe28(root,cc,programs),
+            "4.4":probe44(run,root,cc,programs,scope,frozen,head)}
+     comparison=llvm(root,inputs,out)
+     alternate={}
+--- v2/reassessment.py
++++ v2.1/reassessment.py
+@@ -0,0 +1,69 @@
++"""Compare an independent holdout and metadata-level Aspen coverage. No product binary is read."""
++from __future__ import annotations
++import argparse, collections, csv, hashlib, json
++from pathlib import Path
++from foundation import PROJECT, Issue, create_dir, emit, file_sha, hashes, load, require, sha
++from image_layout import identify
++from ports import llvm
++import freeze
++
++def prior(folder,out):
++    summary=folder/"04a/summary.json"
++    record=load(summary)
++    rows=[]
++    layouts={}
++    expected=[]
++    for item in record["rows"]:
++        expected.append(dict(path=item["path"],sha256=item["sha256"],sections=item["sections"],
++             required="identified" if item["executable_content"] else "NO_CODE",wrong_arch="MACHINE"))
++    emit(out/"expected.json",dict(profile=freeze.code(),source=file_sha(summary),items=expected))
++    for item,answer in zip(record["rows"],expected,strict=True):
++        n=item["path"]
++        b=(folder/n).read_bytes()
++        require(sha(b)==item["sha256"],"HOLDOUT",n)
++        row=dict(file=n,sha256=sha(b),original=item["result"],sections=item["sections"])
++        try:
++            layout=identify(b,item["arch"],item["kind"])
++            row.update(actual="identified",long_names=sum(x["name_reference"] is not None for x in layout["sections"]),
++                       layout=hashes(layout))
++            require(len(layout["sections"])==item["sections"],"SECTIONS",n)
++            layouts[n.replace("\\","/")]=layout
++        except Issue as e:
++            row["actual"]=e.code
++        try:
++            identify(b,"x86" if item["arch"]=="x64" else "x64",item["kind"])
++            row["wrong_arch"]="incorrectly accepted"
++        except Issue as e:
++            row["wrong_arch"]=e.code
++        row["ok"]=row["actual"]==answer["required"] and row["wrong_arch"]==answer["wrong_arch"]
++        rows.append(row)
++    emit(out/"cases.json",rows)
++    comparison=llvm(folder,layouts,out)
++    return dict(inputs=len(rows),correct=sum(x["ok"] for x in rows),wrong_arch_blocked=sum(x["wrong_arch"]=="MACHINE" for x in rows),
++                outcomes=dict(collections.Counter(x["actual"] for x in rows)),llvm=comparison,
++                long_names=sum(x.get("long_names",0) for x in rows),largest=max(x["sections"] for x in rows))
++
++def aspen():
++    base=PROJECT/"原厂编译工具链专项调查"
++    log=base/"逐组件工具链台账.csv"
++    with log.open(encoding="utf-8-sig") as f:
++        rows=[r for r in csv.DictReader(f) if r["范围"].startswith("2A·")]
++    compatible=[x for x in rows if x["格式"] in ("PE-native","OBJ") and x["机器"] in ("I386","AMD64")]
++    return dict(registry=file_sha(log),report=file_sha(base/"00-专项调查报告.md"),
++        scope="2026-12-12 既有工具链调查中的 2A 位置，仅按元数据测算格式上界",
++        locations=len(rows),hashes=len({x["SHA256"] for x in rows}),
++        formats=dict(collections.Counter(x["格式"] for x in rows)),
++        format_upper=len(compatible),other=len(rows)-len(compatible),
++        native=dict(collections.Counter(x["格式"]+"/"+x["机器"] for x in compatible)),
++        packaged=sum(bool(x["外层SHA256"]) for x in compatible),aspen_cases_executed=0)
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    p.add_argument("prior",type=Path)
++    p.add_argument("out",type=Path)
++    a=p.parse_args()
++    out=create_dir(a.out)
++    result=dict(script=file_sha(Path(__file__)),holdout=prior(a.prior.absolute(),out),aspen=aspen())
++    emit(out/"summary.json",result)
++    print(result)
++    require(result["holdout"]["correct"]==result["holdout"]["inputs"] and
++            not result["holdout"]["llvm"]["discrepancies"],"HOLDOUT","investigate")
+--- v2/sdk_audit.py
++++ v2.1/sdk_audit.py
+@@ -0,0 +1,44 @@
++"""Verify WinLibs' published digests, then every installed SDK file against its ZIP member."""
++from pathlib import Path
++import argparse, re, subprocess, time, zipfile
++from foundation import SDK, compare, create_dir, descriptor, emit, file_sha, hashes, load, put, require, sha
++
++BASE="https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/"
++def audit(pin,out,cache):
++    create_dir(out)
++    lock=load(pin)
++    summary={}
++    for arch,cpu in (("x64","x86_64-posix-seh"),("x86","i686-posix-dwarf")):
++        name="winlibs-"+cpu+"-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip"
++        url=BASE+name+".sha256"
++        if cache:
++            text=(cache/(name+".sha256")).read_bytes()
++        else:
++            text=subprocess.check_output(["curl.exe","-fsSL","--connect-timeout","10","--retry","2",
++                                         "--proto","=https","--proto-redir","=https",url],timeout=120)
++        put(out/(name+".sha256"),text)
++        expected=re.search(rb"\b[0-9a-fA-F]{64}\b",text)[0].decode().lower()
++        archive=SDK[arch].parents[1]/(arch+".zip")
++        require(file_sha(archive)==expected,"DOWNLOAD",name)
++        tree={}
++        with zipfile.ZipFile(archive) as z:
++            for f in z.infolist():
++                if f.is_dir():
++                    continue
++                prefix,n=f.filename.split("/",1)
++                require(prefix==("mingw64" if arch=="x64" else "mingw32") and n not in tree,"LOC",n)
++                tree[n]=descriptor(z.read(f))
++        emit(out/(arch+".json"),tree)
++        compare(tree,lock["sdk"][arch]["catalog"],"SDK_ARCHIVE")
++        summary[arch]=dict(url=BASE+name,checksum_url=url,checksum_file=sha(text),sha256=expected,
++                          size=archive.stat().st_size,count=len(tree),unpacked=sum(v["size"] for v in tree.values()),
++                          tree=hashes(tree))
++        print(arch,summary[arch],flush=True)
++    emit(out/"summary.json",dict(script=file_sha(Path(__file__)),sdk=file_sha(pin),archives=summary))
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    p.add_argument("pin",type=Path)
++    p.add_argument("out",type=Path)
++    p.add_argument("--cache",type=Path)
++    a=p.parse_args()
++    audit(a.pin,a.out,a.cache)

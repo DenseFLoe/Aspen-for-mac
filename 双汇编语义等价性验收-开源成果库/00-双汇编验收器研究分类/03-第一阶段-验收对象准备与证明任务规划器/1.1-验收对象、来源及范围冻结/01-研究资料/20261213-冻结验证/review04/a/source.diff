@@ -1,0 +1,105 @@
+--- candidate02/02-模块研发成果/v1/challenges.py
++++ candidate04/02-模块研发成果/v1/challenges.py
+@@ -189,6 +189,20 @@
+     bad = {**inputs, listing: inputs[listing] + b" \n"}
+     expect("A-listing", "A_LISTING", bad, describe_original, job, authority(bad),
+            {"original.dll": control.originals["win64"], "program.asm": inputs[listing]})
++    # Synthetic length tables exercise exact limits without allocating a GiB.
++    count = {str(i): 1 for i in range(f.MAX_FILES - 1)}
++    f.check_capacity({**count, "handoff.json": 1})
++    units, rem = divmod(f.BUNDLE_LIMIT, f.FILE_LIMIT)
++    full = {str(i): f.FILE_LIMIT for i in range(units)}
++    f.check_capacity({**full, "handoff.json": rem})
++    f.check_capacity({"programs.json": f.MAX_JSON, "scope.json": f.MAX_JSON})
++    for label, sizes, code in [
++        ("count-with-marker", {**count, "extra": 1, "handoff.json": 1}, "BUNDLE_COUNT"),
++        ("size-with-marker", {**full, "handoff.json": rem + 1}, "BUNDLE_SIZE"),
++        ("oversize-output", {"scope.json": f.MAX_JSON + 1}, "JSON_LIMIT"),
++        ("oversize-blob", {"payload": f.FILE_LIMIT + 1}, "SIZE_LIMIT"),
++    ]:
++        expect("limit/" + label, code, canonical(sizes), f.check_capacity, sizes)
+     return rows
+ 
+ 
+--- candidate02/02-模块研发成果/v1/freeze11.py
++++ candidate04/02-模块研发成果/v1/freeze11.py
+@@ -5,7 +5,8 @@
+ import sys
+ 
+ from formats import identify
+-from integrity import (Issue, absolute, canonical, catalog, create_dir, delivery_pin,
++from integrity import (FILE_LIMIT, MAX_FILES, MAX_JSON, Issue, absolute, canonical, catalog,
++                       create_dir, delivery_pin,
+                        descriptor, difference, exact, fingerprint, parse, pretty,
+                        put_tree, read_file, read_tree, require, same_bytes, same_set, same_tree,
+                        separate, sha, take_delivery, tree_sha, unpack, write_new)
+@@ -43,6 +44,7 @@
+     separate(control_root, output, tools)
+     control = authority(read_tree(control_root))
+     locked = lock_data(control, tools)
++    require(len(locked) <= MAX_JSON, "JSON_LIMIT", "lock.json", 2)
+     same_tree(read_tree(control_root), control.files, "CONTROL_CHANGED")
+     write_new(output, locked)
+     return {"status": "PINNED", "lock_sha256": sha(locked),
+@@ -152,6 +154,16 @@
+     }
+ 
+ 
++def check_capacity(lengths):
++    """Include the last marker when applying all downstream reader limits."""
++    require(len(lengths) <= MAX_FILES, "BUNDLE_COUNT", len(lengths), 2)
++    require(sum(lengths.values()) <= BUNDLE_LIMIT, "BUNDLE_SIZE", "整包超限", 2)
++    for name, size in lengths.items():
++        require(size <= FILE_LIMIT, "SIZE_LIMIT", name, 2)
++        if name in {"lock.json", "handoff.json", *OUTPUTS.values()}:
++            require(size <= MAX_JSON, "JSON_LIMIT", name, 2)
++
++
+ def _finish(root, control, views, receipt, files, anchor, pin_value, delivery_meta, outer, locked,
+             reread, prior):
+     """Write the handoff last. A directory left by any interrupted run is not a receipt."""
+@@ -175,6 +187,8 @@
+                "outputs": [OUTPUTS[1], OUTPUTS[2]], "materials": catalog(expected)}
+     manifest = pretty(handoff)
+     complete = expected | {"handoff.json": manifest}
++    check_capacity({p: len(raw) for p, raw in complete.items()})
++    _validate_bundle(complete)
+     digest = tree_sha(complete)
+     if prior is not None:
+         bundle, old_digest, old = prior
+@@ -219,7 +233,12 @@
+ def open_bundle(bundle, bundle_sha256):
+     contents = read_tree(bundle, BUNDLE_LIMIT)
+     require(tree_sha(contents) == fingerprint(bundle_sha256), "BUNDLE_HASH", "外部证据包指纹不符")
+-    require("handoff.json" in contents, "NO_HANDOFF", str(bundle))
++    _validate_bundle(contents)
++    return contents
++
++
++def _validate_bundle(contents):
++    require("handoff.json" in contents, "NO_HANDOFF", "handoff.json")
+     manifest = parse(contents["handoff.json"])
+     exact(manifest, "schema status semantic_verdict lock_sha256 delivery_sha256 routes outputs materials",
+           "handoff")
+@@ -232,7 +251,6 @@
+         require(name in material, "HANDOFF_FILE", name)
+     require(sha(material["lock.json"]) == manifest["lock_sha256"], "HANDOFF_LOCK", "lock.json")
+     _crosscheck(material, manifest)
+-    return contents
+ 
+ 
+ def _crosscheck(material, manifest):
+@@ -308,10 +326,10 @@
+ 
+ 
+ def main(argv=None):
+-    args = vars(parser().parse_args(argv))
+-    action = {"pin": pin, "build": make, "measure": measure, "freeze": freeze, "read": read,
+-              "replay": replay}[args.pop("command")]
+     try:
++        args = vars(parser().parse_args(argv))
++        action = {"pin": pin, "build": make, "measure": measure, "freeze": freeze, "read": read,
++                  "replay": replay}[args.pop("command")]
+         result = action(**args)
+     except Issue as exc:
+         result = {"status": "REJECTED" if exc.rc == 1 else "UNRESOLVED", "reason": exc.code,
