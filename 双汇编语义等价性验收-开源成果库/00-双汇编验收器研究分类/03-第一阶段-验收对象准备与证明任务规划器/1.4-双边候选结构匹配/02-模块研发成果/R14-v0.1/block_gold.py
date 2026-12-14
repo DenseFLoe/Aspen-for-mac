@@ -1,0 +1,43 @@
+"""Handwritten before testing. Byte offsets, partitions and candidate lineage for small independent programs."""
+# (hex, starts of blocks, explicit direct targets as site:destination pairs)
+P={
+ 'branch':('85c97409 b80b00000083c005c3 b80d00000083c005c3',[0,4,13],[(2,13)]),
+ 'reordered':('85c97509 b80d00000083c005c3 b80b00000083c005c3',[0,4,13],[(2,13)]),
+ 'different_constant':('85c97509 b80d00000083c005c3 b80c00000083c005c3',[0,4,13],[(2,13)]),
+ 'shared':('85c97407 b80b000000eb05 b80d000000 83c005c3',[0,4,11,16],[(2,11),(9,16)]),
+ 'shared_moved':('85c97507 b80d000000eb05 b80b000000 83c005c3',[0,4,11,16],[(2,11),(9,16)]),
+ 'predicated':('b80b000000ba0d00000085c90f44c283c005c3',[0],[]),
+ 'direct':('e804000000 83f005c3 8d4103c3',[0,5,9],[(0,9)]),
+ 'indirect':('ffd2 83f005c3',[0,2],[]),
+ 'inlined':('8d410383f005c3',[0],[]),
+ 'split':('8d4103eb00 83f005c3',[0,5],[(3,5)]),
+ 'island':('8d4103eb01 90 83f005c3',[0,5,6],[(3,6)]),
+ 'repeat':('b90400000031c0 83c003ffc975f9 c3',[0,7,14],[(12,7)]),
+ 'unroll2':('b90200000031c0 83c00383c003ffc975f6 c3',[0,7,17],[(15,7)]),
+ 'unroll4':('31c083c00383c00383c00383c003c3',[0],[]),
+ 'loop_choice':('85c97401 c3 ebfe',[0,4,5],[(2,5),(5,5)]),
+ 'return_choice':('85c97401 c3 c3',[0,4,5],[(2,5)]),
+ 'return_only':('c3',[0],[]),
+ 'fault_choice':('85c97401 c3 0f0b',[0,4,5],[(2,5)]),
+ 'outside':('85c97401 c3 ffe0',[0,4,5],[(2,5)]),
+ 'branch_extra':('85c97409 b80b00000083c005c3 b80d00000083c005c3 c3',[0,4,13,22],[(2,13)]),
+ 'wrong_condition':('85d27509 b80d00000083c005c3 b80b00000083c005c3',[0,4,13],[(2,13)])}
+# gold grouped by source lineage, not semantics. Unscored endpoints kept out of positive and negative lists.
+C=[
+ ('inverse','branch','reordered',[([0],[0]),([4],[13]),([13],[4])],[],[]),
+ ('edited','branch','different_constant',[([0],[0]),([4],[13]),([13],[4])],[],[]),
+ ('different_guard','branch','wrong_condition',[([0],[0]),([4],[13]),([13],[4])],[],[]),
+ ('tail_merge','branch','shared',[([0],[0]),([4,13],[4,11,16])],[],[]),
+ ('tail_order','shared','shared_moved',[([0],[0]),([4],[11]),([11],[4]),([16],[16])],[],[]),
+ ('predicate','branch','predicated',[([0,4,13],[0])],[],[]),
+ ('inline','direct','inlined',[([0,5,9],[0])],[],[]),
+ ('unknown_callee','direct','indirect',[([0],[0]),([5],[2])],[],[]),
+ ('straight_cut','inlined','split',[([0],[0,5])],[],[]),
+ ('padding','inlined','island',[([0],[0,6])],[],[5]),
+ ('unroll','repeat','unroll2',[([0],[0]),([7],[7]),([14],[17])],[],[]),
+ ('full_unroll','repeat','unroll4',[([0,7,14],[0])],[],[]),
+ ('possible_divergence','loop_choice','return_choice',[([0],[0]),([4],[4]),([5],[5])],[],[]),
+ ('new_divergence','return_only','loop_choice',[([0],[4])],[],[0,5]),
+ ('possible_fault','fault_choice','return_choice',[([0],[0]),([4],[4]),([5],[5])],[],[]),
+ ('unknown_exit','outside','fault_choice',[([0],[0]),([4],[4])],[],[]),
+ ('extra_body','branch','branch_extra',[([0],[0]),([4],[4]),([13],[13])],[],[22])]
