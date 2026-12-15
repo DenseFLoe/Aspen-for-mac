@@ -1,0 +1,917 @@
+{
+  "schema_version": 1,
+  "scope": "J2 资料类专项 · Windows x86/x64 用户态 · 独立分支资料",
+  "as_of": "2026-12-15",
+  "source_index": "原始资料索引.json",
+  "evidence_grades": {
+    "documented": "微软文档直接支持",
+    "reference_only": "仅供索引或部分覆盖",
+    "historical_observation": "继承的历史观测",
+    "source_sample": "固定版本源码抽查"
+  },
+  "categories": {
+    "abi": "调用约定",
+    "thread": "线程环境",
+    "exception": "异常机制",
+    "external": "外部调用与加载",
+    "api": "系统 API",
+    "crt": "运行库",
+    "models": "开源行为模型",
+    "knowledge_base": "可复用知识库"
+  },
+  "fields": {
+    "architectures": "研究面向的进程架构；历史观察以记录注明为准。",
+    "preconditions": "适用版本、原型、模式和输入前提。",
+    "finding": "资料支持的有限陈述。",
+    "observes": "调用的建议观察维度，本字段不表示完整写集合。",
+    "open_boundary": "该条没有覆盖的条件，缺项保留未知。",
+    "source_ids": "对应原始资料索引，引用原件或固定源码。"
+  },
+  "external_call_record": {
+    "identity": [
+      "import_mode",
+      "requested_module_or_api_set",
+      "name_or_ordinal",
+      "forward_chain",
+      "resolved_provider",
+      "provider_version_or_hash",
+      "windows_build",
+      "guest_arch",
+      "native_arch"
+    ],
+    "entry": [
+      "calling_convention",
+      "prototype",
+      "argument_locations",
+      "memory_preconditions",
+      "thread_id",
+      "fiber_id_if_relevant",
+      "crt_instance_if_relevant",
+      "handle_object_identity"
+    ],
+    "outcomes": [
+      "return_value_and_error_domain",
+      "register_and_memory_delta",
+      "thread_last_error",
+      "crt_errno_and_doserrno",
+      "object_lifetime_or_position",
+      "ordered_events_and_callback",
+      "io_start_and_completion",
+      "exception_unwind_or_termination",
+      "unverified_clauses"
+    ],
+    "unknown_policy": "保留发生位置、条件及已观测副作用；无对应规则的路径维持未决。"
+  },
+  "records": [
+    {
+      "id": "ABI-01",
+      "category": "abi",
+      "name": "MSVC x86 普通 C 调用",
+      "architectures": [
+        "x86"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-ABI32"
+      ],
+      "preconditions": "原型与约定已确认，常规栈参数从右向左。",
+      "finding": "__cdecl 由调用者清栈，__stdcall 由被调用者清栈。EBX、ESI、EDI、EBP 被使用时应保留。",
+      "observes": [
+        "栈参数槽",
+        "清栈主体",
+        "非易失寄存器",
+        "返回寄存器"
+      ],
+      "open_boundary": "原型、编译器选项、聚合布局或返回规则未知需单列。"
+    },
+    {
+      "id": "ABI-02",
+      "category": "abi",
+      "name": "MSVC x86 __fastcall 和 __thiscall",
+      "architectures": [
+        "x86"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-FAST",
+        "MS-THIS"
+      ],
+      "preconditions": "MSVC，已知原型及参数分类。",
+      "finding": "__fastcall 按序把最先两个符合 DWORD 或更小且可走寄存器的参数置于 ECX/EDX，余参数从右向左入栈，callee 清栈。普通 __thiscall 的 this 在 ECX，callee 清栈；可变成员调用按 __cdecl。",
+      "observes": [
+        "参数寄存器",
+        "栈清理",
+        "隐含 this"
+      ],
+      "open_boundary": "结构等聚合参数、多重继承 thunk、工具链扩展各自绑定。"
+    },
+    {
+      "id": "ABI-03",
+      "category": "abi",
+      "name": "Win64 默认参数布局与栈",
+      "architectures": [
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-ABI64",
+        "MS-STACK64"
+      ],
+      "preconditions": "MSVC 文档的默认约定，已知函数原型，非 __vectorcall。",
+      "finding": "按前四个参数的位置在 RCX/RDX/R8/R9 与 XMM0–3 二选一；余参数位于 32 字节参数预留区之后。常规 CALL 边界之前 RSP 对齐 16 字节，普通函数入口因 8 字节返回槽而 RSP mod 16 = 8。",
+      "observes": [
+        "输入 GPR/XMM",
+        "返回地址",
+        "栈",
+        "参数预留区"
+      ],
+      "open_boundary": "序言、尾声及叶函数有对齐边界；参数预留区与 CET 影子栈分别追踪。"
+    },
+    {
+      "id": "ABI-04",
+      "category": "abi",
+      "name": "Win64 返回、可变参数与保留状态",
+      "architectures": [
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-ABI64"
+      ],
+      "preconditions": "默认约定，已绑定原型与类型；可变参数/无原型另标。",
+      "finding": "常见整数返回用 RAX，标量浮点返回用 XMM0。部分聚合用隐式返回缓冲并移位后续参数。可变参数或无原型调用的浮点参数在对应 GPR 也有副本。RCX/RDX/R8–R11、RAX、XMM0–5 易失；RBX/RBP/RDI/RSI/RSP/R12–R15、XMM6–15 非易失。",
+      "observes": [
+        "返回缓冲",
+        "寄存器",
+        "FPCSR",
+        "MXCSR"
+      ],
+      "open_boundary": "正常返回时 FPCSR 非易失；MXCSR 0–5 易失，6–15 非易失。扩展向量上半部、特殊状态和 unwind 各有规则。"
+    },
+    {
+      "id": "ABI-05",
+      "category": "abi",
+      "name": "MSVC __vectorcall",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "reference_only",
+      "source_ids": [
+        "MS-VECTOR"
+      ],
+      "preconditions": "需编译器、架构、类型和原型证据。",
+      "finding": "查阅了向量和 HVA 参数、返回及位置规则。",
+      "observes": [
+        "向量寄存器",
+        "aggregate",
+        "隐式参数"
+      ],
+      "open_boundary": "本区未编码完整分配算法及其变参/继承调用边界。"
+    },
+    {
+      "id": "ABI-06",
+      "category": "abi",
+      "name": "R7 受限叶函数现场",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "historical_observation",
+      "source_ids": [
+        "R7b",
+        "R7c",
+        "R7i",
+        "R7f",
+        "J2-24"
+      ],
+      "preconditions": "原报告的两个 uint32、低 EAX、受控现场；每模式五档各 96 次。",
+      "finding": "历史 960 行记录中的监测返回地址、调用前后 SP、入口栈差均符合该实验前提。",
+      "observes": [
+        "返回地址",
+        "SP",
+        "低位返回"
+      ],
+      "open_boundary": "无非叶函数、堆栈展开及外调覆盖。"
+    },
+    {
+      "id": "TH-01",
+      "category": "thread",
+      "name": "动态 TLS 与 PE TLS",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-TLS",
+        "MS-PE"
+      ],
+      "preconditions": "区分 `TlsAlloc` 索引及映像 TLS。",
+      "finding": "动态 TLS 索引按进程分配，每线程槽初始为 NULL；PE TLS 目录描述模板、索引和回调。",
+      "observes": [
+        "thread_id",
+        "槽索引",
+        "槽值",
+        "模板",
+        "初始化回调"
+      ],
+      "open_boundary": "静态/动态加载的完整回调先后改按目标平台和加载情形验证。"
+    },
+    {
+      "id": "TH-02",
+      "category": "thread",
+      "name": "FLS 与释放回调",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-FLS",
+        "MS-FLSFREE"
+      ],
+      "preconditions": "已分配 FLS 索引且登记回调。",
+      "finding": "FLS 槽按 fiber 区分；释放索引会对有非空槽值的 fiber 调用关联回调。",
+      "observes": [
+        "fiber_id",
+        "槽生命周期",
+        "回调参数与事件"
+      ],
+      "open_boundary": "多 fiber 顺序、线程退出与异常重入未验证。"
+    },
+    {
+      "id": "TH-03",
+      "category": "thread",
+      "name": "TEB 与 WOW64",
+      "architectures": [
+        "x86",
+        "x64",
+        "wow64"
+      ],
+      "evidence_grade": "reference_only",
+      "source_ids": [
+        "MS-TEB",
+        "MS-WOW"
+      ],
+      "preconditions": "线程环境资料绑定 Windows build、进程位宽及宿主架构。",
+      "finding": "TEB 可作为版本化线程状态来源；微软明确结构可能变化。WOW64 翻译是独立边界。",
+      "observes": [
+        "thread_id",
+        "TEB 描述",
+        "guest/native 模式"
+      ],
+      "open_boundary": "未获得跨版本私有布局和 WOW64 双栈、双上下文的完整对应。"
+    },
+    {
+      "id": "TH-04",
+      "category": "thread",
+      "name": "GetLastError 和 TlsGetValue",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-ERR",
+        "MS-TLSGET"
+      ],
+      "preconditions": "当前线程，读取有效已分配的索引。",
+      "finding": "GetLastError 查询调用线程错误码；TlsGetValue 成功读槽清零 last-error，包括槽值为零。通常按 API 独立规则处理成功/失败时是否写入。",
+      "observes": [
+        "线程 last_error",
+        "返回槽值",
+        "发生顺序"
+      ],
+      "open_boundary": "没有按所有未分配或越界索引归纳失败行为。"
+    },
+    {
+      "id": "TH-05",
+      "category": "thread",
+      "name": "TlsGetValue2",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-TLSGET2"
+      ],
+      "preconditions": "Microsoft Learn 最低客户端 Windows 11 24H2，目标还须核实导出。",
+      "finding": "读取槽时保持 last-error；零结果无法用 GetLastError 区分。",
+      "observes": [
+        "线程 last_error 保持",
+        "返回槽值"
+      ],
+      "open_boundary": "未在旧系统或本地 Server 2022 运行；服务端适用性需单独取证。"
+    },
+    {
+      "id": "TH-06",
+      "category": "thread",
+      "name": "TLS 历史差异对照",
+      "architectures": [
+        "x64"
+      ],
+      "evidence_grade": "historical_observation",
+      "source_ids": [
+        "J2-OBS",
+        "J2-INDEPENDENT",
+        "J2-24",
+        "ANGR-TLS",
+        "ANGR-NEW-TLS",
+        "MS-TLSGET"
+      ],
+      "preconditions": "历史 Server 2022 build 20348、有效零槽和 angr 9.2.130 所测适配；新版仅核源码。",
+      "finding": "[调用前错误码,槽值,调用后错误码] 原生 [37,0,0]，历史 angr 观察字段 [37,0,37]；9.2.205 所读函数体依然直接返回槽值。",
+      "observes": [
+        "线程错误码",
+        "同返回值差异",
+        "版本"
+      ],
+      "open_boundary": "历史直接摘要实验范围有限，新版未执行，完整管线效果未判定。"
+    },
+    {
+      "id": "EX-01",
+      "category": "exception",
+      "name": "系统异常与向量处理",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-SEH",
+        "MS-DISPATCH",
+        "MS-VEH"
+      ],
+      "preconditions": "区分 hardware/software exception、调试状态、帧处理器与 VEH。",
+      "finding": "结构化异常带异常记录和体系结构相关 CONTEXT。记录分派、搜索/处理、继续或展开；VEH 处于调试器 first-chance 通知后且开始展开前。",
+      "observes": [
+        "异常码与参数",
+        "原始/修改上下文",
+        "处置",
+        "事件顺序"
+      ],
+      "open_boundary": "完整调试器二次机会、嵌套异常与不可继续异常需独立路径。"
+    },
+    {
+      "id": "EX-02",
+      "category": "exception",
+      "name": "x64 表驱动展开",
+      "architectures": [
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-EX64",
+        "MS-UNWIND",
+        "MS-JIT"
+      ],
+      "preconditions": "给定 ControlPc、有效映像/动态函数表及现场。",
+      "finding": "RUNTIME_FUNCTION 描述代码范围和 UNWIND_INFO；区分序言、函数体、尾声及链式记录。RtlVirtualUnwind 可对照上一帧上下文，动态生成函数需要确定注册来源。",
+      "observes": [
+        "函数表",
+        "控制 PC",
+        "上下文和非易失恢复",
+        "清理事件"
+      ],
+      "open_boundary": "单帧 API 无法验证完整派发、跨帧清理、语言数据和动态表来源。"
+    },
+    {
+      "id": "EX-03",
+      "category": "exception",
+      "name": "x86 与语言运行库异常",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "reference_only",
+      "source_ids": [
+        "MS-SEH",
+        "MS-EH",
+        "SPE-EX"
+      ],
+      "preconditions": "指定编译器、版本和异常选项。",
+      "finding": "区分 x86 注册链候选、Win64 运行时函数表和 MSVC /EHsc、/EHa 的语言处理边界。",
+      "observes": [
+        "SEH 记录",
+        "异常筛选",
+        "析构",
+        "重新抛出"
+      ],
+      "open_boundary": "缺 x86 完整派发、C++ 元数据与析构序列、多层故障及 WOW64。"
+    },
+    {
+      "id": "LD-01",
+      "category": "external",
+      "name": "PE 普通导入、延迟导入和转发",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-PE",
+        "MS-SET",
+        "MS-GETPROC"
+      ],
+      "preconditions": "已知位宽、导入方式、原始模块和名称或序号。",
+      "finding": "区分名称/序号导入、IAT、delay-IAT、转发与 API Set 合同到宿主映射。现代延迟描述符为 RVA；旧 VA 形式根据标志区分。",
+      "observes": [
+        "模块生命周期",
+        "IAT 改写",
+        "导出标识",
+        "宿主"
+      ],
+      "open_boundary": "当前 Windows build 的映射与地址需独立验证；符号解析不能证明调用行为。"
+    },
+    {
+      "id": "LD-02",
+      "category": "external",
+      "name": "动态加载、导出和回调",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-SEARCH",
+        "MS-LOAD",
+        "MS-GETPROC",
+        "MS-DLLMAIN"
+      ],
+      "preconditions": "特定标志、搜索配置、包/非包环境及 DLL 实例。",
+      "finding": "LoadLibrary 成功更新模块装载或引用，首次装载可触发初始化。GetProcAddress 按区分大小写的名字或序号解析，可返回数据地址；稀疏序号存在文档注明的无效非空边界。",
+      "observes": [
+        "加载/失败",
+        "模块引用",
+        "DllMain",
+        "锁",
+        "导出地址"
+      ],
+      "open_boundary": "未建立每 build 的搜索路径/重定向完整映射或加载器锁重入模型。"
+    },
+    {
+      "id": "API-01",
+      "category": "api",
+      "name": "CreateFileW 创建与打开",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-CREATE",
+        "MS-ERR"
+      ],
+      "preconditions": "先绑定对象种类及 dwCreationDisposition；例为可写既有文件或允许新建。",
+      "finding": "失败返回 INVALID_HANDLE_VALUE。CREATE_ALWAYS 既存成功时截断并报告 ERROR_ALREADY_EXISTS，新建成功错误码为零；OPEN_ALWAYS 区分同样两种成功，但不截断既有文件。",
+      "observes": [
+        "句柄",
+        "创建/截断",
+        "线程 last_error",
+        "文件内容"
+      ],
+      "open_boundary": "设备、共享不兼容、目录和安全描述符等路径另核。"
+    },
+    {
+      "id": "API-02",
+      "category": "api",
+      "name": "ReadFile 同步及重叠 I/O",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-READ",
+        "MS-EOF",
+        "MS-ERRWIN32"
+      ],
+      "preconditions": "已知句柄种类、同步/重叠方式、缓冲及 OVERLAPPED 生命周期。",
+      "finding": "同步字节计数出参先清零；重叠调用 FALSE 与 ERROR_IO_PENDING 表示已启动且待完成。跟踪完成时写入、实际计数、事件以及显式偏移与共享位置。",
+      "observes": [
+        "缓冲",
+        "计数",
+        "错误码",
+        "文件位置",
+        "pending/completed",
+        "唤醒"
+      ],
+      "open_boundary": "按句柄区分 EOF、短读、取消、管道消息和完成机制，资料仅列代表路径。"
+    },
+    {
+      "id": "API-03",
+      "category": "api",
+      "name": "DuplicateHandle 与 CloseHandle",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-DUP",
+        "MS-CLOSE"
+      ],
+      "preconditions": "已知进程、对象种类与句柄生命周期，按 API 的句柄类型使用关闭函数。",
+      "finding": "复制的句柄可指向同一对象，文件复制句柄共享位置。DUPLICATE_CLOSE_SOURCE 即使报错也关闭源。CloseHandle 使指定句柄失效，并影响对象的句柄计数。",
+      "observes": [
+        "句柄别名",
+        "共享文件位置",
+        "对象寿命",
+        "调试器下异常"
+      ],
+      "open_boundary": "跨进程对象按所属句柄表解释；调试器下无效句柄或伪句柄可触发异常。"
+    },
+    {
+      "id": "API-04",
+      "category": "api",
+      "name": "等待及 alertable 分支",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-WAIT",
+        "MS-WAITEX"
+      ],
+      "preconditions": "已知对象种类、等待方式、超时与 Windows 版本。",
+      "finding": "等待可消耗信号量计数、取得废弃互斥体所有权。alertable 等待可能因 APC 或完成例程返回 WAIT_IO_COMPLETION。",
+      "observes": [
+        "返回",
+        "同步对象",
+        "运行回调",
+        "阻塞与调度"
+      ],
+      "open_boundary": "等待期间关闭被等句柄为未定义，低功耗计时有版本分界。"
+    },
+    {
+      "id": "API-05",
+      "category": "api",
+      "name": "Win32、HRESULT、NTSTATUS 错误码域",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "reference_only",
+      "source_ids": [
+        "MS-ERREF",
+        "MS-ERRWIN32",
+        "MS-ERRNT",
+        "MS-SAL"
+      ],
+      "preconditions": "仅在来源明示的码域内使用。",
+      "finding": "[MS-ERREF] 可查命名/值；ERROR_IO_PENDING=0x000003E5，STATUS_PENDING=0x00000103。SAL 可提取方向、长度、可空和成功条件。",
+      "observes": [
+        "错误码域",
+        "值",
+        "参数合同"
+      ],
+      "open_boundary": "未获得每 API 的完整错误集合、状态转换和副作用。"
+    },
+    {
+      "id": "CRT-01",
+      "category": "crt",
+      "name": "运行库身份和链接",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-CRT",
+        "MS-UCRT",
+        "MS-LEGACY"
+      ],
+      "preconditions": "固定编译器、/MT 或 /MD、系统或私有部署与运行时指纹。",
+      "finding": "区分系统 legacy msvcrt.dll、各工具链 msvcr*.dll、VS2015+ UCRT、VCRuntime 与启动代码；现代 msvcrt.lib 是用于动态 UCRT/VCRuntime 情形的静态启动库。",
+      "observes": [
+        "模块和 CRT 实例标识",
+        "版本",
+        "启动和运行期链接"
+      ],
+      "open_boundary": "较旧 CRT、应用本地版本和静态链接的等价未验证。"
+    },
+    {
+      "id": "CRT-02",
+      "category": "crt",
+      "name": "errno、_doserrno 与参数处理器",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-ERRNO",
+        "MS-INVALID",
+        "MS-CRTSTATE",
+        "MS-ERR"
+      ],
+      "preconditions": "按线程及 CRT 实例追踪，保留 handler 配置。",
+      "finding": "errno、_doserrno 与 Win32 last-error 是不同渠道。设置 errno 的例程成功一般保持既有 errno；无效参数可能调用线程局部或全局处理器并终止。",
+      "observes": [
+        "错误字段",
+        "回调",
+        "提前返回或终止"
+      ],
+      "open_boundary": "逐函数错误写入、默认 handler 的版本差异未全量核对。"
+    },
+    {
+      "id": "CRT-03",
+      "category": "crt",
+      "name": "跨 DLL 对象及 fread",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "documented",
+      "source_ids": [
+        "MS-CRTBOUND",
+        "MS-CRTSTATE",
+        "MS-FREAD"
+      ],
+      "preconditions": "已知 CRT 实例、对象归属、文本/二进制模式。",
+      "finding": "FILE*、堆指针和环境/locale 随 CRT 实例；配对释放需要所属库一致或有确定的共享约定。fread 返回完整元素数，部分元素和文本换行处理需按实际写入，feof/ferror 分别查询。",
+      "observes": [
+        "缓冲区差分",
+        "流/寻址",
+        "errno",
+        "allocator",
+        "locale"
+      ],
+      "open_boundary": "未核目标 CRT 版本矩阵、文本各模式及跨 DLL 组合。"
+    },
+    {
+      "id": "MOD-01",
+      "category": "models",
+      "name": "Wine 11.0",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "source_sample",
+      "source_ids": [
+        "WINE-READ",
+        "WINE-TEST",
+        "WINE-LIC"
+      ],
+      "preconditions": "固定 tag/commit，静态阅读 ReadFile 及测试。",
+      "finding": "实现经 NtReadFile，包含重叠偏移/事件、等待、EOF 和错误转换；测试包含异步完成及版本分支。",
+      "observes": [
+        "实现",
+        "fixture",
+        "预期边界"
+      ],
+      "open_boundary": "Wine 是宿主兼容实现，测试未运行，单个函数无整体覆盖率。"
+    },
+    {
+      "id": "MOD-02",
+      "category": "models",
+      "name": "ReactOS 0.4.15",
+      "architectures": [
+        "x86"
+      ],
+      "evidence_grade": "source_sample",
+      "source_ids": [
+        "ROS-README",
+        "ROS-READ",
+        "ROS-NTREAD",
+        "ROS-TEST",
+        "ROS-LIC"
+      ],
+      "preconditions": "固定发行版，README 明示 Alpha 和 Server 2003 兼容目标。",
+      "finding": "可浏览 Kernel32 到 NtReadFile 的 I/O 路径；相邻测试含 Wine 来源。",
+      "observes": [
+        "用户态到内核路径",
+        "测试谱系"
+      ],
+      "open_boundary": "共享 Wine 测试只有一条语料来源。近期 Windows 及 x64 发行版行为未核。"
+    },
+    {
+      "id": "MOD-03",
+      "category": "models",
+      "name": "Qiling v1.4.11",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "source_sample",
+      "source_ids": [
+        "QL-READ",
+        "QL-ERR",
+        "QL-STATE",
+        "QL-LIC"
+      ],
+      "preconditions": "审阅固定版本 Windows 钩子和 OS 对象。",
+      "finding": "ReadFile 钩子按句柄写内存及计数，未使用 lpOverlapped。Get/SetLastError 接至 OS 对象字段。x64 分派用 MS64，x86 可按约定分派。",
+      "observes": [
+        "模拟内存",
+        "句柄",
+        "模拟错误字段"
+      ],
+      "open_boundary": "线程独立性未由该字段证明；没有原生异步队列和完整异常实测。"
+    },
+    {
+      "id": "MOD-04",
+      "category": "models",
+      "name": "Speakeasy v2.2.0",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "source_sample",
+      "source_ids": [
+        "SPE-READ",
+        "SPE-LIMIT",
+        "SPE-EX",
+        "SPE-LIC"
+      ],
+      "preconditions": "固定源码和文档；根据目标 API 是否有 handler 分别处理。",
+      "finding": "ReadFile 有文件/管道等分支，未消费 OVERLAPPED。文档列出 VEH、x86 链与 x64 展开部分；缺实现可能以零写或伪成功代替，线程串行。",
+      "observes": [
+        "API 轨迹",
+        "内存/计数",
+        "异常文档"
+      ],
+      "open_boundary": "x64 尾声、XMM 恢复、动态回调式函数表、C++ catch 和调度有明确限制。"
+    },
+    {
+      "id": "MOD-05",
+      "category": "models",
+      "name": "angr 9.2.130 与 9.2.205",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "source_sample",
+      "source_ids": [
+        "ANGR-TLS",
+        "ANGR-NEW-TLS",
+        "ANGR-FILE",
+        "ANGR-STUB",
+        "J2-24"
+      ],
+      "preconditions": "历史 9.2.130 与固定 9.2.205 源码分开。",
+      "finding": "新版 ReadFile 只见句柄映射、数据和计数写入，未消费重叠参数；TLS 成功函数体未见 last-error 写入，FlsAlloc 非零回调有限制。ReturnUnconstrained 提供不受约束的返回。",
+      "observes": [
+        "符号参数",
+        "用户定义摘要",
+        "历史差异"
+      ],
+      "open_boundary": "只读函数体无法外推整管线；返回未约束也无法覆盖遗漏事件。"
+    },
+    {
+      "id": "KB-01",
+      "category": "knowledge_base",
+      "name": "win32metadata 与 Windows SDK",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "reference_only",
+      "source_ids": [
+        "GH-META",
+        "PKG-META",
+        "META-LIC",
+        "MS-SDK",
+        "MS-SAL",
+        "PKG-META-BYTES"
+      ],
+      "preconditions": "WinMD 固定包 71.0.45-preview；SDK 下载版本独立。",
+      "finding": "可复用签名、常量、枚举、类型、部分所有权与 SAL 边界；发行包含独立 D3D12 WinMD。",
+      "observes": [
+        "签名",
+        "ABI 绑定线索",
+        "静态合同"
+      ],
+      "open_boundary": "未枚举完整数据或建立元数据到副作用的映射。"
+    },
+    {
+      "id": "KB-02",
+      "category": "knowledge_base",
+      "name": "phnt Native API 头文件",
+      "architectures": [
+        "x86",
+        "x64"
+      ],
+      "evidence_grade": "reference_only",
+      "source_ids": [
+        "PHNT",
+        "PHNT-IO"
+      ],
+      "preconditions": "固定 commit；来源混合官方声明、符号和推测。",
+      "finding": "可索引 NtReadFile 等原型、类型和 SAL 及代际开关。",
+      "observes": [
+        "原型",
+        "结构索引"
+      ],
+      "open_boundary": "私有布局、系统调用序号或事件语义仍需目标 build 外证。"
+    }
+  ],
+  "gaps": [
+    {
+      "id": "G-01",
+      "area": "ABI",
+      "missing": "非默认函数、聚合返回、x86 工具链差异及扩展寄存器状态",
+      "verification_needed": "对齐编译器版、原型、调用点前后的 SP/GPR/XMM，取独立 x86/x64 合成样本。",
+      "related_ids": [
+        "ABI-01",
+        "ABI-02",
+        "ABI-03",
+        "ABI-04",
+        "ABI-05"
+      ]
+    },
+    {
+      "id": "G-02",
+      "area": "线程",
+      "missing": "跨版本 TEB/PEB、WOW64、TLS 初始化/卸载顺序、FLS 清理顺序",
+      "verification_needed": "分宿主 build、进程模式与事件来源，记录线程与 fiber 的独立实例和回调。",
+      "related_ids": [
+        "TH-01",
+        "TH-02",
+        "TH-03",
+        "TH-05"
+      ]
+    },
+    {
+      "id": "G-03",
+      "area": "异常",
+      "missing": "x86 端到端 SEH、Win64 与动态函数表和尾声、C++ EH、清理序列和嵌套",
+      "verification_needed": "按单帧、跨帧、语言处理器分别建立原生序列，以 PC、上下文、清理事件区分。",
+      "related_ids": [
+        "EX-01",
+        "EX-02",
+        "EX-03"
+      ]
+    },
+    {
+      "id": "G-04",
+      "area": "加载",
+      "missing": "每 build 的 API Set 宿主、导出/序号/转发、SxS/包/加载策略",
+      "verification_needed": "在真实受支持目标记录 PE 导入方式、解析链及实际 DLL 身份，不凭模块名归并。",
+      "related_ids": [
+        "LD-01",
+        "LD-02"
+      ]
+    },
+    {
+      "id": "G-05",
+      "area": "系统 API",
+      "missing": "ReadFile 等的设备特定错误、异步完成/取消、缓冲差分、IOCP 和 APC",
+      "verification_needed": "固定文件、管道等独立场景；把启动、完成、取消和观察顺序分别记录。",
+      "related_ids": [
+        "API-01",
+        "API-02",
+        "API-04"
+      ]
+    },
+    {
+      "id": "G-06",
+      "area": "对象和外部环境",
+      "missing": "跨进程对象、等待并发、COM apartments、窗口消息、时间/地区/权限、注册表/网络等",
+      "verification_needed": "以具体 API 和对象语义绑定版本，补可重入回调、系统环境输入和事件排序；当前索引没有这些子系统的成套规则。",
+      "related_ids": [
+        "API-03",
+        "API-04",
+        "LD-02"
+      ]
+    },
+    {
+      "id": "G-07",
+      "area": "CRT",
+      "missing": "不同 msvcr/legacy msvcrt/UCRT build、/MT 与 /MD 组合、第三方库对象与错误映射",
+      "verification_needed": "以导入/静态链接、CRT 实例及 locale 为前提，记录分配与释放主体、errno、缓冲和终止。",
+      "related_ids": [
+        "CRT-01",
+        "CRT-02",
+        "CRT-03"
+      ]
+    },
+    {
+      "id": "G-08",
+      "area": "覆盖方法",
+      "missing": "兼容实现实测、测试谱系、共享摘要失效、Windows 版本矩阵与逐 API 失败集",
+      "verification_needed": "对候选模型和受支持 Windows 独立记录相同场景，从源码覆盖推进到原生核验；共享测试只计一个来源。",
+      "related_ids": [
+        "MOD-01",
+        "MOD-02",
+        "MOD-03",
+        "MOD-04",
+        "MOD-05"
+      ]
+    },
+    {
+      "id": "G-09",
+      "area": "复用知识库",
+      "missing": "WinMD/SDK 完整性、Native API 版本声明、结构与逐 API 状态机",
+      "verification_needed": "按包版本和二进制目标提取，交叉对照文档和有独立观测的分支，保留无证据的键。",
+      "related_ids": [
+        "API-05",
+        "KB-01",
+        "KB-02"
+      ]
+    }
+  ]
+}
