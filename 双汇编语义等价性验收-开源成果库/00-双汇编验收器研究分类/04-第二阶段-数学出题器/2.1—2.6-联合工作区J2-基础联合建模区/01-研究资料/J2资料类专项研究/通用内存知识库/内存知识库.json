@@ -1,0 +1,800 @@
+{
+  "schema": "j2-memory-knowledge/1",
+  "round": "20261215-J2-MEM",
+  "checked_on": "2026-12-15",
+  "language": "zh-CN",
+  "source_index": "原始资料索引.json",
+  "status": "documentary_research_for_integration",
+  "interpretation": {
+    "documented_within_scope": "公开证据支持所列范围内的规则；未新增硬件、Windows 或模型运行验证。",
+    "open": "完整规则、环境适用性或验证还存在明确缺口。"
+  },
+  "topics": [
+    {
+      "id": "memory_order",
+      "title": "并发内存模型",
+      "knowledge_ids": [
+        "ISA-ATOM",
+        "ISA-TSO",
+        "WIN-ATOM",
+        "LANG-ORDER"
+      ],
+      "gap_ids": [
+        "G-ORDER"
+      ]
+    },
+    {
+      "id": "address_space",
+      "title": "地址空间和地址转换",
+      "knowledge_ids": [
+        "ISA-ADDR",
+        "ISA-CANON",
+        "WIN-VA",
+        "WIN-STATE",
+        "ISA-BYTES"
+      ],
+      "gap_ids": [
+        "G-CONFIG"
+      ]
+    },
+    {
+      "id": "permissions",
+      "title": "访问权限与页面保护",
+      "knowledge_ids": [
+        "ISA-PG",
+        "WIN-PAGE"
+      ],
+      "gap_ids": [
+        "G-PAGE"
+      ]
+    },
+    {
+      "id": "alignment",
+      "title": "对齐",
+      "knowledge_ids": [
+        "ISA-ALIGN",
+        "WIN-GRAN"
+      ],
+      "gap_ids": [
+        "G-ALIGN"
+      ]
+    },
+    {
+      "id": "pointers",
+      "title": "指针",
+      "knowledge_ids": [
+        "WIN-PTR",
+        "C-PTR"
+      ],
+      "gap_ids": [
+        "G-PTR"
+      ]
+    },
+    {
+      "id": "aliasing",
+      "title": "别名及字节区间",
+      "knowledge_ids": [
+        "WIN-ALIAS",
+        "C-ALIAS"
+      ],
+      "gap_ids": [
+        "G-ALIAS"
+      ]
+    },
+    {
+      "id": "stack",
+      "title": "栈",
+      "knowledge_ids": [
+        "WIN-THREAD",
+        "WIN-ABI64",
+        "WIN-ABI32",
+        "WIN-PROBE",
+        "ISA-STACK"
+      ],
+      "gap_ids": [
+        "G-STACK"
+      ]
+    },
+    {
+      "id": "heap",
+      "title": "堆和分配器",
+      "knowledge_ids": [
+        "WIN-HEAP",
+        "CRT-REAL"
+      ],
+      "gap_ids": [
+        "G-HEAP"
+      ]
+    },
+    {
+      "id": "lifetime",
+      "title": "对象生命周期",
+      "knowledge_ids": [
+        "C-LIFE",
+        "LLVM-OBJ"
+      ],
+      "gap_ids": [
+        "G-LIFE"
+      ]
+    },
+    {
+      "id": "exceptions",
+      "title": "内存访问异常",
+      "knowledge_ids": [
+        "ISA-FAULT",
+        "WIN-FAULT",
+        "WIN-GUARD"
+      ],
+      "gap_ids": [
+        "G-MULTI"
+      ]
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "ISA-ADDR",
+      "topic": "address_space",
+      "layer": "ISA",
+      "title": "有效地址、线性地址和物理地址",
+      "rule": "操作数寻址先按地址大小计算有效偏移，再在适用模式叠加段基址形成线性地址，启用分页时继续转换为物理地址。64 位模式数据段通常基址为零，FS/GS 可保留非零基址。",
+      "conditions": "须记录传统模式、兼容模式或 64 位模式、寻址尺寸及段。32 位模式与 64 位模式中的 32 位地址尺寸不是同一个合同。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM1",
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "ISA-CANON",
+      "topic": "address_space",
+      "layer": "ISA",
+      "title": "规范线性地址",
+      "rule": "64 位模式通常按已启用的 48 或 57 位线性地址宽度检查高位和符号扩展，支持的宽度与当前分页级数分开。典型违规按执行情形产生 #GP 或 #SS。",
+      "conditions": "Intel LAM 具有特定模式、特权和访问类型限制，需绑定 CPU 特性及配置；规范地址不保证 Windows 映射。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM1",
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "ISA-PG",
+      "topic": "permissions",
+      "layer": "ISA",
+      "title": "页转换与保护",
+      "rule": "分页权限取决于整个转换路径和当前特权/控制状态。读写、用户/监督者、指令取值限制分别判断，并涉及页不存在或保护原因的 #PF。",
+      "conditions": "绑定分页模式、页尺寸、访问种类和控制配置。页表位组合的完整求值与竞争另查。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "ISA-ALIGN",
+      "topic": "alignment",
+      "layer": "ISA",
+      "title": "一般未对齐、对齐检查与指令强制对齐",
+      "rule": "很多数据访存可在未对齐地址执行；用户态的架构对齐检查取决于 CR0.AM、RFLAGS.AC 及 CPL 等条件。指令自身还可另设对齐前提，例如 MOVAPS 与 MOVUPS。",
+      "conditions": "#AC、向量指令的故障规则和未对齐访问性能属于不同合同；逐指令查表。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM3",
+        "I-MOV"
+      ]
+    },
+    {
+      "id": "ISA-ATOM",
+      "topic": "memory_order",
+      "layer": "ISA",
+      "title": "原子访问与顺序",
+      "rule": "处理器手册按代际、宽度、对齐和访问范围给出特定访问的原子性保证，另定义锁定操作与内存排序。",
+      "conditions": "单次访问是否撕裂、何时对其他处理器可见、软件数据竞态是不同问题；不能从未对齐可执行推导原子性。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "ISA-FAULT",
+      "topic": "exceptions",
+      "layer": "ISA",
+      "title": "CPU 访存故障与粒度",
+      "rule": "分类保留 #PF、#GP、#SS、#AC 及适用前提。#PF 具有体系结构原因信息，故障线性地址和指令起点是不同字段。",
+      "conditions": "对跨页、字符串重复、隐式访问和多重故障的顺序、先前完成部分，按相应指令与条件处理。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "ISA-TSO",
+      "topic": "memory_order",
+      "layer": "ISA 并发",
+      "title": "普通回写内存的 x86-TSO",
+      "rule": "x86-TSO 以每个硬件线程的 FIFO 写缓冲解释较早的异址写与较晚的读可呈现的顺序，对本线程的同址读取考虑缓冲转发。形式化操作式与公理式在论文所述域等价。",
+      "conditions": "原论文限普通一致性回写内存，并排除异常、未对齐、混合宽度、非时序操作、自修改代码和页表变化等。后来的 mixed CAT 另有范围。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "M-TSO",
+        "M-TSO4",
+        "M-HERD1",
+        "M-HERD2",
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "WIN-VA",
+      "topic": "address_space",
+      "layer": "Windows VM",
+      "title": "用户态地址空间上限",
+      "rule": "版本表给出不同模式的上限：32 位 Windows 上 x86 默认 2 GB，相应配置且 LAA 可至 3 GB；x64 Windows 上 x86 进程依 LAA 为 2 GB 或 4 GB；原生 x64 进程的 LAA 上限按版本区分，例如较新版表列 128 TB。",
+      "conditions": "上限、实际映射、系统 RAM 和 CPU 规范地址范围分别核验，原生 x64 的 LAA 关闭分支也须查表。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-LIMIT"
+      ]
+    },
+    {
+      "id": "WIN-STATE",
+      "topic": "address_space",
+      "layer": "Windows VM",
+      "title": "Free、Reserved、Committed 与常驻",
+      "rule": "保留占用虚拟地址范围；提交取得后备承诺，可在首次访问才建立常驻页，普通新提交内容初次访问时保证为零。普通取消提交回到 Reserved，释放回到 Free。",
+      "conditions": "MEM_RESET 不是同样的零填充规则；映射视图和 placeholder 等扩展需要各自 API 合同。普通 MEM_RELEASE 要原始保留基址且 dwSize=0。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-STATE",
+        "W-ALLOC",
+        "W-FREE",
+        "W-WS"
+      ]
+    },
+    {
+      "id": "WIN-GRAN",
+      "topic": "alignment",
+      "layer": "Windows VM",
+      "title": "页大小和分配粒度",
+      "rule": "VirtualAlloc 保留地址按分配粒度向下取整，在已有保留区提交按页边界向下取整。计算大小时包括区间触及的所有页，运行时从系统信息查询两种粒度。",
+      "conditions": "区域或视图的对齐与 ISA 指令对齐、对象对齐分别处理。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-ALLOC",
+        "W-MAP"
+      ]
+    },
+    {
+      "id": "WIN-PAGE",
+      "topic": "permissions",
+      "layer": "Windows VM",
+      "title": "页面权限与保护变化",
+      "rule": "公开 Win32 API 按页面区分 R/W/X、COW 和 GUARD。VirtualProtect 的普通区域须全已提交且在同一保留区，映射视图还须满足映射权利。返回的旧保护是首个页面的值。",
+      "conditions": "单次区域查询、单页旧权限均无权概括整个跨度、后来状态或对象寿命。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-PAGE",
+        "W-PROT",
+        "W-QUERY"
+      ]
+    },
+    {
+      "id": "WIN-ALIAS",
+      "topic": "aliasing",
+      "layer": "Windows VM",
+      "title": "映射别名与 COW",
+      "rule": "不同虚拟地址可通过视图映射同一后备字节；比较后备身份与偏移，跟踪按页写时复制后别名的变化。COW 私有化后 VirtualQuery 的 Type 仍可能报告 MEM_MAPPED 或 MEM_IMAGE。",
+      "conditions": "同一文件视图的一致性有远程文件及与普通文件读写交互等边界；内核实现和并发时序未核。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-MAP",
+        "W-QUERY"
+      ]
+    },
+    {
+      "id": "WIN-PTR",
+      "topic": "pointers",
+      "layer": "Windows ABI",
+      "title": "x86/x64 指针尺寸和 LLP64",
+      "rule": "Windows x64 使用 LLP64，指针为 64 位而 int、long 为 32 位；x86 进程仍用 32 位指针，包括在 x64 Windows 的相应环境。",
+      "conditions": "记录目标位数和接口类型，SIZE_T/ULONG_PTR 等由目标确定。进程指针尺寸与实际可用虚拟地址位数分别核验。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-LLP64",
+        "W-LIMIT"
+      ]
+    },
+    {
+      "id": "WIN-THREAD",
+      "topic": "stack",
+      "layer": "Windows VM",
+      "title": "线程和纤程栈增长",
+      "rule": "线程或纤程各有栈的保留空间与初始提交；后续提交依赖保留范围和系统提交资源。保护页状态可变化，栈耗尽有独立异常。",
+      "conditions": "栈帧寿命、虚拟页状态和调用约定是不同层次。守卫、增长和异常的完整具体时序待核。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-THREAD",
+        "W-GUARD",
+        "W-EXS"
+      ]
+    },
+    {
+      "id": "WIN-ABI64",
+      "topic": "stack",
+      "layer": "Windows ABI",
+      "title": "Win64 栈与 home space",
+      "rule": "默认 x64 调用约定由调用者为四个参数寄存器预留 32B home space；常规函数体按 16B 对齐。返回地址压栈后的入口相位与函数体对齐不同，序言、尾声和特定叶函数有例外；当前 RSP 下方无可依赖的 red zone。",
+      "conditions": "涉及展开时读取适用的函数表及展开资料；home space 与 CET 影子栈分别建模。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-ABI64",
+        "W-STACK"
+      ]
+    },
+    {
+      "id": "WIN-ABI32",
+      "topic": "stack",
+      "layer": "Windows ABI",
+      "title": "Win32 调用约定",
+      "rule": "按 __cdecl、__stdcall、__fastcall、__thiscall 等区分参数去向、栈清理责任和返回信息。",
+      "conditions": "具体合同由编译器、声明及调用点决定，不泛化 Win64 的 home space 或对齐。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-ABI32"
+      ]
+    },
+    {
+      "id": "WIN-PROBE",
+      "topic": "stack",
+      "layer": "Windows ABI",
+      "title": "大栈帧探测",
+      "rule": "MSVC 资料描述大固定栈帧涉及栈探测。",
+      "conditions": "公开 ABI 序言和 __chkstk 辅助例程页面采用不同口径，精确阈值和边界由工具链、版本、目标及配置核实。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-PROBE",
+        "W-PROBE2"
+      ]
+    },
+    {
+      "id": "WIN-HEAP",
+      "topic": "heap",
+      "layer": "Windows Heap API",
+      "title": "分配、对齐、重分配与释放",
+      "rule": "HeapAlloc 成功提供请求容量，对齐宏在 x86 为 8B、x64 为 16B。初始化取决于零化选项。HeapReAlloc 成功可能移址；通常失败保留原块，区分 in-place-only 等选项。HeapFree 对相应堆释放块，终止该次分配。",
+      "conditions": "堆内地址重复须区分分配代际，不从提交页状态推导块仍活跃。CRT 过对齐分配配对使用 _aligned_free。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-HEAP",
+        "W-HREAL",
+        "W-HFREE",
+        "W-ALIGN"
+      ]
+    },
+    {
+      "id": "WIN-FAULT",
+      "topic": "exceptions",
+      "layer": "Windows 异常",
+      "title": "EXCEPTION_RECORD 的访问参数",
+      "rule": "访问违例用 ExceptionInformation[0] 区分读、写和用户态 DEP（0/1/8），[1] 为目标地址。ExceptionAddress 是异常发生位置；in-page error 另携带底层状态。",
+      "conditions": "分类保留访问、保护页、对齐、入页失败与栈耗尽；不把每个硬件 #PF 直接映射成用户异常。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-EX",
+        "W-EXS",
+        "W-WS"
+      ]
+    },
+    {
+      "id": "WIN-GUARD",
+      "topic": "exceptions",
+      "layer": "Windows VM",
+      "title": "保护页为一次性告警",
+      "rule": "符合公开 PAGE_GUARD 语义的首次触碰触发保护页异常并清除 guard；不能与 PAGE_NOACCESS 组合。",
+      "conditions": "是否增长栈、调用是否由系统处理、是否捕获及续行取决于路径和环境。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-GUARD",
+        "W-THREAD"
+      ]
+    },
+    {
+      "id": "WIN-ATOM",
+      "topic": "memory_order",
+      "layer": "Windows API",
+      "title": "Interlocked 与普通访问",
+      "rule": "正确对齐的简单 32 位访问有平台文档所述原子性；64 位普通访问的文档保证按 Windows 位数区分。Interlocked 依各 API 合同保证原子读改写和相应顺序。",
+      "conditions": "独立核验 Interlocked 类函数的对齐和内存顺序；普通访问原子性不足以形成跨线程同步。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-ATOM",
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "C-PTR",
+      "topic": "pointers",
+      "layer": "C11 公开草案",
+      "title": "数组对象中的指针和转换",
+      "rule": "指针加减在关联数组对象内及 one-past 的范围内讨论，one-past 不可作解引用；指向对象的指针类型转换有对齐要求，整数与指针转换受实现规定及适用规则约束。",
+      "conditions": "用语言版本解释原程序；有效地址的数值上存在不等于源语言中拥有可解引用的指针。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "C-N1570",
+        "C-TS"
+      ]
+    },
+    {
+      "id": "C-ALIAS",
+      "topic": "aliasing",
+      "layer": "C11 公开草案",
+      "title": "有效类型、访问范围与别名",
+      "rule": "有效类型规则限制可用于访问存储值的左值类型，并含规定的聚合、字符类型等例外。可能别名、确定同一对象及字节区间重叠分别记录。",
+      "conditions": "C++ 类型可访问规则、LLVM IR TBAA/noalias、映射视图别名属于各自语义，需另取依据。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "C-N1570",
+        "CXX-N5008",
+        "L-IR",
+        "W-MAP"
+      ]
+    },
+    {
+      "id": "C-LIFE",
+      "topic": "lifetime",
+      "layer": "C/C++",
+      "title": "对象寿命与内存分配期",
+      "rule": "C 规则按存储期确定寿命，分配对象按分配 API 合同。C++ 一般需满足存储大小、对齐与初始化，并按析构、存储释放或重用等条件结束寿命；涉及子对象及透明替换时使用相应条款。",
+      "conditions": "同地址可先后承载多个对象；逻辑区间身份应包含分配代际。C++ 的隐式创建、透明替换和 launder 等细节未逐条建模。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "C-N1570",
+        "CXX-N5008",
+        "W-HFREE"
+      ]
+    },
+    {
+      "id": "LANG-ORDER",
+      "topic": "memory_order",
+      "layer": "C/C++ 源语言",
+      "title": "竞态与机器排序的层间对应",
+      "rule": "用语言定义的原子操作和同步来判断数据竞态及保证；C11 中已定义术语的数据竞态导致 UB。",
+      "conditions": "ISA 可出现的事件与语言允许的执行需要编译映射证明；本库未证明该映射。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "C-N1570",
+        "M-TSO",
+        "L-IR"
+      ]
+    },
+    {
+      "id": "LLVM-OBJ",
+      "topic": "lifetime",
+      "layer": "LLVM IR",
+      "title": "IR 的对象关联与寿命",
+      "rule": "访问通过与其地址范围关联的 pointer；按 LangRef 的 based-on 关系、地址空间、GEP/转换和标记解释。物件通常由分配到释放有效；标记外栈槽加载可生 poison，写入为 UB。",
+      "conditions": "poison/UB 有各自 IR 语义，与 Windows 实际异常分派和源语言对象语义分开。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "L-IR",
+        "M-ALM"
+      ]
+    },
+    {
+      "id": "ISA-BYTES",
+      "topic": "address_space",
+      "layer": "ISA",
+      "title": "小端字节与地址/操作数尺寸",
+      "rule": "IA-32/Intel 64 的多字节整数按小端次序排列；取址和被访问的数据宽度分别由模式与编码决定，64 位模式可使用以后一条指令地址为基准的 RIP 相对寻址。",
+      "conditions": "字节序只解决组合与拆分；读取或写入整个区间是否有效仍需权限及异常规则。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM1",
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "ISA-STACK",
+      "topic": "stack",
+      "layer": "ISA",
+      "title": "机器栈与调用返回",
+      "rule": "PUSH/POP、近 CALL/RET 产生隐式栈访问，按模式与指令规则处理栈指针和返回地址；影子栈由相关扩展另管。",
+      "conditions": "从机器操作不能推出 Win32/Win64 的调用约定、栈页扩展或语言对象存活。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "I-SDM1",
+        "I-SDM3",
+        "W-ABI64"
+      ]
+    },
+    {
+      "id": "CRT-REAL",
+      "topic": "heap",
+      "layer": "UCRT / C23 草案",
+      "title": "零大小重分配的合同差异",
+      "rule": "UCRT 文档规定非空旧块和请求大小零会释放并返回 NULL。C23 草案 N3096 给这组输入未定义行为。",
+      "conditions": "用语言版本与实际库合同分别建档；HeapReAlloc 有独立 Win32 合同。",
+      "coverage": "documented_within_scope",
+      "source_ids": [
+        "W-CRT",
+        "C-N3096",
+        "W-HREAL"
+      ]
+    }
+  ],
+  "models": [
+    {
+      "id": "x86-tso",
+      "name": "x86-TSO 与 herdtools7 7.59",
+      "layer": "ISA 并发",
+      "scope": "原论文普通回写内存并发；CAT 运行有限 litmus 的事件一致性；另有 mixed CAT。",
+      "evidence": "HOL4 的模型内等价和原论文有限硬件实验；当前检查固定 CAT 版本与文件字节。",
+      "limits": "页映射、异常、对象、系统内核、混合 CAT 的适用性是否继承原证明。",
+      "license": "herdtools7 CeCILL-B；论文和 HOL4 制品分别按上游条款引用。",
+      "source_ids": [
+        "M-TSO",
+        "M-TSO4",
+        "M-HERD",
+        "M-HERD1",
+        "M-HERD2"
+      ]
+    },
+    {
+      "id": "acl2-x86isa",
+      "name": "ACL2 X86ISA 8.7",
+      "layer": "ISA 功能与系统视图",
+      "scope": "字节内存访问、系统视图含 IA-32e 的页转换和保护；应用视图以线性地址接入已假定的系统服务。",
+      "evidence": "可执行定义与 ACL2 定理；对照固定源码和视图文档。TLB 另有条件性研究。",
+      "limits": "应用/系统视图抽象对应证明、目标 Windows 环境、所有 32 位系统分页条件及配置覆盖。",
+      "license": "以固定文件头为准，linear-memory.lisp 为 BSD-3-Clause 型。",
+      "source_ids": [
+        "M-ACL2",
+        "M-ACL2V",
+        "M-ACL2L",
+        "M-TLB"
+      ]
+    },
+    {
+      "id": "sail-acl2",
+      "name": "REMS Sail x86 from ACL2",
+      "layer": "ISA 翻译模型",
+      "scope": "从 ACL2 生成 Sail 可执行描述，可交叉阅读状态和规则。",
+      "evidence": "翻译日志与受限共模拟；文档说明验证使用 K 指令输入，比较 ACL2/Sail 寄存器状态。",
+      "limits": "共模拟未检查内存读写；两者同源，不能当成两套独立语义。",
+      "license": "翻译器 BSD-2-Clause，生成模型 BSD-3-Clause。",
+      "source_ids": [
+        "M-SAILA",
+        "M-ACL2"
+      ]
+    },
+    {
+      "id": "sail-shina",
+      "name": "Shina Sail x86",
+      "layer": "ISA 功能与系统建模",
+      "scope": "固定代码含多种分页模式、分段及异常/中断。适合按配置挑地址转换候选规则。",
+      "evidence": "预印本作者按 Intel SDM opcode 行报告 4043/4218，另有 Intel/AMD 差分与系统启动。已有本地 R5 补充证据仅为 61 条既有 SMT 义务的重放。",
+      "limits": "研究模型为单处理器；并发、CET、现代 Windows 用户态合同及完整异常都要独立核验。不能把论文统计当成旧 commit 的逐项认证。",
+      "license": "MIT。",
+      "source_ids": [
+        "M-SAILS",
+        "M-SAILP"
+      ]
+    },
+    {
+      "id": "k-x86",
+      "name": "K x86-64",
+      "layer": "ISA 用户级",
+      "scope": "Haswell 用户级指令的可执行规则，可作小端宽度和指令级成功路径异构对照。",
+      "evidence": "PLDI 2019 报告 3155 个变体、774 个助记符、超过 7000 个指令测试及 GCC torture。",
+      "limits": "弃用、AES、系统/并发指令等有排除项；无完整 Windows 分页及异常合同。复跑须匹配上游试验工具链。",
+      "license": "NCSA。",
+      "source_ids": [
+        "M-K",
+        "M-KP"
+      ]
+    },
+    {
+      "id": "compcert",
+      "name": "CompCert Memory 3.18",
+      "layer": "抽象对象内存",
+      "scope": "块+偏移、权限、对齐、分配/释放与内存注入。valid_access 检查整个半开字节范围，valid_block 仅标识曾分配的块。",
+      "evidence": "Coq/Rocq 定义与定理，适合以具体定理和前提为单位引用。",
+      "limits": "注入性质需另证双向关系、运行时字节对应、虚拟页保护和故障。",
+      "license": "common/ 含 Memory 另可用 LGPL-2.1-or-later；编译器其余部分按公布条款。",
+      "source_ids": [
+        "M-CC",
+        "M-CCL"
+      ]
+    },
+    {
+      "id": "cerberus",
+      "name": "Cerberus / C provenance research",
+      "layer": "C 抽象机",
+      "scope": "C11 大片段的可执行语义、来源/对象身份、寿命、未初始化以及 PVI/PNVI 变体。",
+      "evidence": "技术报告、可执行语义与有界分析，分开于 ISO/IEC TS 6010:2025 目录。",
+      "limits": "C++、MSVC 扩展、Windows 映射及正式 TS 全文待另核；有限运行不能替代语言条款或全称证明。",
+      "license": "主体 BSD-2-Clause，第三方例外按文件检查。",
+      "source_ids": [
+        "M-CER",
+        "M-CERP",
+        "C-TS"
+      ]
+    },
+    {
+      "id": "llvm-alive2",
+      "name": "LLVM 22.1 与 Alive2",
+      "layer": "LLVM IR",
+      "scope": "LangRef 定义 IR 内存，Alive2 对过程内变换作有界 SMT 翻译验证。",
+      "evidence": "固定 LangRef、上游源码及 PLDI/CAV 论文；适用时分开记录超时和资源界。",
+      "limits": "不支持过程间变换，不覆盖源语言到 IR、x86 分页、Windows API 或内核异常的对应证明。",
+      "license": "LLVM Apache-2.0 WITH LLVM-exception；Alive2 MIT。",
+      "source_ids": [
+        "L-IR",
+        "M-AL",
+        "M-ALP",
+        "M-ALM"
+      ]
+    },
+    {
+      "id": "intel-preview",
+      "name": "Intel 可执行 SDM 技术预览",
+      "layer": "ISA 文档/试验",
+      "scope": "由厂商维护的可执行规范预览供对照。",
+      "evidence": "厂商公告、范围限制。",
+      "limits": "正式依据仍是 SDM PDF。预览在异常、分页及模式覆盖有缺口。",
+      "license": "按预览站点 Notices/Disclaimers 使用。",
+      "source_ids": [
+        "M-PRE",
+        "I-SDM3"
+      ]
+    },
+    {
+      "id": "windows-adjacent",
+      "name": "Wine / ReactOS / win32metadata",
+      "layer": "Windows API 辅助",
+      "scope": "Wine VM 源码及兼容测试用于提取状态转换样例，ReactOS 用于独立实现对照，win32metadata 用于名称、签名及常量。",
+      "evidence": "固定版本源代码或元数据；Wine 倚赖宿主，ReactOS 目标和实现不同，元数据不陈述行为。",
+      "limits": "未发现可直接作为现代 Windows 全域内存及异常规则的开源可证明替代；敏感于版本和编译选项。",
+      "license": "Wine 所核 VM 文件 LGPL-2.1-or-later；ReactOS 所核文件 BSD 型；元数据工具 MIT，底层 SDK 使用 SDK 条款。",
+      "source_ids": [
+        "M-WINE",
+        "M-ROS",
+        "M-WINMD",
+        "W-ALLOC",
+        "W-PROT"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "G-CONFIG",
+      "topic": "address_space",
+      "state": "open",
+      "description": "缺少 AMD 3.44 厂商全文的逐段指纹核验；缺某一 Windows build 的 LA57 用户虚拟地址范围。",
+      "closure_evidence": "AMD PDF 200 和对应节；Windows 版本文档或版本绑定的系统观测。",
+      "related_source_ids": [
+        "I-AMD",
+        "I-AMD1",
+        "I-SDM3",
+        "W-LIMIT"
+      ]
+    },
+    {
+      "id": "G-PAGE",
+      "topic": "permissions",
+      "state": "open",
+      "description": "缺全面分页控制组合、页尺寸、TLB 失效、并发保护变化和 Windows API 到 ISA 权限的跨层对应。",
+      "closure_evidence": "固定 CPU 和 Windows 配置，逐规则核对，并给出页变更有效时序证据。",
+      "related_source_ids": [
+        "I-SDM3",
+        "W-PROT",
+        "M-TLB"
+      ]
+    },
+    {
+      "id": "G-MULTI",
+      "topic": "exceptions",
+      "state": "open",
+      "description": "缺逐指令跨页、多重候选故障优先级、部分读写及重启粒度，以及 #PF 等 CPU 事件到 SEH 的完整映射。",
+      "closure_evidence": "指令表与配置条件、独立比较及 Win32/Win64 版本化异常记录。",
+      "related_source_ids": [
+        "I-SDM3",
+        "W-EX",
+        "W-WS"
+      ]
+    },
+    {
+      "id": "G-ALIGN",
+      "topic": "alignment",
+      "state": "open",
+      "description": "缺目标指令族、flags、CPU 配置与对象过对齐组合的完整表；MSVC 栈探测阈值口径不一。",
+      "closure_evidence": "规则按编码及 CPU 规范建立；按工具链、目标及配置核对探测边界。",
+      "related_source_ids": [
+        "I-SDM3",
+        "I-MOV",
+        "W-ALIGN",
+        "W-PROBE",
+        "W-PROBE2"
+      ]
+    },
+    {
+      "id": "G-ORDER",
+      "topic": "memory_order",
+      "state": "open",
+      "description": "缺混合宽度、普通回写域以外的内存类型、非时序及页表变化的统一并发模型，缺 Windows 同步 API 和 C/C++ 到目标指令的映射证明。",
+      "closure_evidence": "分域指定模型和 litmus 判据，记录固定版本、编译条件和独立与形式验证范围。",
+      "related_source_ids": [
+        "M-TSO",
+        "M-HERD2",
+        "I-SDM3",
+        "W-ATOM",
+        "C-N1570"
+      ]
+    },
+    {
+      "id": "G-PTR",
+      "topic": "pointers",
+      "state": "open",
+      "description": "缺绑定具体编译器和语言版本的来源、整数往返、跨对象边界和 ABI 指针观测的统一对应。",
+      "closure_evidence": "读取适用语言/IR/编译器合同并给出跨层对应证明或明确未知。",
+      "related_source_ids": [
+        "C-N1570",
+        "C-TS",
+        "CXX-N5008",
+        "M-CERP",
+        "L-IR"
+      ]
+    },
+    {
+      "id": "G-ALIAS",
+      "topic": "aliasing",
+      "state": "open",
+      "description": "缺跨布局双向覆盖及生命周期内别名保持证明，缺 COW、重映射、外部写入/并发后的别名一致性全域验证。",
+      "closure_evidence": "分别绑定地址空间、后备身份、偏移、视图、权限和代际。验证区间重叠与双侧关系。",
+      "related_source_ids": [
+        "W-MAP",
+        "W-QUERY",
+        "M-CC",
+        "L-IR"
+      ]
+    },
+    {
+      "id": "G-STACK",
+      "topic": "stack",
+      "state": "open",
+      "description": "缺 Win32/Win64 非叶、可变帧、跨帧展开、用户异常分派、纤程/栈切换的完整规则。",
+      "closure_evidence": "锁定 ABI、栈探测条件、展开记录与分派平台，再逐项核对。",
+      "related_source_ids": [
+        "W-ABI32",
+        "W-ABI64",
+        "W-THREAD",
+        "W-PROBE"
+      ]
+    },
+    {
+      "id": "G-HEAP",
+      "topic": "heap",
+      "state": "open",
+      "description": "缺 WinHeap/UCRT 逐实现、并发、分配器内部状态和可观测失败组合。",
+      "closure_evidence": "确认实际分配器、版本与 API，保留旧块、成功迁移、回收及复用的各分支证据。",
+      "related_source_ids": [
+        "W-HEAP",
+        "W-HREAL",
+        "W-HFREE",
+        "W-CRT"
+      ]
+    },
+    {
+      "id": "G-LIFE",
+      "topic": "lifetime",
+      "state": "open",
+      "description": "缺 C++ 特殊对象创建/重用和 source→IR→机器之间生命周期一致性；ISO/IEC TS 6010:2025 未回读正式全文。",
+      "closure_evidence": "绑定语言版本和实现，读取适用产生规则和正式条款；区分 C 来源模型、Windows 分配记录与 IR 标记。",
+      "related_source_ids": [
+        "C-TS",
+        "CXX-N5008",
+        "C-N3096",
+        "L-IR",
+        "M-CER"
+      ]
+    }
+  ]
+}
