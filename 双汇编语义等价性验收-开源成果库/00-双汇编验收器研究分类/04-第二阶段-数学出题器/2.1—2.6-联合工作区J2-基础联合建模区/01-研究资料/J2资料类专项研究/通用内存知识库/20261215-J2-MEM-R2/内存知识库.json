@@ -1,0 +1,1173 @@
+{
+  "schema": "j2-memory-knowledge/2",
+  "round": "20261215-J2-MEM-R2",
+  "checked_on": "2026-12-15",
+  "language": "zh-CN",
+  "scope": "公开资料收集、整理与复核",
+  "target_modeling": false,
+  "local_semantic_runs": 0,
+  "base_commit": "a2a4de268a092d6ccfff7ec481280b37ff8ae78d",
+  "source_index": "原始资料索引.json",
+  "test_index": "测试工件索引.tsv",
+  "gap_index": "缺口清单.json",
+  "layers": {
+    "isa_access": "ISA 地址形成、分页、访问及异常",
+    "isa_order": "ISA 并发模型与内存顺序",
+    "os_vm": "操作系统虚拟内存与 API 合同",
+    "source_language": "源语言抽象机",
+    "compiler_ir": "编译器中间表示",
+    "compiler_block": "编译器机制化块存储语义",
+    "proof_logic": "程序逻辑及其示例操作语言",
+    "kernel_order": "内核并发合同",
+    "test_evidence": "工具及测试证据"
+  },
+  "topics": {
+    "address": "地址",
+    "paging": "分页",
+    "permission": "权限",
+    "alignment": "对齐",
+    "alias": "别名",
+    "lifetime": "对象生命周期",
+    "atomic": "原子操作",
+    "order": "内存顺序",
+    "exception": "异常行为"
+  },
+  "knowledge": [
+    {
+      "id": "ISA-01",
+      "layer": "isa_access",
+      "topics": [
+        "address"
+      ],
+      "statement": "一般内存操作先求有效地址；在 64 位模式下 FS/GS 基址仍可参与线性地址计算，LEA 写回的是有效地址。",
+      "applies_when": "按指令和地址尺寸区分有效地址、线性地址及物理地址。",
+      "limits": "LEA 测例无法为同一数值的解引用、地址翻译或访问权限作证。",
+      "evidence": [
+        {
+          "source_id": "SDMALL",
+          "locator": "Vol.1 §3.3、64-bit Mode Memory Addressing / Vol.2 LEA"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-02",
+      "layer": "isa_access",
+      "topics": [
+        "address",
+        "paging"
+      ],
+      "statement": "启用四级分页时规范性按位 47 扩展，启用五级分页时按位 56 扩展。",
+      "applies_when": "限 Intel 64 对应分页模式的规范线性地址。",
+      "limits": "还需另查线性地址掩码等扩展及操作系统用户地址上限。",
+      "evidence": [
+        {
+          "source_id": "SDM3",
+          "locator": "5.1.1、5.5"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-03",
+      "layer": "isa_access",
+      "topics": [
+        "paging",
+        "address"
+      ],
+      "statement": "IA-32e 普通分页遍历可在不同层级形成映射，从而支持 4 KiB、2 MiB 和受能力约束的 1 GiB 页。",
+      "applies_when": "页大小依赖表项、模式和处理器能力。",
+      "limits": "同一虚拟地址的映射身份还取决于地址空间及时间。",
+      "evidence": [
+        {
+          "source_id": "SDM3",
+          "locator": "5.5.2、表5-15至5-20"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-04",
+      "layer": "isa_access",
+      "topics": [
+        "paging",
+        "permission",
+        "exception"
+      ],
+      "statement": "页面访问检查沿遍历路径结合 U/S、R/W 和执行禁用等控制，故障信息区分缺页、保护违规与保留位等原因。",
+      "applies_when": "需分别代入读、写、取指以及当前特权级和控制位。",
+      "limits": "Windows API 的 PAGE_* 常量属于平台合同。",
+      "evidence": [
+        {
+          "source_id": "SDM3",
+          "locator": "5.6、5.7"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-05",
+      "layer": "isa_access",
+      "topics": [
+        "paging",
+        "permission",
+        "order"
+      ],
+      "statement": "TLB 及分页结构缓存可保留修改前的翻译或属性，页表写入后的生效依赖适当的失效操作及范围。",
+      "applies_when": "按 PCID、全局映射和逻辑处理器范围核对。",
+      "limits": "普通内存 fence 证据无法单独确定页表翻译生效时序。",
+      "evidence": [
+        {
+          "source_id": "SDM3",
+          "locator": "5.10.2–5.10.4"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-06",
+      "layer": "isa_access",
+      "topics": [
+        "alignment",
+        "exception"
+      ],
+      "statement": "一般对齐检查受 CPL、CR0.AM、RFLAGS.AC 等条件约束；MOVAPS 和 MOVUPS 的操作数对齐合同另外规定。",
+      "applies_when": "区分一般对齐检查与逐指令强制对齐。",
+      "limits": "对齐通过仍需独立检查可达页和权限。",
+      "evidence": [
+        {
+          "source_id": "SDMALL",
+          "locator": "Vol.3A Checking Alignment / 异常向量17"
+        },
+        {
+          "source_id": "SDMALL",
+          "locator": "Vol.2 MOVAPS/MOVUPS"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-07",
+      "layer": "isa_access",
+      "topics": [
+        "atomic",
+        "alignment"
+      ],
+      "statement": "Intel 保证的普通加载和存储原子性按宽度、对齐、缓存线、内存类型和处理器能力分条列出；若干 AVX 128 位对齐传送另有编码条件。",
+      "applies_when": "保证限定于对应指令、边界和所列处理器。",
+      "limits": "跨线、跨页和任意宽度仍须逐条件查证。",
+      "evidence": [
+        {
+          "source_id": "SDMALL",
+          "locator": "Vol.3A §11.1.1"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-08",
+      "layer": "isa_access",
+      "topics": [
+        "atomic",
+        "order",
+        "exception"
+      ],
+      "statement": "LOCK 为允许的内存读改写指令提供锁定语义，带内存操作数的 XCHG 自动使用锁定协议。",
+      "applies_when": "按具体指令形式及内存操作数查验，考虑配置相关异常。",
+      "limits": "单条锁定 RMW 与把多条普通访问排在一起属于不同操作。",
+      "evidence": [
+        {
+          "source_id": "SDMALL",
+          "locator": "Vol.2 LOCK、XCHG / Vol.3A §11.1–11.2"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-09",
+      "layer": "isa_access",
+      "topics": [
+        "exception",
+        "address",
+        "paging"
+      ],
+      "statement": "规范性、分页和对齐有不同异常路径；页错误有地址与错误码，栈相关非规范地址另查 #SS。",
+      "applies_when": "异常分类须绑定当前模式、访问形式和实际故障。",
+      "limits": "同一指令可能有多个候选故障，需逐指令另查优先级。",
+      "evidence": [
+        {
+          "source_id": "SDM3",
+          "locator": "第7章异常向量12、13、14、17"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "ISA-10",
+      "layer": "isa_access",
+      "topics": [
+        "exception",
+        "lifetime"
+      ],
+      "statement": "可重复字符串指令在中断或异常时保存足以从对应迭代恢复的进度。",
+      "applies_when": "规则针对 REP 字符串指令及手册列明的恢复状态。",
+      "limits": "跨页存储和其他指令的部分完成需分别取证。",
+      "evidence": [
+        {
+          "source_id": "SDMALL",
+          "locator": "Vol.2 REP/REPE/REPZ/REPNE/REPNZ"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CON-01",
+      "layer": "isa_order",
+      "topics": [
+        "order"
+      ],
+      "statement": "经典 x86-TSO 可用每线程 FIFO 写缓冲描述，同地址读可转发本线程最近缓冲写，跨地址 Store→Load 可产生 SB 行为。",
+      "applies_when": "论文限定典型一致回写内存及其排除条件。",
+      "limits": "混合宽度、未对齐、非时序操作、异常和页表活动需其他证据。",
+      "evidence": [
+        {
+          "source_id": "X-PAPER",
+          "locator": "§2–3"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CON-02",
+      "layer": "isa_order",
+      "topics": [
+        "order",
+        "atomic"
+      ],
+      "statement": "固定版非混合 CAT 分别检查同址一致性、RMW 原子性及全局顺序约束。",
+      "applies_when": "只对固定 CAT、事件生成器、选项和有限输入解释。",
+      "limits": "数学 x86-TSO、教程 CAT 与此实现需保留各自版本。",
+      "evidence": [
+        {
+          "source_id": "H-TSO",
+          "locator": "acyclic ghb、empty rmw"
+        },
+        {
+          "source_id": "H-FENCES",
+          "locator": "mfence"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CON-03",
+      "layer": "isa_order",
+      "topics": [
+        "order",
+        "alias",
+        "atomic"
+      ],
+      "statement": "混合宽度 CAT 的约束使用同指令分解事件关系及局部顺序；输入宽度和接触字节需由前端与模型配套解释。",
+      "applies_when": "固定 x86_64 前端以及混合模式。",
+      "limits": "模型文件的存在无法说明对跨页、故障或全部指令已验证。",
+      "evidence": [
+        {
+          "source_id": "H-MIX",
+          "locator": "si、lob、ob、internal、atomic"
+        },
+        {
+          "source_id": "H-SEM",
+          "locator": "X86_64 事件生成"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CON-04",
+      "layer": "isa_order",
+      "topics": [
+        "order"
+      ],
+      "statement": "Raad 等对 WB、WT、WC、UC 和非时序存储提供专门模型、测试及多机器日志。",
+      "applies_when": "仅按论文版本、已列硬件配置和模型参数引用。",
+      "limits": "硬件未出现某结果属于有限采样，其许可性仍由相应模型判定。",
+      "evidence": [
+        {
+          "source_id": "X-MTYPE",
+          "locator": "Comparing hardware / Specific experiments"
+        },
+        {
+          "source_id": "X-MREPRO",
+          "locator": "Main experiment"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CON-05",
+      "layer": "isa_order",
+      "topics": [
+        "order"
+      ],
+      "statement": "Intel 对普通访问、锁定指令和 fence 有各自顺序规则。",
+      "applies_when": "按内存类型以及普通、非时序、缓存控制等指令种类适用。",
+      "limits": "把一致性、单次访问原子性和不同地址的全局顺序分别断言。",
+      "evidence": [
+        {
+          "source_id": "SDMALL",
+          "locator": "Vol.3A §11.2.3–11.2.5 / Vol.2 MFENCE"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CON-06",
+      "layer": "isa_order",
+      "topics": [
+        "order"
+      ],
+      "statement": "同一 herd 框架可装载 AArch64 模型，但其关系定义和屏障分类来自该架构及其依赖。",
+      "applies_when": "仅作工具与 ISA 解耦的对照，未纳入本轮 x86 结论。",
+      "limits": "不得把 AArch64 的依赖或屏障条件用作 x86 判据。",
+      "evidence": [
+        {
+          "source_id": "H-A64",
+          "locator": "文件首部 include 及 ob 一致性约束"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "TOOL-01",
+      "layer": "test_evidence",
+      "topics": [
+        "order"
+      ],
+      "statement": "herd7 按模型筛选候选执行，litmus7 运行机器实验，diy7 生成测试。",
+      "applies_when": "记录工具版本、方言、CAT 依赖、选项和结果类型。",
+      "limits": "生成器产物、预期结果与硬件观测需保留各自证据身份。",
+      "evidence": [
+        {
+          "source_id": "H-README",
+          "locator": "工具列表"
+        },
+        {
+          "source_id": "H-MAN",
+          "locator": "§14、§16"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "TOOL-02",
+      "layer": "test_evidence",
+      "topics": [
+        "order"
+      ],
+      "statement": "上游教程的 SC 示例对 SB 双零报告 Never；暂定 tso-00.cat 示例有 1 个满足者和 3 个不满足者。教程随后以带本地转发的变种说明该暂定模型过强。",
+      "applies_when": "为历史教程结果，固定本轮 CAT 的重新运行仍待核。",
+      "limits": "输出开头的 Allowed 与最终条件被满足属于不同字段。",
+      "evidence": [
+        {
+          "source_id": "H-MAN",
+          "locator": "§14.1–14.2 Observation SB"
+        }
+      ],
+      "evidence_kind": "upstream_tutorial_model_output"
+    },
+    {
+      "id": "TOOL-03",
+      "layer": "test_evidence",
+      "topics": [
+        "order"
+      ],
+      "statement": "独立 x86 litmus 语料主要覆盖 load、store、mfence，使用 diy 系列生成。",
+      "applies_when": "以固定 Git 树路径及 blob 身份为目录分母。",
+      "limits": "同名或同族变体需分别保留路径，目录登记不表示硬件验证。",
+      "evidence": [
+        {
+          "source_id": "X-README",
+          "locator": "范围和生成方式"
+        },
+        {
+          "source_id": "X-LIC",
+          "locator": "BSD 2-Clause"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "TOOL-04",
+      "layer": "test_evidence",
+      "topics": [
+        "order",
+        "atomic"
+      ],
+      "statement": "herd 自带指令回归的 .expected 是配套预期文本，其身份可随用例共固定。",
+      "applies_when": "本轮只登记与复核选取的上游输入和预期。",
+      "limits": "预期输出、观测日志与实验重复次数分别记录。",
+      "evidence": [
+        {
+          "source_id": "H-SEM",
+          "locator": "事件语义"
+        },
+        {
+          "source_id": "H-README",
+          "locator": "herd7、litmus7"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "OS-01",
+      "layer": "os_vm",
+      "topics": [
+        "address",
+        "paging",
+        "lifetime"
+      ],
+      "statement": "VirtualAlloc 区分地址范围保留与提交，提交承诺后台存储并保证初次访问读零，物理页通常在访问时分配。",
+      "applies_when": "限 API 的有关分配标志与合同。",
+      "limits": "提交状态、进程可访问性和当前常驻状态分别判断。",
+      "evidence": [
+        {
+          "source_id": "WIN-VA",
+          "locator": "MEM_RESERVE、MEM_COMMIT"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "OS-02",
+      "layer": "os_vm",
+      "topics": [
+        "paging",
+        "permission"
+      ],
+      "statement": "VirtualProtect 修改已提交页面的访问保护，跨页字节范围涉及所有接触页，范围须位于同一保留区。",
+      "applies_when": "按 API 所列保留与提交前提及参数解释。",
+      "limits": "写入代码后另有指令缓存一致性的 API 合同。",
+      "evidence": [
+        {
+          "source_id": "WIN-PROT",
+          "locator": "Parameters / Remarks"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "OS-03",
+      "layer": "os_vm",
+      "topics": [
+        "alias",
+        "permission",
+        "lifetime"
+      ],
+      "statement": "同一映射对象的视图可引用共同后备内容；FILE_MAP_COPY 的首次写入产生进程私有页。",
+      "applies_when": "远程文件及与 ReadFile/WriteFile 的一致性按该 API 限制处理。",
+      "limits": "两个虚拟地址的数值比较无法独立判定视图写入是否互相可见。",
+      "evidence": [
+        {
+          "source_id": "WIN-MAP",
+          "locator": "FILE_MAP_COPY / Remarks"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "OS-04",
+      "layer": "os_vm",
+      "topics": [
+        "exception",
+        "permission"
+      ],
+      "statement": "保护页是一次性访问告警；Windows 异常记录用参数表达访问类别与地址。",
+      "applies_when": "区分 STATUS_GUARD_PAGE_VIOLATION、访问违例和页内错误。",
+      "limits": "CPU #PF 错误位无法直接作为 Windows 异常记录解释。",
+      "evidence": [
+        {
+          "source_id": "WIN-GUARD",
+          "locator": "Guard Page semantics"
+        },
+        {
+          "source_id": "WIN-EX",
+          "locator": "ExceptionInformation"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "OS-05",
+      "layer": "os_vm",
+      "topics": [
+        "atomic",
+        "order",
+        "alignment"
+      ],
+      "statement": "InterlockedCompareExchange 的 LONG 目标要求 32 位对齐，所列函数提供完整内存屏障。",
+      "applies_when": "限所引 API 变体、类型和合同。",
+      "limits": "Acquire、Release、NoFence 或其他宽度变体需各自查证。",
+      "evidence": [
+        {
+          "source_id": "WIN-LOCK",
+          "locator": "Remarks"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "C-01",
+      "layer": "source_language",
+      "topics": [
+        "address",
+        "alias"
+      ],
+      "statement": "指针加减按数组对象或视同单元素数组的对象定义；尾后一位置可参与许可的运算，解引用仍要求对象内元素。",
+      "applies_when": "限该 C 委员会草案及其实现定义的转换。",
+      "limits": "整数地址可算不等于指针可被合法解引用。",
+      "evidence": [
+        {
+          "source_id": "C11",
+          "locator": "6.5.6 ¶7–8、6.3.2.3"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "C-02",
+      "layer": "source_language",
+      "topics": [
+        "alias",
+        "lifetime"
+      ],
+      "statement": "对象有效类型决定允许的访问类型，字符类型访问有特例；无声明类型的分配对象另有确立有效类型的规则。",
+      "applies_when": "按声明对象、写入和复制路径区分。",
+      "limits": "C 有效类型与操作系统页保护和 LLVM 指针关联分别取证。",
+      "evidence": [
+        {
+          "source_id": "C11",
+          "locator": "6.5 ¶6–7、6.2.6.1"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "C-03",
+      "layer": "source_language",
+      "topics": [
+        "lifetime",
+        "exception"
+      ],
+      "statement": "对象在寿命内有存储；在寿命外引用对象属于未定义行为，指向对象或尾后的指针值有失效规则。",
+      "applies_when": "限所引标准草案及分配接口前提。",
+      "limits": "语言未定义行为无法推出某个确定硬件或系统异常。",
+      "evidence": [
+        {
+          "source_id": "C11",
+          "locator": "6.2.4 ¶2、7.22.3"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "C-04",
+      "layer": "source_language",
+      "topics": [
+        "alignment"
+      ],
+      "statement": "对象类型规定对齐要求，分配函数对基本对齐有合同，扩展对齐还依赖实现和所用接口。",
+      "applies_when": "核对类型、实现和分配路径。",
+      "limits": "处理器能完成未对齐访问也不能免除语言对齐前提。",
+      "evidence": [
+        {
+          "source_id": "C11",
+          "locator": "6.2.8、7.22.3、7.22.3.1"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "C-05",
+      "layer": "source_language",
+      "topics": [
+        "atomic",
+        "order"
+      ],
+      "statement": "relaxed 原子操作仍受原子性及对象修改顺序约束；release/acquire 经读到相应 release sequence 才建立所述同步。",
+      "applies_when": "限同一原子对象与该版本 release-sequence 规则。",
+      "limits": "线程分别出现 release 与 acquire 仅提供候选同步。",
+      "evidence": [
+        {
+          "source_id": "C11",
+          "locator": "5.1.2.4、7.17.3"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "C-06",
+      "layer": "source_language",
+      "topics": [
+        "atomic",
+        "order",
+        "exception"
+      ],
+      "statement": "数据竞争使执行落出该 C 合同，seq_cst 有额外顺序；compare_exchange 的成功和失败顺序分开约束。",
+      "applies_when": "涉及冲突、线程、原子性和 happens-before 的定义。",
+      "limits": "失败顺序、普通读写或 volatile 均不能直接映射为某条 CPU fence。",
+      "evidence": [
+        {
+          "source_id": "C11",
+          "locator": "5.1.2.4 ¶25、7.17.3、7.17.7.4"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "C-07",
+      "layer": "source_language",
+      "topics": [
+        "address",
+        "alias",
+        "lifetime"
+      ],
+      "statement": "WG14 N3057 提供来源感知的对象与存储实例术语，可用于建立整数转换和分配复用的补证问题。",
+      "applies_when": "草案独立登记，采用与实现支持仍需确认。",
+      "limits": "与 N1570、LLVM 或 CompCert 之间没有自动对应。",
+      "evidence": [
+        {
+          "source_id": "C-PNVI",
+          "locator": "第4–6章 storage instance、provenance"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "LLVM-01",
+      "layer": "compiler_ir",
+      "topics": [
+        "address",
+        "alias",
+        "lifetime"
+      ],
+      "statement": "对象寿命和指针 based-on 关联构成 IR 访问条件。栈对象的 lifetime intrinsics 有专门语义。",
+      "applies_when": "限 LLVM 18.1.8，按对象和指令操作区分。",
+      "limits": "纯指针计算与真正访存不同，逐项看失活语义。",
+      "evidence": [
+        {
+          "source_id": "LLVM",
+          "locator": "Object Lifetime"
+        },
+        {
+          "source_id": "LLVM",
+          "locator": "Pointer Aliasing Rules"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "LLVM-02",
+      "layer": "compiler_ir",
+      "topics": [
+        "alignment",
+        "exception",
+        "lifetime"
+      ],
+      "statement": "load/store 的对齐声明和失活对象访问受 IR 合同约束；18.1.8 的 Object Lifetime 将通常的失活对象访存归为未定义行为。",
+      "applies_when": "区分声明对齐、默认对齐和对应对象情形。",
+      "limits": "IR 的 poison、UB 或语义前提不能直接解释成 #AC 或 #PF。",
+      "evidence": [
+        {
+          "source_id": "LLVM",
+          "locator": "Object Lifetime"
+        },
+        {
+          "source_id": "LLVM",
+          "locator": "load Instruction"
+        },
+        {
+          "source_id": "LLVM",
+          "locator": "store Instruction"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "LLVM-03",
+      "layer": "compiler_ir",
+      "topics": [
+        "atomic",
+        "order"
+      ],
+      "statement": "LLVM 原子操作有 ordering 与同步范围，cmpxchg、atomicrmw、fence 各有操作约束。",
+      "applies_when": "核对具体指令、syncscope 及版本。",
+      "limits": "语言到 IR 再到 ISA 的 lowering 需单独验证。",
+      "evidence": [
+        {
+          "source_id": "LLVM",
+          "locator": "Memory Model for Concurrent Operations"
+        },
+        {
+          "source_id": "LLVM",
+          "locator": "Atomic Memory Ordering Constraints"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CC-01",
+      "layer": "compiler_block",
+      "topics": [
+        "address",
+        "alias"
+      ],
+      "statement": "CompCert 的指针由块身份和目标指针偏移组成，loadv 在 Vptr 分支取无符号偏移再访问块。",
+      "applies_when": "限固定 CompCert 3.16 动态语义。",
+      "limits": "块编号与分页物理地址或 Windows 句柄各有独立身份。",
+      "evidence": [
+        {
+          "source_id": "CC-VAL",
+          "locator": "Vptr、meminj"
+        },
+        {
+          "source_id": "CC-MEM",
+          "locator": "loadv"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CC-02",
+      "layer": "compiler_block",
+      "topics": [
+        "permission",
+        "alignment"
+      ],
+      "statement": "有效访问要求所覆盖半开字节区间具备当前权限，且偏移满足块访问粒度的对齐条件。",
+      "applies_when": "按 size_chunk、align_chunk 及 Readable/Writable 分开检查。",
+      "limits": "Cur/Max 是 CompCert 权限维度，不能用 R/W/X 或 Iris 资源代替。",
+      "evidence": [
+        {
+          "source_id": "CC-MEM",
+          "locator": "range_perm、valid_access、load、store"
+        },
+        {
+          "source_id": "CC-TYPE",
+          "locator": "permission、perm_kind"
+        },
+        {
+          "source_id": "CC-DATA",
+          "locator": "size_chunk、align_chunk"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CC-03",
+      "layer": "compiler_block",
+      "topics": [
+        "lifetime",
+        "permission"
+      ],
+      "statement": "alloc 提供新块；成功 free 移除给定区间权限并保持 nextblock，因而 valid_block 仍成立。",
+      "applies_when": "部分区间释放与整个对象均按传入范围判定。",
+      "limits": "valid_block 不能作为可读、可写或尚未释放的依据。",
+      "evidence": [
+        {
+          "source_id": "CC-MEM",
+          "locator": "alloc、free、valid_block_free_1"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CC-04",
+      "layer": "compiler_block",
+      "topics": [
+        "alias",
+        "lifetime"
+      ],
+      "statement": "内存注入对已映射块建立目标块和偏移关系，附带对允许别名与范围的约束。",
+      "applies_when": "注入的假设及方向须从所用定理单独读取。",
+      "limits": "两个源块映入同一目标块不自动意味着有效区间重叠。",
+      "evidence": [
+        {
+          "source_id": "CC-MEM",
+          "locator": "Record mem_inj、Record inject'、mi_no_overlap"
+        },
+        {
+          "source_id": "CC-VAL",
+          "locator": "meminj、Val.inject"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "CC-05",
+      "layer": "compiler_block",
+      "topics": [
+        "exception",
+        "permission"
+      ],
+      "statement": "失败的模型访问以 option None 返回，汇编语义通过相应分支处理。",
+      "applies_when": "从 Memory.v 原语追到该 x86 Asm.v 的调用语义。",
+      "limits": "None 是抽象语义失败，硬件异常号、错误码和平台暴露需其他来源。",
+      "evidence": [
+        {
+          "source_id": "CC-MEM",
+          "locator": "load、loadv、store、free"
+        },
+        {
+          "source_id": "CC-ASM",
+          "locator": "exec_load、exec_store"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "IR-01",
+      "layer": "proof_logic",
+      "topics": [
+        "address",
+        "lifetime"
+      ],
+      "statement": "HeapLang 的物理状态使用抽象位置和值，分配要求未出现的位置（外层 None），释放保留键并将其中的值标为空（内层 None）。该分配规则不会重用已释放位置。",
+      "applies_when": "限 Iris 4.3.0 所带语言；其自身 location 粒度。",
+      "limits": "不存在由此自动得到的 OS 页地址或分配器复用规则。",
+      "evidence": [
+        {
+          "source_id": "IR-LANG",
+          "locator": "state、AllocNS、FreeS、LoadS"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "IR-02",
+      "layer": "proof_logic",
+      "topics": [
+        "permission",
+        "alias"
+      ],
+      "statement": "points-to 的分数和独占条件控制推理中可用的读写资源。",
+      "applies_when": "仅对给定逻辑实例和引理前提。",
+      "limits": "逻辑份额与机器权限位或 CompCert Cur/Max 分别解释。",
+      "evidence": [
+        {
+          "source_id": "IR-HEAP",
+          "locator": "gen_heap_valid、pointsto"
+        },
+        {
+          "source_id": "IR-PRIM",
+          "locator": "wp_load、wp_store、wp_free"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "IR-03",
+      "layer": "proof_logic",
+      "topics": [
+        "atomic",
+        "order"
+      ],
+      "statement": "HeapLang 把 CAS、FAA 表达为原语小步，CAS 的成功和失败有各自堆更新分支。",
+      "applies_when": "依赖 HeapLang 值及安全比较条件。",
+      "limits": "单步原子性证据无法推出 x86 存储缓冲、缓存线或编译映射行为。",
+      "evidence": [
+        {
+          "source_id": "IR-LANG",
+          "locator": "CmpXchgS、FaaS"
+        },
+        {
+          "source_id": "IR-PRIM",
+          "locator": "wp_cmpxchg_suc、wp_cmpxchg_fail"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "IR-04",
+      "layer": "proof_logic",
+      "topics": [
+        "atomic",
+        "order"
+      ],
+      "statement": "逻辑原子合同通过资源与原子更新接口描述客户端可见效果，适用于其所依附语言及规范。",
+      "applies_when": "区分原语步的物理原子性与封装操作的逻辑原子规范。",
+      "limits": "框架可用于不同语言，采用弱内存时须给出专门语言及逻辑实例。",
+      "evidence": [
+        {
+          "source_id": "IR-AT",
+          "locator": "atomic_wp、逻辑原子三元组记法"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "IR-05",
+      "layer": "proof_logic",
+      "topics": [
+        "exception",
+        "lifetime"
+      ],
+      "statement": "释放后的抽象位置不满足加载和存储步规则的活值前提。",
+      "applies_when": "讨论该语言局部步可用性与所用 WP 安全条件。",
+      "limits": "此情况无法推出 CPU exception 或 Windows SEH。",
+      "evidence": [
+        {
+          "source_id": "IR-LANG",
+          "locator": "FreeS、LoadS、StoreS"
+        },
+        {
+          "source_id": "IR-PRIM",
+          "locator": "wp_free"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "LK-01",
+      "layer": "kernel_order",
+      "topics": [
+        "atomic",
+        "order"
+      ],
+      "statement": "LKMM 对 Linux 内核标记访问和屏障建立允许执行规则。",
+      "applies_when": "按固定 Linux v6.12 工件，采用对应 C 子语言和 herd 配置。",
+      "limits": "READ_ONCE 等内核 API 的用途不同于 C11 atomic 或 Windows Interlocked。",
+      "evidence": [
+        {
+          "source_id": "LK-MOD",
+          "locator": "一致性及屏障关系"
+        },
+        {
+          "source_id": "LK-BELL",
+          "locator": "事件注记"
+        },
+        {
+          "source_id": "LK-DOC",
+          "locator": "标记访问与屏障"
+        }
+      ],
+      "evidence_kind": "documentary"
+    },
+    {
+      "id": "LK-02",
+      "layer": "kernel_order",
+      "topics": [
+        "order",
+        "alias"
+      ],
+      "statement": "内核地址、数据和控制依赖分别影响模型的顺序条件，标记访问及屏障需按具体测试组合取证。",
+      "applies_when": "限 Linux 内核模型输入定义和该版模型。",
+      "limits": "依赖关系源码证据无法直接代替目标 ISA 的指令级验证。",
+      "evidence": [
+        {
+          "source_id": "LK-DOC",
+          "locator": "Access Marking、dependencies"
+        },
+        {
+          "source_id": "LK-CFG",
+          "locator": "模型和检查设置"
+        }
+      ],
+      "evidence_kind": "documentary"
+    }
+  ],
+  "models": [
+    {
+      "id": "MD-01",
+      "title": "Intel SDM",
+      "layer": "isa_access",
+      "kind": "规范手册",
+      "scope": "有效地址、分页、权限、对齐、异常、原子与顺序分条查询",
+      "limits": "指定 Intel 模式、配置与指令；Windows 合同和编译器对象由独立资料处理",
+      "source_ids": [
+        "SDM3",
+        "SDMALL"
+      ]
+    },
+    {
+      "id": "MD-02",
+      "title": "Sewell 等 x86-TSO",
+      "layer": "isa_order",
+      "kind": "论文形式模型",
+      "scope": "一致写回内存中的并发可见行为，涵盖局部写缓冲、屏障与锁定",
+      "limits": "论文所列对混合宽度、未对齐、异常和其他操作的排除条件",
+      "source_ids": [
+        "X-PAPER"
+      ]
+    },
+    {
+      "id": "MD-03",
+      "title": "herdtools7 SC",
+      "layer": "isa_order",
+      "kind": "CAT 模型",
+      "scope": "有限测试的顺序一致性对照",
+      "limits": "绑定事件生成器、CAT 依赖及选项",
+      "source_ids": [
+        "H-SC",
+        "H-MAN"
+      ]
+    },
+    {
+      "id": "MD-04",
+      "title": "herdtools7 x86tso.cat",
+      "layer": "isa_order",
+      "kind": "CAT 模型",
+      "scope": "非混合宽度输入的顺序和 RMW 检查",
+      "limits": "x86 前端及模型包括的事件范围",
+      "source_ids": [
+        "H-TSO",
+        "H-CO",
+        "H-FENCES",
+        "H-FILTERS"
+      ]
+    },
+    {
+      "id": "MD-05",
+      "title": "herdtools7 x86tso-mixed.cat",
+      "layer": "isa_order",
+      "kind": "CAT 模型",
+      "scope": "字节/事件分解下的 x86 混合宽度顺序约束",
+      "limits": "绑定同一固定版本的 x86_64 前端和混合选项，逐项检查所支持访问",
+      "source_ids": [
+        "H-MIX",
+        "H-CATMIX",
+        "H-SEM"
+      ]
+    },
+    {
+      "id": "MD-06",
+      "title": "Raad 等 x86 memory types",
+      "layer": "isa_order",
+      "kind": "论文 CAT 与历史证据",
+      "scope": "内存类型、非时序和论文已列对照",
+      "limits": "论文模型及实验平台；实机未观测的行为留在其许可集语境",
+      "source_ids": [
+        "X-MTYPE",
+        "X-NCAT",
+        "X-HWLOG"
+      ]
+    },
+    {
+      "id": "MD-07",
+      "title": "herdtools7 AArch64",
+      "layer": "isa_order",
+      "kind": "CAT 模型入口",
+      "scope": "工具跨架构复用的对照",
+      "limits": "AArch64 独立架构及依赖，本轮仅入口定位",
+      "source_ids": [
+        "H-A64"
+      ]
+    },
+    {
+      "id": "MD-08",
+      "title": "herd7 / litmus7 / diy7",
+      "layer": "test_evidence",
+      "kind": "工具套件",
+      "scope": "模型筛选、机器采样、程序生成",
+      "limits": "三类活动各需版本、输入和输出证据",
+      "source_ids": [
+        "H-README",
+        "H-MAN"
+      ]
+    },
+    {
+      "id": "MD-09",
+      "title": "litmus-tests-x86",
+      "layer": "test_evidence",
+      "kind": "测试数据库",
+      "scope": "x86 普通存取与 mfence 有限并发模式",
+      "limits": "作者固定仓库测试输入，索引覆盖按路径计算",
+      "source_ids": [
+        "X-README",
+        "X-LIC",
+        "X-LIST"
+      ]
+    },
+    {
+      "id": "MD-10",
+      "title": "CompCert Memory 3.16",
+      "layer": "compiler_block",
+      "kind": "机制化语义",
+      "scope": "块地址、区间权限、存取、分配、释放与内存注入",
+      "limits": "固定源码与定理前提，平行 ISA 与 OS 规则另查",
+      "source_ids": [
+        "CC-MEM",
+        "CC-TYPE",
+        "CC-DATA",
+        "CC-VAL",
+        "CC-ASM"
+      ]
+    },
+    {
+      "id": "MD-11",
+      "title": "Iris HeapLang 4.3.0",
+      "layer": "proof_logic",
+      "kind": "操作语言及证明库",
+      "scope": "分配、释放、共享堆资源、CAS 及逻辑原子规范",
+      "limits": "绑定 HeapLang 语义、逻辑实例和 WP 前提",
+      "source_ids": [
+        "IR-LANG",
+        "IR-PRIM",
+        "IR-HEAP",
+        "IR-AT"
+      ]
+    },
+    {
+      "id": "MD-12",
+      "title": "LLVM IR 18.1.8",
+      "layer": "compiler_ir",
+      "kind": "IR 规范",
+      "scope": "对象关联、寿命、对齐与 IR 并发",
+      "limits": "LLVM 18.1.8 的目标布局、指令和 syncscope",
+      "source_ids": [
+        "LLVM"
+      ]
+    },
+    {
+      "id": "MD-13",
+      "title": "WG14 N1570 / N3057",
+      "layer": "source_language",
+      "kind": "不同标准草案",
+      "scope": "C 的存储期、类型别名、原子与来源术语",
+      "limits": "两份草案的版本和采用情况分开判断",
+      "source_ids": [
+        "C11",
+        "C-PNVI"
+      ]
+    },
+    {
+      "id": "MD-14",
+      "title": "Linux LKMM v6.12",
+      "layer": "kernel_order",
+      "kind": "CAT、bell、配置、测试资料",
+      "scope": "Linux 内核 API 的内存可见性规则",
+      "limits": "Linux 内核标记访问；相似测试名不提供跨层换用依据",
+      "source_ids": [
+        "LK-MOD",
+        "LK-CFG",
+        "LK-BELL",
+        "LK-DOC"
+      ]
+    },
+    {
+      "id": "MD-15",
+      "title": "Windows Win32 内存 API",
+      "layer": "os_vm",
+      "kind": "平台合同",
+      "scope": "虚拟页、保护、映射与 Windows 异常和原子 API",
+      "limits": "对应 API、参数和平台；本轮未绑定 OS build 的实现",
+      "source_ids": [
+        "WIN-VA",
+        "WIN-PROT",
+        "WIN-MAP",
+        "WIN-EX",
+        "WIN-GUARD",
+        "WIN-LOCK"
+      ]
+    }
+  ]
+}
