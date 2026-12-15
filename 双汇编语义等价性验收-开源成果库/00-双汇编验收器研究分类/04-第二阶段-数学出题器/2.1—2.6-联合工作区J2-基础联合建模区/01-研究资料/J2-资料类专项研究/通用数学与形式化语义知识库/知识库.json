@@ -1,0 +1,1534 @@
+{
+  "schema_version": 1,
+  "study_id": "J2-formal-semantics-20261215",
+  "checked_on": "2026-12-15",
+  "language": "zh-CN",
+  "scope": "通用数学与形式化语义资料研究。证明、语言和程序均按所列原始来源及具体模型确定适用范围。",
+  "verification_level": "primary_sources_and_small_abstract_controls",
+  "term_conventions": {
+    "direct": "可直接采用的定义、规则、证明模式或限定理论；实例化仍可能需要前提",
+    "adapt": "可复用接口或工件，需证明语义映射并查许可",
+    "reference": "作为参考或需单独核验许可、覆盖及模型语义，不能默认导入"
+  },
+  "topic_taxonomy": {
+    "model": "程序与机器状态",
+    "control": "控制流与固定点",
+    "domain": "合法输入域",
+    "observation": "可观察行为",
+    "equivalence": "语义等价与精化",
+    "undefined": "未定义行为与未知",
+    "nondeterminism": "非确定性与调度",
+    "termination": "异常、终止与发散",
+    "relational": "双侧状态对应"
+  },
+  "entries": [
+    {
+      "id": "M01",
+      "topic": "model",
+      "kind": "definition",
+      "title": "带标签小步与汇总执行",
+      "statement": "(s,e,s′)∈Step⊆S×Eτ×S；s ⇝ᵗ s′ 为有限多步及可见事件拼接。",
+      "conditions": "固定状态、初始态、τ、终态谓词和每个构造的规则；无限执行另外定义。",
+      "limitations": "零后继可表示正常停止、卡住或遗漏；应用无规则不能仅靠小步关系判定。",
+      "reuse": "direct",
+      "application": "LTS、有限闭包和规则归纳；为目标补解码与异常规则。",
+      "source_ids": [
+        "S01",
+        "S11"
+      ],
+      "gap_ids": [
+        "G01",
+        "G03"
+      ]
+    },
+    {
+      "id": "M02",
+      "topic": "model",
+      "kind": "theorem",
+      "title": "归纳大步与余归纳发散",
+      "statement": "Leroy–Grall 定理 9 在指定 λ 演算上连接正常大步与小步到值，定理 11 连接 evalinf 与无限小步。",
+      "conditions": "按值 λ 演算的规则和取值定义；定理 11 的原证明使用经典逻辑。",
+      "limitations": "直接余归纳同一求值关系可让 Ω 得到任意值。任意 ISA 需自己的对应定理。",
+      "reuse": "adapt",
+      "application": "复用分离的 eval/evalinf 骨架与定理结构。",
+      "source_ids": [
+        "S09"
+      ],
+      "gap_ids": [
+        "G01",
+        "G05"
+      ]
+    },
+    {
+      "id": "M03",
+      "topic": "model",
+      "kind": "definition",
+      "title": "可执行状态与 ISA 覆盖边界",
+      "statement": "可取状态 (pc, registers, flags, memory, env, mode)，每条指令区分正常更新与显式故障。",
+      "conditions": "冻结 ISA 版本、模式、操作数、别名与标志有效性；内存及外界服务显式建模。",
+      "limitations": "文档、解释器与机器码实现间各有语义对应义务；定点共仿真只覆盖运行样本。",
+      "reuse": "adapt",
+      "application": "用 K、ACL2 或 Isabelle 的独立规则和状态结构作为限定范围的模型候选。",
+      "source_ids": [
+        "S24",
+        "S25",
+        "S26",
+        "S27"
+      ],
+      "gap_ids": [
+        "G01",
+        "G02"
+      ]
+    },
+    {
+      "id": "M04",
+      "topic": "model",
+      "kind": "definition",
+      "title": "固定宽位向量和带故障算术",
+      "statement": "BV_w 上加乘按 2^w 取模；有符号比较与无符号比较分别定义。bvudiv(x,0)=2^w−1，bvurem(x,0)=x。",
+      "conditions": "w>0，制定扩展、截断、移位及转换；以目标规则建立除零、越界和标志分支。",
+      "limitations": "无守卫的 SMT 全函数能将目标故障误写成正常结果。",
+      "reuse": "direct",
+      "application": "SMT-LIB BV、Z3 QF_BV/QF_ABV 编码的基础。",
+      "source_ids": [
+        "S02",
+        "S30"
+      ],
+      "gap_ids": [
+        "G01"
+      ]
+    },
+    {
+      "id": "M05",
+      "topic": "model",
+      "kind": "definition",
+      "title": "外延数组和字节内存",
+      "statement": "同址读回写值、异址保持，逐点相等推出数组相等。多字节值由字节顺序组合。",
+      "conditions": "地址宽度、字节序、区间、映射、权限、对齐、初始化和对象生存期另设。",
+      "limitations": "全定义 select 无法解释读取故障、别名区域、跨页和设备副作用。",
+      "reuse": "direct",
+      "application": "数组读写代数可以直接复用，地址合法层须构造。",
+      "source_ids": [
+        "S03",
+        "S13"
+      ],
+      "gap_ids": [
+        "G02"
+      ]
+    },
+    {
+      "id": "M06",
+      "topic": "model",
+      "kind": "theorem",
+      "title": "块内存映射与访问保持",
+      "statement": "CompCert 注入 j(b)=Some(b′,δ)，关系维持块与值、映射偏移、权限等；load_inject 等保持映射后的访问。",
+      "conditions": "CompCert 对应版本的 Mem.inject、类型块及访问前提。",
+      "limitations": "抽象块不是裸地址，需从地址范围、指针表示、对象与别名到抽象块的对应。",
+      "reuse": "adapt",
+      "application": "复用 common/Memory.v 的关系结构及限定引理。",
+      "source_ids": [
+        "S13"
+      ],
+      "gap_ids": [
+        "G02",
+        "G07"
+      ]
+    },
+    {
+      "id": "C01",
+      "topic": "control",
+      "kind": "theorem",
+      "title": "Floyd 切点与断言保持",
+      "statement": "入口满足切点断言，切点之间的每段可执行转移保持对应断言，则所有可达切点满足断言。",
+      "conditions": "入口覆盖、切点截断回路，逐段包括所有可行边、错误分支与调用返回；每段证明用匹配的语义。",
+      "limitations": "静态 CFG 或一个快速采样只能获得候选边，边缺失会使证明错误地变容易。",
+      "reuse": "direct",
+      "application": "不变式与切点证明规则；控制流恢复独立验证。",
+      "source_ids": [
+        "S04"
+      ],
+      "gap_ids": [
+        "G03"
+      ]
+    },
+    {
+      "id": "C02",
+      "topic": "control",
+      "kind": "theorem",
+      "title": "Knaster–Tarski 与最小可达不动点",
+      "statement": "F(X)=Init∪Post(X)，在状态幂集包含序下单调；Reach=lfp F=⋂{X∣F(X)⊆X}。",
+      "conditions": "一般形式要求完备格与单调自映射；普通后继像并产生固定点迭代所需的连续性。",
+      "limitations": "一般单调性不保证有限迭代，抽象后无自动完备性。",
+      "reuse": "direct",
+      "application": "可达性及归纳不变式规则。",
+      "source_ids": [
+        "S05",
+        "S06"
+      ],
+      "gap_ids": [
+        "G03"
+      ]
+    },
+    {
+      "id": "C03",
+      "topic": "control",
+      "kind": "theorem",
+      "title": "抽象转移可靠性与拓宽",
+      "statement": "若 F(γa)≤γ(F#(a)) 且 F#(a)≤a，则 lfp F≤γa；在 α⊣γ 下 αFγ 为给定域上的最佳可靠抽象转移。",
+      "conditions": "具体与抽象序、具体化 γ 及传递函数可靠性必须证明。",
+      "limitations": "最佳局部抽象不保证全局最精确；拓宽可能引入伪反例。",
+      "reuse": "direct",
+      "application": "格、不变式、抽象域和误报管理规则；Mopsa 供框架参照。",
+      "source_ids": [
+        "S06",
+        "S31"
+      ],
+      "gap_ids": [
+        "G03",
+        "G08"
+      ]
+    },
+    {
+      "id": "C04",
+      "topic": "control",
+      "kind": "theorem",
+      "title": "Kildall 数据流解的条件",
+      "statement": "返回 Some res 且满足算法接口前提时，fixpoint_solution 等给出入口和边上的不等式。",
+      "conditions": "以官方模块签名为准；合法指令和后继、传递函数底元传播等条件。",
+      "limitations": "求解器返回失败无此结论，过近似数据流无等价结论。",
+      "reuse": "reference",
+      "application": "复用算法思想，核对 backend 文件许可后决定代码复用。",
+      "source_ids": [
+        "S13"
+      ],
+      "gap_ids": [
+        "G03",
+        "G08"
+      ]
+    },
+    {
+      "id": "C05",
+      "topic": "control",
+      "kind": "method",
+      "title": "有界模型检查",
+      "statement": "对已编码转移系统搜索深度上限 k 内的坏路径；有界 UNSAT 排除编码范围内的反例。",
+      "conditions": "覆盖目标属性对应的终态、坏状态或 lasso；上升为全域结论须完整性界或归纳。",
+      "limitations": "切断、超时、未知、遗漏外部事件或多余简化均影响结论。",
+      "reuse": "direct",
+      "application": "有界反证与覆盖报告的共同方法。",
+      "source_ids": [
+        "S28",
+        "S15"
+      ],
+      "gap_ids": [
+        "G03",
+        "G08"
+      ]
+    },
+    {
+      "id": "D01",
+      "topic": "domain",
+      "kind": "definition",
+      "title": "共享输入与双侧入口总覆盖",
+      "statement": "对每个 x∈D，至少存在可构造且满足 R_in 的入口对。若任一侧允许多个入口实现，再证明 R_in 在相关入口集合上的双侧投影总覆盖。",
+      "conditions": "D、每侧入口集合、参数布局、外部状态和允许别名预先定义；记录非空代表见证。",
+      "limitations": "以两侧行为一致反定义 D 会排除真实差异；存在一对不能覆盖其他合法实现。",
+      "reuse": "adapt",
+      "application": "合同和可实现性证明骨架，具体输入域需另立证据。",
+      "source_ids": [
+        "S08",
+        "S10",
+        "S22",
+        "S32"
+      ],
+      "gap_ids": [
+        "G04",
+        "G07"
+      ]
+    },
+    {
+      "id": "D02",
+      "topic": "domain",
+      "kind": "theorem",
+      "title": "Hoare 部分正确性与总正确性",
+      "statement": "部分正确性约束每个正常结束结果；总正确性再要求允许执行正常终止并满足 Q。",
+      "conditions": "故障、异常和发散按语义单立义务；证明循环不变式和良基下降。",
+      "limitations": "不终止程序可以对任意 Q 满足部分三元组，空前置也可能平凡成立。",
+      "reuse": "direct",
+      "application": "部分正确性、variant、异常后置和输入非空检查。",
+      "source_ids": [
+        "S04",
+        "S08",
+        "S10"
+      ],
+      "gap_ids": [
+        "G04",
+        "G05"
+      ]
+    },
+    {
+      "id": "D03",
+      "topic": "domain",
+      "kind": "definition",
+      "title": "最弱前置与环境返回可实现性",
+      "statement": "Demonic 总正确性 wp 要求所有合法分支正常结束且满足后置；Why3 any ensures 生成为结果存在性义务。",
+      "conditions": "固定分支选择权，明确 no-enabled 的处理；区分契约假设与已证明的存在性。",
+      "limitations": "wp(P∨Q) 通常不能推出 wp(P)∨wp(Q)；∀ 与 ∃ 交换会改变问题。",
+      "reuse": "direct",
+      "application": "谓词变换器和外部契约义务可直接复用。",
+      "source_ids": [
+        "S07",
+        "S10",
+        "S32"
+      ],
+      "gap_ids": [
+        "G04",
+        "G06"
+      ]
+    },
+    {
+      "id": "O01",
+      "topic": "observation",
+      "kind": "definition",
+      "title": "带结束类别的可观察行为",
+      "statement": "统一投影保留可见事件序、退出类别与返回；区分正常终止、显式异常、有限迹后静默发散、无限可见交互及卡住。",
+      "conditions": "两侧投到同一观测字母表，冻结状态投影、事件载荷和观察界面。",
+      "limitations": "只读返回值会漏掉外部写、异常及静默发散；资源与时间是否可见取决于合同。",
+      "reuse": "adapt",
+      "application": "复用 CompCert 行为分类与 ITree 事件/解释器。",
+      "source_ids": [
+        "S11",
+        "S12",
+        "S18"
+      ],
+      "gap_ids": [
+        "G05",
+        "G06"
+      ]
+    },
+    {
+      "id": "O02",
+      "topic": "observation",
+      "kind": "definition",
+      "title": "开放组件、事件解释器与上下文等价",
+      "statement": "在约定的可接受上下文 C 中比较 Obs(C[P]) 与 Obs(C[Q])；ITree 用 Ret/Tau/Vis 区分返回、内部步和可见效应。",
+      "conditions": "允许的组合、类型、闭合条件、事件处理器及环境策略相容。",
+      "limitations": "闭合轨迹相同无条件组合并不成立；把每次环境调用变成独立任意返回会破坏相关性。",
+      "reuse": "adapt",
+      "application": "事件签名、解释器接口、上下文量化；外部合同另证。",
+      "source_ids": [
+        "S16",
+        "S18"
+      ],
+      "gap_ids": [
+        "G06"
+      ]
+    },
+    {
+      "id": "E01",
+      "topic": "equivalence",
+      "kind": "definition",
+      "title": "行为包含、双向等价和转移证明",
+      "statement": "候选 T 相对参考 S 的包含为 B_T⊆B_S，即 ∀b_T∃b_S 匹配；行为等价要求双向包含。",
+      "conditions": "两侧投影至共同观察空间，冻结合法域和环境契约。按观测等号匹配才等价于集合包含。若使用一般关系，只得到相应的关系精化，双向关系匹配不自动定义等价关系。",
+      "limitations": "B_T={0} 是 B_S={0,1} 的真子集；∀∀ 每对结果相同对非确定系统过强。集合元素可理解为只含一个返回值的行为。",
+      "reuse": "direct",
+      "application": "定义及量词可直接复用，报告方向与范围。",
+      "source_ids": [
+        "S12",
+        "S21",
+        "S22"
+      ],
+      "gap_ids": [
+        "G04",
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "E02",
+      "topic": "equivalence",
+      "kind": "theorem",
+      "title": "向后模拟、前向模拟及转换",
+      "statement": "CompCert backward_simulation_behavior_improves 给 ∀目标行为∃源行为，并允许源错误前缀；全源 not_wrong 时得到目标行为在源中。",
+      "conditions": "已有 CompCert 语义和向后模拟；前转后另需源 receptive、目标 determinate。",
+      "limitations": "源模型 UB 或目标不满足转换前提时不能偷换成行为等号。",
+      "reuse": "adapt",
+      "application": "Smallstep/Behaviors 的定理模板，目标规则需实例化。",
+      "source_ids": [
+        "S11",
+        "S12"
+      ],
+      "gap_ids": [
+        "G05",
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "E03",
+      "topic": "equivalence",
+      "kind": "definition",
+      "title": "迹等价与分支互模拟",
+      "statement": "完整迹集合可相等但分支结构不同。强互模拟逐步双向匹配，弱/分支版本为 τ 留出空间，并可额外保持显式发散。",
+      "conditions": "事先定义有限和无限迹、τ、终止、死锁、可组合运算及所用等价版本。",
+      "limitations": "从互模拟推迹性质需与定义对齐；普通弱互模拟可能隐藏 τ 发散。",
+      "reuse": "direct",
+      "application": "按比较目标选用迹、显式发散分支互模拟或 eutt。",
+      "source_ids": [
+        "S01",
+        "S17",
+        "S18"
+      ],
+      "gap_ids": [
+        "G05",
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "U01",
+      "topic": "undefined",
+      "kind": "definition",
+      "title": "LLVM immediate UB、undef、poison 和 freeze",
+      "statement": "immediate UB 撤去语言保证；undef 可逐使用有不同取值；poison 按规则传播并在特定使用触发 UB；freeze 固定单次结果。",
+      "conditions": "以固定 LLVM 版本、指令、使用位置及冻住的值身份为准。",
+      "limitations": "UB、不可预测值和 ISA 硬件 trap 属于不同层；未知建模不具有 IR UB 的语义。",
+      "reuse": "reference",
+      "application": "复用区分项与 LLVM 专属的验证基线，另证 ISA 到 IR 的桥接。",
+      "source_ids": [
+        "S14",
+        "S15"
+      ],
+      "gap_ids": [
+        "G01",
+        "G05"
+      ]
+    },
+    {
+      "id": "U02",
+      "topic": "undefined",
+      "kind": "definition",
+      "title": "故障、未定义与模型缺口分类",
+      "statement": "结果显式区分 Trap(e)、Wrong(reason)、允许的未规定结果集合、ModelGap(reason)。",
+      "conditions": "按具体层的规范为每个原因分类，语义上的允许集与验证器知识不确定性分开。",
+      "limitations": "把缺口当 UB 或自由值可以掩盖差异或产生无实体反例。",
+      "reuse": "adapt",
+      "application": "状态分类与证据记录可复用，具体硬件行为需要权威来源。",
+      "source_ids": [
+        "S01",
+        "S12",
+        "S14"
+      ],
+      "gap_ids": [
+        "G01",
+        "G05",
+        "G08"
+      ]
+    },
+    {
+      "id": "N01",
+      "topic": "nondeterminism",
+      "kind": "definition",
+      "title": "Demonic、angelic 和结果量词",
+      "statement": "对前置 D 上的合法选择，保证性质用所有运行，可能性用存在运行，精化采用目标全称和参考见证。",
+      "conditions": "有意标记选择来源和控制权，明确预期相关性与共享环境策略。",
+      "limitations": "用共享随机数强制两边相等可能遗漏独立选择，完全解除关联又可能制造伪反例。",
+      "reuse": "direct",
+      "application": "量词模板和选择点分类。",
+      "source_ids": [
+        "S07",
+        "S22",
+        "S29"
+      ],
+      "gap_ids": [
+        "G04",
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "N02",
+      "topic": "nondeterminism",
+      "kind": "definition",
+      "title": "公平性与活性",
+      "statement": "对改变观察 f 的动作，弱公平要求持续使能最终得到执行，强公平在反复无限使能时也要求执行。",
+      "conditions": "使能和可见变化按选定动作定义，公平性须为环境合同中的可辩护条件。",
+      "limitations": "假设调度公平会去掉合法饥饿轨迹；有限示例不证公平。",
+      "reuse": "adapt",
+      "application": "TLA+ 的 WF/SF 和有限建模检查作为参考。",
+      "source_ids": [
+        "S19"
+      ],
+      "gap_ids": [
+        "G05",
+        "G06"
+      ]
+    },
+    {
+      "id": "N03",
+      "topic": "nondeterminism",
+      "kind": "theorem",
+      "title": "可数无界选择与终止界",
+      "statement": "任选 n∈ℕ 后逐步减到 0，每条执行有限而整体无统一自然数步数界。可数无界选择下总正确性 wp 可失去 ω 连续性。",
+      "conditions": "量化所有分支并说明选择规则，入口秩 ω，递减阶段用 n。",
+      "limitations": "固定展开不足以覆盖，抽象为统一步数不保真。",
+      "reuse": "direct",
+      "application": "良基秩可选序数等级；区分点态终止和统一有界。",
+      "source_ids": [
+        "S07",
+        "S29"
+      ],
+      "gap_ids": [
+        "G05",
+        "G08"
+      ]
+    },
+    {
+      "id": "X01",
+      "topic": "termination",
+      "kind": "theorem",
+      "title": "终止、异常与发散的证明条件",
+      "statement": "闭环内用不变式加良基变元严格下降，另证非终态进展、故障分支及每个切点段有限完成。",
+      "conditions": "所有可行回路和后继都需覆盖；异常合同指定标签和抛出后的效应。",
+      "limitations": "循环内部无进展或未穷尽异常时，下降断言不足以建立整程序总正确性。",
+      "reuse": "direct",
+      "application": "Floyd 排序函数、Why3 raises/variant/diverges 和事件后缀核对。",
+      "source_ids": [
+        "S04",
+        "S09",
+        "S10",
+        "S12"
+      ],
+      "gap_ids": [
+        "G03",
+        "G05"
+      ]
+    },
+    {
+      "id": "X02",
+      "topic": "termination",
+      "kind": "theorem",
+      "title": "静默停顿和发散保留",
+      "statement": "有限 τ 可被弱匹配；需要从停顿引理或下降指标排除一侧无限空转，或采用显式发散等价；ITree eutt 忽略有限 Tau、可匹配双方无限 Tau。",
+      "conditions": "区分空迹结束、卡住和无限内部执行，定义终止类别及可见事件的进展。",
+      "limitations": "任意删 τ 且不记录是否无限会把只空转换成返回或停住。",
+      "reuse": "adapt",
+      "application": "ITree eutt 与显式发散互模拟证明结构。",
+      "source_ids": [
+        "S11",
+        "S17",
+        "S18"
+      ],
+      "gap_ids": [
+        "G05",
+        "G07"
+      ]
+    },
+    {
+      "id": "R01",
+      "topic": "relational",
+      "kind": "method",
+      "title": "关系不变式与积程序对齐",
+      "statement": "入口 R_in，关系不变式 I 控制左独走、右独走和同步走，退出 R_out 与帧条件；从积投影回原执行。",
+      "conditions": "验证两侧覆盖、事件同步、状态分离或干涉条件；全称/存在版本分别选择 adequate alignment/filter。",
+      "limitations": "简单按步编号对齐无覆盖保证；选择一条配对路径不能证明全义务。",
+      "reuse": "adapt",
+      "application": "使用积程序、关系 Hoare Logic 和异步对齐模板。",
+      "source_ids": [
+        "S21",
+        "S22",
+        "S23"
+      ],
+      "gap_ids": [
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "R02",
+      "topic": "relational",
+      "kind": "theorem",
+      "title": "全称/存在对齐完备性",
+      "statement": "Thm25 为全称关系证明提供有效注释下的对齐完备性；Thm31 用 adequate filtering 支持 ∀∃ 汇总语义；Thm34 给 ERHL+ 的对应证明条件。",
+      "conditions": "Thm25 要求有效的关系不变式注释、标号及有限支撑，在每个注释控制对由注释推出 L∨R∨J∨双方终止。Thm31 需要有效注释与 adequate filtering，保留左侧每个选择的右见证并给右独走提供良基下降。Thm34 另要求右侧控制确定、有效标号及相应项与良基见证的有限支撑。",
+      "limitations": "论文建模正常结束的核心语言，异常、发散和异步外界需扩展。",
+      "reuse": "reference",
+      "application": "定理可用来检查过滤和配对证明义务。",
+      "source_ids": [
+        "S22"
+      ],
+      "gap_ids": [
+        "G05",
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "R03",
+      "topic": "relational",
+      "kind": "theorem",
+      "title": "精化映射与辅助变量",
+      "statement": "精化映射保持可见投影，并覆盖初始、转移（含 stutter）与抽象活性；可增添保守的历史或预言变量。",
+      "conditions": "Abadi–Lamport Thm2 需机器闭合实现、内部连续规格及有限不可见非确定性。",
+      "limitations": "一般行为包含不能保证原状态上存在函数式映射；辅助变量不能改变可见行为。",
+      "reuse": "adapt",
+      "application": "精化映射、模拟关系和历史/预言变量的证明套路。",
+      "source_ids": [
+        "S20",
+        "S11"
+      ],
+      "gap_ids": [
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "R04",
+      "topic": "relational",
+      "kind": "theorem",
+      "title": "机器码关系逻辑与 frame",
+      "statement": "eventually_n 要求全部执行能走满固定 n 步且该步满足 Q；Thm5.1 给 ensures，Thm5.2 在确定转移时支持逆向步数函数。",
+      "conditions": "n 可依初态而异；ensures2 明确成对前后置与可修改状态，适用范围按工件模型。",
+      "limitations": "固定步数条件不自动涵盖可见 I/O、异常和不等长非确定终止。",
+      "reuse": "adapt",
+      "application": "s2n-bignum HOL Light 的关系 frame、步数和两侧状态模板。",
+      "source_ids": [
+        "S23"
+      ],
+      "gap_ids": [
+        "G05",
+        "G07"
+      ]
+    },
+    {
+      "id": "M07",
+      "topic": "model",
+      "kind": "definition",
+      "title": "浮点值与位级观测",
+      "statement": "SMT-LIB fp.eq 中 ±0 相等且 NaN 不自等，普通逻辑等号不同。每种格式的单一抽象 NaN 折叠 payload。",
+      "conditions": "固定格式、舍入、观察含义和操作状态；需要硬件异常位和 payload 时增加 BV 表示及转换。",
+      "limitations": "直接用 FP 值等式忽略浮点环境、NaN 类型或原始位模式。",
+      "reuse": "adapt",
+      "application": "FP 数值语义可复用；必要时配独立位级引理。",
+      "source_ids": [
+        "S35"
+      ],
+      "gap_ids": [
+        "G01",
+        "G02"
+      ]
+    },
+    {
+      "id": "M08",
+      "topic": "model",
+      "kind": "definition",
+      "title": "资源分离和 frame 规则",
+      "statement": "能局部执行且框架断言的自由变量不被命令修改时，从 {P} C {Q} 推出 {P*R} C {Q*R}。",
+      "conditions": "采用支持局部性的具体资源与分离关系；核对别名和共享区域。",
+      "limitations": "不透明外调、共享权限或可能重入会使保留区假设失效。",
+      "reuse": "direct",
+      "application": "复用分离资源与 frame 证明规则。",
+      "source_ids": [
+        "S34",
+        "S23"
+      ],
+      "gap_ids": [
+        "G02",
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "M09",
+      "topic": "model",
+      "kind": "artifact",
+      "title": "Sail 与 WebAssembly 的完整规则形态",
+      "statement": "Sail RISC-V 同一描述连接语法、编解码和执行并提供证明后端；WebAssembly 区分 trap、throw 和类型保持的小步。",
+      "conditions": "固定 ISA 配置、语义版本及执行后端；Wasm 的进展定理以合法类型配置为前提。",
+      "limitations": "两者的结果结构可借鉴，目标指令覆盖和异常传播仍需独立证据。",
+      "reuse": "adapt",
+      "application": "编解码一致性、合法状态和多结果模型的参照。",
+      "source_ids": [
+        "S37",
+        "S38"
+      ],
+      "gap_ids": [
+        "G01",
+        "G03",
+        "G05"
+      ]
+    },
+    {
+      "id": "O03",
+      "topic": "observation",
+      "kind": "definition",
+      "title": "安全性质与活性性质",
+      "statement": "安全违反有不可补救的有限坏前缀，活性允许每个有限前缀继续成满足的无限行为；任意无限序列性质可分解为二者交。",
+      "conditions": "原文在无限状态序列空间上定义，可用末态反复表示终止，明确观测编码。",
+      "limitations": "分解结果无通用有效算法；有界核验不能把活性整体认证。",
+      "reuse": "direct",
+      "application": "划分可通过有限证据反驳的安全断言和需无限语义的活性。",
+      "source_ids": [
+        "S33",
+        "S19"
+      ],
+      "gap_ids": [
+        "G05",
+        "G08"
+      ]
+    },
+    {
+      "id": "O04",
+      "topic": "observation",
+      "kind": "definition",
+      "title": "交互极性和因果约束",
+      "statement": "I/O 自动机区分输入、输出和内部动作；开放组件相对每个合法共同环境策略 E 逐个比较两侧的行为。",
+      "conditions": "确定初态环境和历史依赖，若用 input-enabled 则说明抽象为何接受所有选定输入。",
+      "limitations": "不可随意按未来输出选择外部输入作匹配见证。",
+      "reuse": "adapt",
+      "application": "复用输入/输出极性、环境策略与组件模型。",
+      "source_ids": [
+        "S43",
+        "S18"
+      ],
+      "gap_ids": [
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "E04",
+      "topic": "equivalence",
+      "kind": "theorem",
+      "title": "一般自动机模拟及全迹条件",
+      "statement": "Lynch–Vaandrager Thm3.10 前向模拟保任意迹包含；Thm3.17 后向模拟通常只保有限迹，image-finite 后向模拟保全迹。",
+      "conditions": "论文的自动机假设和迹投影；Thm4.6 的组合完备性另需规格有限隐藏非确定性。",
+      "limitations": "同名模拟在不同框架中方向和结论可能不同；该模型不自动加公平性。",
+      "reuse": "direct",
+      "application": "补充全迹、有限迹和模拟方向的核对表。",
+      "source_ids": [
+        "S36",
+        "S11"
+      ],
+      "gap_ids": [
+        "G05",
+        "G06",
+        "G07"
+      ]
+    },
+    {
+      "id": "E05",
+      "topic": "equivalence",
+      "kind": "artifact",
+      "title": "有限状态等价检查与有界翻译验证",
+      "statement": "mCRL2 ltscompare 比较明确选择的有限 LTS 关系，Alive2 检查 LLVM IR 的有界精化。",
+      "conditions": "有限 LTS 完整生成，选等价关系；Alive2 要适用配对 LLVM、受支持片段和内部界。",
+      "limitations": "小型模型的确认不转移到原程序；Alive2 循环有界，README 提示跨过程转换不支持。",
+      "reuse": "adapt",
+      "application": "可作为有限控制样本及独立翻译验证工具基线。",
+      "source_ids": [
+        "S15",
+        "S44"
+      ],
+      "gap_ids": [
+        "G03",
+        "G08"
+      ]
+    },
+    {
+      "id": "U03",
+      "topic": "undefined",
+      "kind": "definition",
+      "title": "实现定义、未指定和无要求",
+      "statement": "C 草案把实现需文档说明的选法、标准列出候选但不固定选法、标准不施加要求分别定义。",
+      "conditions": "按对应版本的语言规范、编译设置和目标架构判断。",
+      "limitations": "C 分类不能替代 LLVM 值语义，也不能替代 ISA 故障与架构约束。",
+      "reuse": "reference",
+      "application": "作为术语校验表和跨层建模审查入口。",
+      "source_ids": [
+        "S42",
+        "S14"
+      ],
+      "gap_ids": [
+        "G01",
+        "G05"
+      ]
+    },
+    {
+      "id": "N04",
+      "topic": "nondeterminism",
+      "kind": "artifact",
+      "title": "显式分支与弱内存范围",
+      "statement": "Choice Trees 将分支本身的步进与仅后果可见的选择分开；x86-TSO 给操作与公理并发生态模型的对应。",
+      "conditions": "CTree 的观察和调度规则另定；x86-TSO 对良构事件和典型一致性写回场景成立。",
+      "limitations": "不得把顺序语义的任意线程交错当成 TSO；论文模型排除非对齐/混合宽度、部分内存类型与异常。",
+      "reuse": "adapt",
+      "application": "复用分支类型和内存模型中受覆盖的公理检查。",
+      "source_ids": [
+        "S39",
+        "S41"
+      ],
+      "gap_ids": [
+        "G02",
+        "G06"
+      ]
+    },
+    {
+      "id": "R05",
+      "topic": "relational",
+      "kind": "artifact",
+      "title": "开 CFG 关系与解释器可信边界",
+      "statement": "Vellvm 以 CFG、事件、指称语义和精化解释 LLVM IR，证明部分解释器健全性。",
+      "conditions": "固定受支持的 IR 子集和版本，区分证明内接口与 OCaml 解析器、测试驱动。",
+      "limitations": "旧标签和开发快照许可不同，不同版本的语义覆盖也不同。",
+      "reuse": "adapt",
+      "application": "可复用 proof skeleton 及事件与精化定义；按固定版本许可取用。",
+      "source_ids": [
+        "S40",
+        "S18"
+      ],
+      "gap_ids": [
+        "G03",
+        "G06",
+        "G07",
+        "G08"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S01",
+      "title": "Plotkin, A Structural Approach to Operational Semantics",
+      "kind": "paper",
+      "version": "2004（1981 报告重刊）",
+      "url": "https://homepages.inf.ed.ac.uk/gdp/publications/sos_jlap.pdf",
+      "locator": "§1.2、§1.3.4 Definition 6、§3.5",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S02",
+      "title": "SMT-LIB FixedSizeBitVectors",
+      "kind": "standard",
+      "version": "2.7，页面更新 2025-09-09",
+      "url": "https://smt-lib.org/theories-FixedSizeBitVectors.shtml",
+      "locator": ":definition 的 bvadd、bvmul、bvudiv、bvurem、bvshl",
+      "checked": "官方规范",
+      "usage": "公式语义",
+      "related_urls": []
+    },
+    {
+      "id": "S03",
+      "title": "SMT-LIB ArraysEx",
+      "kind": "standard",
+      "version": "2.7",
+      "url": "https://smt-lib.org/theories-ArraysEx.shtml",
+      "locator": ":definition 三条公理",
+      "checked": "官方规范",
+      "usage": "公式语义",
+      "related_urls": []
+    },
+    {
+      "id": "S04",
+      "title": "Floyd, Assigning Meanings to Programs",
+      "kind": "paper",
+      "version": "1967",
+      "url": "https://courses.grainger.illinois.edu/cs477/sp2015/floyd.pdf",
+      "locator": "pp. 19–32，A verification of an interpretation；Proofs of termination",
+      "checked": "原论文存档全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S05",
+      "title": "Tarski, A Lattice-Theoretical Fixpoint Theorem and Its Applications",
+      "kind": "paper",
+      "version": "1955",
+      "url": "https://people.csail.mit.edu/carroll/probSem/Documents/Tarski.pdf",
+      "locator": "§1 Theorem 1",
+      "checked": "原论文存档全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S06",
+      "title": "Cousot & Cousot, Abstract Interpretation",
+      "kind": "paper",
+      "version": "POPL 1977 / JLP 1992",
+      "url": "https://www.di.ens.fr/~cousot/COUSOTpapers/publications.www/CousotCousot-POPL-77-ACM-p238--252-1977.pdf",
+      "locator": "1977 §§3、6、8–9；1992 §2",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": [
+        "https://www.di.ens.fr/~cousot/publications.www/CousotCousot-JLP-v2-n4-p511--547-1992.pdf"
+      ]
+    },
+    {
+      "id": "S07",
+      "title": "Dijkstra, Guarded Commands, Nondeterminacy and Formal Derivation of Programs",
+      "kind": "paper",
+      "version": "EWD472 / 1975",
+      "url": "https://www.cs.utexas.edu/~EWD/transcriptions/EWD04xx/EWD472.html",
+      "locator": "§§2–3.3，wp、abort 及 guarded commands",
+      "checked": "原稿转录",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S08",
+      "title": "Software Foundations, Hoare Logic",
+      "kind": "mechanization",
+      "version": "在线版",
+      "url": "https://softwarefoundations.cis.upenn.edu/plf-current/Hoare.html#hoare_while",
+      "locator": "hoare_triple、hoare_while；并读 Hoare 1969",
+      "checked": "书与 Rocq 证明文本",
+      "usage": "证明范式，源码再利用前核对所取版本许可",
+      "related_urls": [
+        "https://ora.ox.ac.uk/objects/uuid%3Afd8af012-6a80-49e1-957d-f440a0029c43"
+      ]
+    },
+    {
+      "id": "S09",
+      "title": "Leroy & Grall, Coinductive Big-Step Operational Semantics",
+      "kind": "paper_and_code",
+      "version": "2009 / arXiv:0808.0586",
+      "url": "https://arxiv.org/pdf/0808.0586",
+      "locator": "§§3–6，evalinf、coeval_omega",
+      "checked": "作者论文和工件说明",
+      "usage": "证明代码 GPLv2，按作者页条件",
+      "related_urls": [
+        "https://xavierleroy.org/coindsem/"
+      ]
+    },
+    {
+      "id": "S10",
+      "title": "Why3 VC Generators and Language Reference",
+      "kind": "tool",
+      "version": "在线文档",
+      "url": "https://why3.org/doc/vcgen.html",
+      "locator": "§§8.1–8.3；语法参考 §6.4 合同、异常和 variant",
+      "checked": "官方文档",
+      "usage": "接口与规则模板",
+      "related_urls": [
+        "https://why3.org/doc/syntaxref.html"
+      ]
+    },
+    {
+      "id": "S11",
+      "title": "CompCert Smallstep",
+      "kind": "mechanization",
+      "version": "官方 Coqdoc；源码复用按 v3.16",
+      "url": "https://compcert.org/doc/html/compcert.common.Smallstep.html#forward_to_backward_simulation",
+      "locator": "star、forever、forward_simulation、backward_simulation、receptive、determinate",
+      "checked": "证明定义及命名定理",
+      "usage": "common/ 可选 LGPL-2.1-or-later",
+      "related_urls": [
+        "https://github.com/AbsInt/CompCert/blob/v3.16/LICENSE"
+      ]
+    },
+    {
+      "id": "S12",
+      "title": "CompCert Behaviors",
+      "kind": "mechanization",
+      "version": "官方 Coqdoc；源码复用按 v3.16",
+      "url": "https://compcert.org/doc/html/compcert.common.Behaviors.html#program_behavior",
+      "locator": "program_behavior、behavior_improves、backward_simulation_behavior_improves、backward_simulation_same_safe_behavior",
+      "checked": "证明定义及命名定理",
+      "usage": "common/ 可选 LGPL-2.1-or-later",
+      "related_urls": [
+        "https://github.com/AbsInt/CompCert/blob/v3.16/common/Behaviors.v"
+      ]
+    },
+    {
+      "id": "S13",
+      "title": "CompCert Memories and Kildall",
+      "kind": "mechanization",
+      "version": "官方 Coqdoc；源码复用按 v3.16",
+      "url": "https://compcert.org/doc/html/compcert.common.Memory.html",
+      "locator": "valid_access、inject、load_inject、store_mapped_inject；Kildall.DATAFLOW_SOLVER.fixpoint_solution / fixpoint_entry",
+      "checked": "证明定义及命名定理",
+      "usage": "Memory.v 属 common/；Kildall.v 位于 backend/，按文件单查",
+      "related_urls": [
+        "https://compcert.org/doc/html/compcert.backend.Kildall.html"
+      ]
+    },
+    {
+      "id": "S14",
+      "title": "LLVM IR Undefined Behavior Manual / LangRef",
+      "kind": "standard",
+      "version": "在线规范，复用须固定 LLVM 版本",
+      "url": "https://llvm.org/docs/UndefinedBehavior.html",
+      "locator": "Immediate UB、Deferred UB、Undef Values、Poison Values、Freeze",
+      "checked": "官方规范",
+      "usage": "定义参考，源码 Apache-2.0 WITH LLVM-exception",
+      "related_urls": [
+        "https://llvm.org/docs/LangRef.html#freeze-instruction",
+        "https://releases.llvm.org/21.1.0/docs/UndefinedBehavior.html#the-freeze-instruction",
+        "https://github.com/llvm/llvm-project/blob/llvmorg-21.1.0/llvm/LICENSE.TXT"
+      ]
+    },
+    {
+      "id": "S15",
+      "title": "Lopes et al., Alive2: Bounded Translation Validation for LLVM",
+      "kind": "paper_and_code",
+      "version": "PLDI 2021；README 随分支更新；源码 9fcd6d59c8803a0c6a14adb8b3bad06a9f2ddcff",
+      "url": "https://web.ist.utl.pt/nuno.lopes/pubs/alive2-pldi21.pdf",
+      "locator": "§§5.1–5.3 末态/输入精化及非空；§6 调用；§7 有界循环；README 跨过程限制",
+      "checked": "论文和工件说明",
+      "usage": "Alive2 MIT，版本须与 LLVM 配套",
+      "related_urls": [
+        "https://github.com/AliveToolkit/alive2/blob/9fcd6d59c8803a0c6a14adb8b3bad06a9f2ddcff/LICENSE",
+        "https://github.com/AliveToolkit/alive2/blob/9fcd6d59c8803a0c6a14adb8b3bad06a9f2ddcff/README.md"
+      ]
+    },
+    {
+      "id": "S16",
+      "title": "Pitts, Operational Semantics and Program Equivalence",
+      "kind": "paper",
+      "version": "2005",
+      "url": "https://www.cst.cam.ac.uk/~amp12/papers/opespe/opespe-lncs.pdf#page=8",
+      "locator": "§3 Definition 3.1",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S17",
+      "title": "van Glabbeek, Luttik & Trčka, Branching Bisimilarity with Explicit Divergence",
+      "kind": "paper",
+      "version": "2009",
+      "url": "https://cgi.cse.unsw.edu.au/~rvg/pub/ctld.pdf",
+      "locator": "§§3–5，显式发散及组合",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S18",
+      "title": "Xia et al., Interaction Trees",
+      "kind": "paper_and_code",
+      "version": "POPL 2020，arXiv:1906.00046v2；源码 75837e4178535cc30a23e8f90d0cd085b10ab54e",
+      "url": "https://arxiv.org/pdf/1906.00046v2#page=7",
+      "locator": "§2.2 Fig. 4，Ret/Tau/Vis、eutt 与解释器",
+      "checked": "论文和工件说明",
+      "usage": "库 MIT",
+      "related_urls": [
+        "https://github.com/DeepSpec/InteractionTrees/blob/75837e4178535cc30a23e8f90d0cd085b10ab54e/LICENSE",
+        "https://github.com/DeepSpec/InteractionTrees#axioms"
+      ]
+    },
+    {
+      "id": "S19",
+      "title": "Lamport, The Temporal Logic of Actions",
+      "kind": "paper_and_code",
+      "version": "TOPLAS 1994",
+      "url": "https://lamport.org/pubs/lamport-actions.pdf#page=13",
+      "locator": "§4.3，式 (17)–(18)",
+      "checked": "作者全文和实现许可",
+      "usage": "论文引用，TLA+ 工具库 MIT",
+      "related_urls": [
+        "https://github.com/tlaplus/tlaplus#license--copyright"
+      ]
+    },
+    {
+      "id": "S20",
+      "title": "Abadi & Lamport, The Existence of Refinement Mappings",
+      "kind": "paper",
+      "version": "1991",
+      "url": "https://lamport.azurewebsites.net/pubs/abadi-existence.pdf",
+      "locator": "§2.4 Proposition 1、§7 Theorem 2",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S21",
+      "title": "Barthe, Crespo & Kunz, Relational Verification Using Product Programs",
+      "kind": "paper",
+      "version": "2011",
+      "url": "https://software.imdea.org/~ckunz/rellog/rellog-long.pdf#page=8",
+      "locator": "§§4.2–4.3 Theorems 1–2",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S22",
+      "title": "Nagasamudram, Banerjee & Naumann, Alignment Complete Relational Hoare Logics for Some and All",
+      "kind": "paper",
+      "version": "arXiv:2307.10045v9",
+      "url": "https://arxiv.org/html/2307.10045v9",
+      "locator": "§§4.1、7–9，Theorems 25、31、34",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S23",
+      "title": "Mazzucato et al., Relational Hoare Logic for Realistically Modelled Machine Code",
+      "kind": "paper_and_code",
+      "version": "arXiv:2505.14348v1；固定提交 c747b1b",
+      "url": "https://arxiv.org/html/2505.14348v1#S5",
+      "locator": "§§4–7，Theorems 5.1–5.2、ensures2、frame",
+      "checked": "论文与实现位置",
+      "usage": "s2n-bignum 固定快照 Apache-2.0 OR ISC OR MIT-0",
+      "related_urls": [
+        "https://github.com/awslabs/s2n-bignum/blob/c747b1b66801e3975a8da502e18962838d3be945/common/relational2.ml#L22-L28",
+        "https://github.com/awslabs/s2n-bignum/blob/c747b1b66801e3975a8da502e18962838d3be945/LICENSE"
+      ]
+    },
+    {
+      "id": "S24",
+      "title": "Dasgupta et al., A Complete Formal Semantics of x86-64 User-Level Instruction Set Architecture",
+      "kind": "paper_and_code",
+      "version": "PLDI 2019；工件 master；源码 592380aea04820ea11cfa5475b343f0257f2474e",
+      "url": "https://fsl.cs.illinois.edu/publications/dasgupta-park-kasampalis-adve-rosu-2019-pldi.pdf",
+      "locator": "§§3.1、4，覆盖及共仿真",
+      "checked": "论文和工件许可",
+      "usage": "NCSA",
+      "related_urls": [
+        "https://github.com/kframework/X86-64-semantics",
+        "https://raw.githubusercontent.com/kframework/X86-64-semantics/592380aea04820ea11cfa5475b343f0257f2474e/LICENSE.md"
+      ]
+    },
+    {
+      "id": "S25",
+      "title": "Isabelle AFP X86_Semantics",
+      "kind": "mechanization",
+      "version": "AFP 条目与会话文档",
+      "url": "https://isa-afp.org/entries/X86_Semantics.html",
+      "locator": "条目摘要和 document.pdf 内 se_step、x86_64state",
+      "checked": "条目和证明文档",
+      "usage": "BSD",
+      "related_urls": [
+        "https://www.isa-afp.org/browser_info/current/AFP/X86_Semantics/document.pdf"
+      ]
+    },
+    {
+      "id": "S26",
+      "title": "ACL2 x86isa",
+      "kind": "mechanization",
+      "version": "在线文档与 master 源码；源码 d9b2ea46ad7fff245730f794efc467e700e81c00",
+      "url": "https://acl2.org/doc/index-seo.php?path=5216%2F58419%2F8094%2F12158%2F882&xkey=X86ISA____X86ISA-STATE",
+      "locator": "X86ISA state、x86.lisp 文件头、fetch/decode/execute、应用和系统视图",
+      "checked": "官方文档及源码",
+      "usage": "x86.lisp 文件头 BSD-3-Clause 形式，其他文件逐件核对",
+      "related_urls": [
+        "https://raw.githubusercontent.com/acl2/acl2/d9b2ea46ad7fff245730f794efc467e700e81c00/books/projects/x86isa/machine/x86.lisp"
+      ]
+    },
+    {
+      "id": "S27",
+      "title": "CompCert x86 Asm",
+      "kind": "mechanization",
+      "version": "v3.16",
+      "url": "https://github.com/AbsInt/CompCert/blob/v3.16/x86/Asm.v",
+      "locator": "文件头、instruction、regset、exec_instr、step",
+      "checked": "源码及文件头",
+      "usage": "INRIA 非商业条款，作为参考",
+      "related_urls": [
+        "https://github.com/AbsInt/CompCert/blob/v3.16/LICENSE"
+      ]
+    },
+    {
+      "id": "S28",
+      "title": "Biere et al., Symbolic Model Checking without BDDs",
+      "kind": "paper",
+      "version": "TACAS 1999",
+      "url": "https://fmv.jku.at/papers/BiereCimattiClarkeZhu-TACAS99.pdf",
+      "locator": "§3，长度 k 展开及有环路径编码",
+      "checked": "作者全文",
+      "usage": "有界编码方法",
+      "related_urls": []
+    },
+    {
+      "id": "S29",
+      "title": "Apt & Plotkin, Countable Nondeterminism and Random Assignment",
+      "kind": "paper",
+      "version": "1986",
+      "url": "https://ir.cwi.nl/pub/10281/10281D.pdf",
+      "locator": "§§1、4，total correctness、ordinal approximations",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S30",
+      "title": "SMT-LIB Logics and Z3",
+      "kind": "standard_and_tool",
+      "version": "SMT-LIB 在线定义；Z3 master",
+      "url": "https://smt-lib.org/logics-all.shtml",
+      "locator": "QF_ABV 的位向量数组和无量词约束",
+      "checked": "官方定义及工具许可",
+      "usage": "Z3 MIT",
+      "related_urls": [
+        "https://github.com/Z3Prover/z3/blob/master/LICENSE.txt"
+      ]
+    },
+    {
+      "id": "S31",
+      "title": "Mopsa Modular Open Platform for Static Analysis",
+      "kind": "tool",
+      "version": "项目主页",
+      "url": "https://mopsa.lip6.fr/",
+      "locator": "适用前端与许可说明",
+      "checked": "官方工件说明",
+      "usage": "LGPL 3，C/Python 前端属覆盖子集",
+      "related_urls": []
+    },
+    {
+      "id": "S32",
+      "title": "Why3 any expression",
+      "kind": "tool",
+      "version": "参考手册及 opam Why3 1.9.0",
+      "url": "https://why3.org/doc/syntaxref.html#the-any-expression",
+      "locator": "§6.4.9 any 表达式的可实现性义务",
+      "checked": "官方手册与版本元数据",
+      "usage": "1.9.0 opam 标 LGPL-2.1-only",
+      "related_urls": [
+        "https://opam.ocaml.org/packages/why3/why3.1.9.0/"
+      ]
+    },
+    {
+      "id": "S33",
+      "title": "Alpern & Schneider, Defining Liveness",
+      "kind": "paper",
+      "version": "1985",
+      "url": "https://www.cs.cornell.edu/fbs/publications/DefLiveness.pdf",
+      "locator": "§§2–4 Theorem 1",
+      "checked": "作者全文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S34",
+      "title": "Reynolds, Separation Logic",
+      "kind": "paper",
+      "version": "LICS 2002",
+      "url": "https://cs.ioc.ee/ewscs/2008/benton/reynolds-lics02.pdf",
+      "locator": "§4，frame rule 及副条件",
+      "checked": "原文存档",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S35",
+      "title": "SMT-LIB FloatingPoint",
+      "kind": "standard",
+      "version": "在线理论定义",
+      "url": "https://smt-lib.org/theories-FloatingPoint.shtml",
+      "locator": "Non-numbers、comparison operators、Conversions",
+      "checked": "官方规范",
+      "usage": "公式语义",
+      "related_urls": []
+    },
+    {
+      "id": "S36",
+      "title": "Lynch & Vaandrager, Forward and Backward Simulations I",
+      "kind": "paper",
+      "version": "1995",
+      "url": "https://pure.uva.nl/ws/files/977588/1153_12073y.pdf",
+      "locator": "§§3.2–4.1 Theorems 3.10、3.11、3.17、4.6",
+      "checked": "作者机构存档",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S37",
+      "title": "Sail RISC-V model",
+      "kind": "mechanization",
+      "version": "f352d8b70e2ad3d0796c3771c57a42f60138057a",
+      "url": "https://github.com/riscv/sail-riscv/blob/f352d8b70e2ad3d0796c3771c57a42f60138057a/model/extensions/I/base_insts.sail",
+      "locator": "ITYPE 的 AST、编码、执行和汇编映射；README 证明后端",
+      "checked": "固定源码及许可",
+      "usage": "模型 BSD-2-Clause，dependencies 分查",
+      "related_urls": [
+        "https://github.com/riscv/sail-riscv/blob/f352d8b70e2ad3d0796c3771c57a42f60138057a/LICENCE",
+        "https://github.com/riscv/sail-riscv#generating-theorem-prover-definitions"
+      ]
+    },
+    {
+      "id": "S38",
+      "title": "WebAssembly Core Specification",
+      "kind": "standard_and_tool",
+      "version": "Core 3.0，在线规范",
+      "url": "https://webassembly.github.io/spec/core/appendix/properties.html#soundness",
+      "locator": "Preservation、Progress、Soundness；execute 中 throw_ref、try_table、unreachable",
+      "checked": "官方规范及许可",
+      "usage": "工具和测试 Apache-2.0；规范目录 W3C 软件和文档许可",
+      "related_urls": [
+        "https://webassembly.github.io/spec/core/exec/instructions.html",
+        "https://github.com/WebAssembly/spec/blob/main/LICENSE"
+      ]
+    },
+    {
+      "id": "S39",
+      "title": "Sewell et al., x86-TSO",
+      "kind": "paper_and_code",
+      "version": "CACM 2010",
+      "url": "https://www.cl.cam.ac.uk/~pes20/weakmemory/x86tso-paper.pdf",
+      "locator": "§3.3 Theorems 3–4；§3 范围",
+      "checked": "作者全文",
+      "usage": "参考操作与公理模型，分发前查证工件许可",
+      "related_urls": []
+    },
+    {
+      "id": "S40",
+      "title": "Johann et al., Vellvm",
+      "kind": "mechanization",
+      "version": "v2.2.20250710；另记录开发快照 e717fcf31433ebb8682b9e68a1bcb0fd45eb4f83",
+      "url": "https://vellvm.github.io/vellvm/structure/",
+      "locator": "CFG.v、Denotation.v、LLVMEvents.v、Refinement.v、TopLevelRefinements.v 和未验证的解析器",
+      "checked": "官方结构与两份固定许可",
+      "usage": "旧标签 GPL-3.0-or-later，所列开发快照 MIT，派生文件例外",
+      "related_urls": [
+        "https://raw.githubusercontent.com/vellvm/vellvm/v2.2.20250710/LICENSE.md",
+        "https://raw.githubusercontent.com/vellvm/vellvm/e717fcf31433ebb8682b9e68a1bcb0fd45eb4f83/LICENSE.md"
+      ]
+    },
+    {
+      "id": "S41",
+      "title": "Choice Trees",
+      "kind": "paper_and_code",
+      "version": "arXiv:2211.06863；cabcf9bf24b0f459204a7da19ac01b7697ff04e3",
+      "url": "https://arxiv.org/abs/2211.06863",
+      "locator": "§2.2、§4，内部步生效与仅后果可见的分支",
+      "checked": "论文及固定许可",
+      "usage": "MIT",
+      "related_urls": [
+        "https://raw.githubusercontent.com/vellvm/ctrees/cabcf9bf24b0f459204a7da19ac01b7697ff04e3/LICENSE",
+        "https://zenodo.org/records/16744405"
+      ]
+    },
+    {
+      "id": "S42",
+      "title": "C Committee Draft N1570",
+      "kind": "standard",
+      "version": "2011 委员会草案",
+      "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=22",
+      "locator": "§§3.4.1、3.4.3、3.4.4",
+      "checked": "官方档案原稿",
+      "usage": "定义引用",
+      "related_urls": []
+    },
+    {
+      "id": "S43",
+      "title": "Lynch & Tuttle, An Introduction to Input/Output Automata",
+      "kind": "paper",
+      "version": "1989",
+      "url": "https://groups.csail.mit.edu/tds/papers/Lynch/TM-373.pdf",
+      "locator": "§§2–3，极性、input-enabled 与组合",
+      "checked": "作者机构原文",
+      "usage": "引用与转述",
+      "related_urls": []
+    },
+    {
+      "id": "S44",
+      "title": "mCRL2 ltscompare",
+      "kind": "tool",
+      "version": "在线工具手册",
+      "url": "https://www.mcrl2.org/mcrl2/web/user_manual/tools/release/ltscompare.html",
+      "locator": "strong、branching、divergence-preserving、trace 的选项",
+      "checked": "官方手册及许可",
+      "usage": "BSL-1.0",
+      "related_urls": [
+        "https://github.com/mCRL2org/mCRL2/blob/master/COPYING"
+      ]
+    }
+  ],
+  "source_fingerprints": [
+    {
+      "source_id": "S12",
+      "url": "https://raw.githubusercontent.com/AbsInt/CompCert/v3.16/common/Behaviors.v",
+      "bytes": 30008,
+      "sha256": "474bc162f3b5083f0f8aedd59ccaaeec49a7d7f8fa16105c8534924058a7cd17"
+    },
+    {
+      "source_id": "S11",
+      "url": "https://raw.githubusercontent.com/AbsInt/CompCert/v3.16/common/Smallstep.v",
+      "bytes": 74432,
+      "sha256": "5b98c051f4b412f1f6cb2d7d3ca0dbf33b0db48f6e98a2f8698859f6b16db400"
+    },
+    {
+      "source_id": "S27",
+      "url": "https://raw.githubusercontent.com/AbsInt/CompCert/v3.16/LICENSE",
+      "bytes": 43807,
+      "sha256": "40e8151cb26269a4e051309a958714191a706b5dfc7aaec00a61137cb338a648"
+    },
+    {
+      "source_id": "S27",
+      "url": "https://raw.githubusercontent.com/AbsInt/CompCert/v3.16/x86/Asm.v",
+      "bytes": 42965,
+      "sha256": "1fcda5fb6cca8767457477ba59ecf83c99b0259ccbd28cdccc8bc7d57ed0be05"
+    },
+    {
+      "source_id": "S14",
+      "url": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-21.1.0/llvm/docs/UndefinedBehavior.rst",
+      "bytes": 13820,
+      "sha256": "0e1bc27deaf1f5e6f899d374a8b28c7f11a23b3f7821933219085810112e17d4"
+    },
+    {
+      "source_id": "S14",
+      "url": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-21.1.0/llvm/docs/LangRef.rst",
+      "bytes": 1112999,
+      "sha256": "dd33cd8584c0fdba8e54ed080e377367c7c8d49f0890395e9811d961b7eb5f9e"
+    },
+    {
+      "source_id": "S15",
+      "url": "https://raw.githubusercontent.com/AliveToolkit/alive2/9fcd6d59c8803a0c6a14adb8b3bad06a9f2ddcff/LICENSE",
+      "bytes": 1084,
+      "sha256": "0c50dbce222d0797d82c441f96b249bde0088622203efa72edbbffa5000649b5"
+    },
+    {
+      "source_id": "S15",
+      "url": "https://raw.githubusercontent.com/AliveToolkit/alive2/9fcd6d59c8803a0c6a14adb8b3bad06a9f2ddcff/README.md",
+      "bytes": 14995,
+      "sha256": "57cf564526676f6cd637e1afa5c3b3ee57474fa3542d3dd87b80de516914e31b"
+    },
+    {
+      "source_id": "S24",
+      "url": "https://raw.githubusercontent.com/kframework/X86-64-semantics/592380aea04820ea11cfa5475b343f0257f2474e/LICENSE.md",
+      "bytes": 1647,
+      "sha256": "46ee2f4a161e428ec77debd3a6083b8db64b8bdd6fca9a5fd80d2d4c7b2b5661"
+    },
+    {
+      "source_id": "S24",
+      "url": "https://raw.githubusercontent.com/kframework/X86-64-semantics/592380aea04820ea11cfa5475b343f0257f2474e/README.md",
+      "bytes": 5874,
+      "sha256": "b7c55eace9818b1b8d0a48f57982f10c7b009320dfcaa8249927caea52b690e3"
+    },
+    {
+      "source_id": "S37",
+      "url": "https://raw.githubusercontent.com/riscv/sail-riscv/f352d8b70e2ad3d0796c3771c57a42f60138057a/model/extensions/I/base_insts.sail",
+      "bytes": 29580,
+      "sha256": "bde0e1832c1b120cefdeb32e169baaa28f4da024ab448533ccf98f5e87b8bd9e"
+    },
+    {
+      "source_id": "S37",
+      "url": "https://raw.githubusercontent.com/riscv/sail-riscv/f352d8b70e2ad3d0796c3771c57a42f60138057a/LICENCE",
+      "bytes": 3363,
+      "sha256": "14cfdf5bfb57ba19f57f31c4a79b3712ede0fda06b1674cb40dec393f8694185"
+    },
+    {
+      "source_id": "S26",
+      "url": "https://raw.githubusercontent.com/acl2/acl2/d9b2ea46ad7fff245730f794efc467e700e81c00/books/projects/x86isa/machine/x86.lisp",
+      "bytes": 37437,
+      "sha256": "e73251b5ea07fdb524d3530006ed268be9ebe1756d9e85abb29d34d08c006f85"
+    },
+    {
+      "source_id": "S40",
+      "url": "https://raw.githubusercontent.com/vellvm/vellvm/e717fcf31433ebb8682b9e68a1bcb0fd45eb4f83/LICENSE.md",
+      "bytes": 1420,
+      "sha256": "fe0d6770de2c22c864e0f0bf7476427ac0cec3a15f3b46ae972c976a3787217b"
+    },
+    {
+      "source_id": "S40",
+      "url": "https://raw.githubusercontent.com/vellvm/vellvm/v2.2.20250710/LICENSE.md",
+      "bytes": 35636,
+      "sha256": "752082652d7b1d843d809f85d68cc5ed91b0b1512f43d0deb4698d4d92b4cf75"
+    },
+    {
+      "source_id": "S18",
+      "url": "https://raw.githubusercontent.com/DeepSpec/InteractionTrees/75837e4178535cc30a23e8f90d0cd085b10ab54e/LICENSE",
+      "bytes": 1065,
+      "sha256": "b7121724664bd6999881c054ba1cbca9e7c5f17ca7a2a02f86145515814ccc8d"
+    },
+    {
+      "source_id": "S41",
+      "url": "https://raw.githubusercontent.com/vellvm/ctrees/cabcf9bf24b0f459204a7da19ac01b7697ff04e3/LICENSE",
+      "bytes": 1065,
+      "sha256": "b7121724664bd6999881c054ba1cbca9e7c5f17ca7a2a02f86145515814ccc8d"
+    }
+  ],
+  "gaps": [
+    {
+      "id": "G01",
+      "title": "指令语义及跨层翻译",
+      "related_modules": [
+        "2.1"
+      ],
+      "status": "open",
+      "missing": "每个模式、编码、位宽和标志规则的权威来源，非法编码和异常后继覆盖，微状态若可见需建模。",
+      "closure": "证明提升或翻译前后步进相容，区分不支持、trap 与 IR UB。"
+    },
+    {
+      "id": "G02",
+      "title": "地址、资源和并发内存",
+      "related_modules": [
+        "2.2",
+        "2.4"
+      ],
+      "status": "open",
+      "missing": "字节/块/对象映射、权限、别名、跨页、初始化以及内存排序的适用范围。",
+      "closure": "证明映射保读写和故障，显式列出 MMIO、混合宽度和并发是否覆盖。"
+    },
+    {
+      "id": "G03",
+      "title": "控制流完备性及跨过程组合",
+      "related_modules": [
+        "2.3"
+      ],
+      "status": "open",
+      "missing": "条件跳转、间接控制、调用/返回、异常边、不可约循环和未恢复边的范围证据。",
+      "closure": "每条可达转移映到 CFG，确定循环切点与调用/异常摘要的保守性。"
+    },
+    {
+      "id": "G04",
+      "title": "合法输入与非空覆盖",
+      "related_modules": [
+        "2.5"
+      ],
+      "status": "open",
+      "missing": "业务及 ABI 前置条件的来源、每类可实现入口和两侧构造。",
+      "closure": "从事先冻结的 D 双侧验证所有合法入口，无见证项留待核。"
+    },
+    {
+      "id": "G05",
+      "title": "故障、异常和无限行为",
+      "related_modules": [
+        "2.1",
+        "2.3",
+        "2.4",
+        "2.6"
+      ],
+      "status": "open",
+      "missing": "对每一结果类别的判别、异常优先级及展开、允许发散与公平条件。",
+      "closure": "验证无后继处理、故障前事件、异常传播及停顿度量，区分有界与全量。"
+    },
+    {
+      "id": "G06",
+      "title": "可见事件、环境与并发",
+      "related_modules": [
+        "2.4",
+        "2.6"
+      ],
+      "status": "open",
+      "missing": "共同事件表、输入/输出极性、外部服务依赖、调度和计时是否可见。",
+      "closure": "对同一合法环境策略检查行为精化，未知事件处理及并发模型单列。"
+    },
+    {
+      "id": "G07",
+      "title": "入口、步进、退出与帧的双侧关系",
+      "related_modules": [
+        "2.2",
+        "2.5",
+        "2.6"
+      ],
+      "status": "open",
+      "missing": "同一逻辑输入的地址映射、关系不变式、异步对齐、退出关系及中间见证。",
+      "closure": "证明两侧投影覆盖、模拟方向和结论，组合时核前后置中间态。"
+    },
+    {
+      "id": "G08",
+      "title": "证据与工具可信边界",
+      "related_modules": [
+        "J2"
+      ],
+      "status": "open",
+      "missing": "版本、许可、译码/翻译、抽象可靠性、求解状态及超时记录。",
+      "closure": "对差异返回可实现见证，对通过用可核证明，缺失覆盖或未知保持待核。"
+    }
+  ]
+}
