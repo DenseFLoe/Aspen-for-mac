@@ -1,0 +1,302 @@
+  0000: 57                       push %rdi
+  0001: 4154                     push %r12
+  0003: 4155                     push %r13
+  0005: 4156                     push %r14
+  0007: 4157                     push %r15
+  0009: 55                       push %rbp
+  000a: 4883ec68                 sub $0x68,%rsp
+  000e: 4d89cc                   mov %r9,%r12
+  0011: 488b29                   mov (%rcx),%rbp
+  0014: 4989d6                   mov %rdx,%r14
+  0017: 4c8bac24d8000000         mov 0xD8(%rsp),%r13
+  001f: 488d542dff               lea -1(%rbp,%rbp),%rdx
+  0024: 4885ed                   test %rbp,%rbp
+  0027: 0f8e00040000             jle .L42d
+  002d: 488b8c24c8000000         mov 0xC8(%rsp),%rcx
+  0035: 488b8424e8000000         mov 0xE8(%rsp),%rax
+  003d: 4883fd08                 cmp $8,%rbp
+  0041: 0f8c7b040000             jl .L4c2
+  0047: 4989c8                   mov %rcx,%r8
+  004a: 4983e00f                 and $0xF,%r8
+  004e: 7413                     je .L063
+  0050: 49f7c007000000           test $7,%r8
+  0057: 0f8565040000             jne .L4c2
+  005d: 41b801000000             mov $1,%r8d
+.L063:
+  0063: 4d8d4808                 lea 8(%r8),%r9
+  0067: 493be9                   cmp %r9,%rbp
+  006a: 0f8c52040000             jl .L4c2
+  0070: 4989e9                   mov %rbp,%r9
+  0073: 4533d2                   xor %r10d,%r10d
+  0076: 4d2bc8                   sub %r8,%r9
+  0079: 4983e107                 and $7,%r9
+  007d: 49f7d9                   neg %r9
+  0080: 4c03cd                   add %rbp,%r9
+  0083: 4d85c0                   test %r8,%r8
+  0086: 7623                     jbe .L0ab
+  0088: 4c8b9c24c0000000         mov 0xC0(%rsp),%r11
+.L090:
+  0090: 4b8b3cd3                 mov (%r11,%r10,8),%rdi
+  0094: 48ffcf                   dec %rdi
+  0097: 4ac704d000000000         movq $0,(%rax,%r10,8)
+  009f: 4a893cd1                 mov %rdi,(%rcx,%r10,8)
+  00a3: 49ffc2                   inc %r10
+  00a6: 4d3bd0                   cmp %r8,%r10
+  00a9: 72e5                     jb .L090
+.L0ab:
+  00ab: 4e8d14c0                 lea (%rax,%r8,8),%r10
+  00af: 660fefc9                 pxor %xmm1,%xmm1
+  00b3: 660f76c0                 pcmpeqd %xmm0,%xmm0
+  00b7: 49f7c20f000000           test $0xF,%r10
+  00be: 0f847b000000             je .L13f
+  00c4: 4c8b9424c0000000         mov 0xC0(%rsp),%r10
+  00cc: 0f1f4000                 nopl (%rax)
+.L0d0:
+  00d0: f3430f6f14c2             movdqu (%r10,%r8,8),%xmm2
+  00d6: f3420f7f0cc0             movdqu %xmm1,(%rax,%r8,8)
+  00dc: 660fd4d0                 paddq %xmm0,%xmm2
+  00e0: f3420f7f4cc010           movdqu %xmm1,0x10(%rax,%r8,8)
+  00e7: f3420f7f4cc020           movdqu %xmm1,0x20(%rax,%r8,8)
+  00ee: f3420f7f4cc030           movdqu %xmm1,0x30(%rax,%r8,8)
+  00f5: f3430f6f5cc210           movdqu 0x10(%r10,%r8,8),%xmm3
+  00fc: f3430f6f64c220           movdqu 0x20(%r10,%r8,8),%xmm4
+  0103: 660fd4d8                 paddq %xmm0,%xmm3
+  0107: 660fd4e0                 paddq %xmm0,%xmm4
+  010b: f3430f6f6cc230           movdqu 0x30(%r10,%r8,8),%xmm5
+  0112: 660fd4e8                 paddq %xmm0,%xmm5
+  0116: f3420f7f14c1             movdqu %xmm2,(%rcx,%r8,8)
+  011c: f3420f7f5cc110           movdqu %xmm3,0x10(%rcx,%r8,8)
+  0123: f3420f7f64c120           movdqu %xmm4,0x20(%rcx,%r8,8)
+  012a: f3420f7f6cc130           movdqu %xmm5,0x30(%rcx,%r8,8)
+  0131: 4983c008                 add $8,%r8
+  0135: 4d3bc1                   cmp %r9,%r8
+  0138: 7296                     jb .L0d0
+  013a: e97b000000               jmp .L1ba
+.L13f:
+  013f: 4c8b9424c0000000         mov 0xC0(%rsp),%r10
+  0147: 660f1f840000000000       nopw (%rax,%rax)
+.L150:
+  0150: f3430f6f14c2             movdqu (%r10,%r8,8),%xmm2
+  0156: f3430f6f5cc210           movdqu 0x10(%r10,%r8,8),%xmm3
+  015d: 660fd4d0                 paddq %xmm0,%xmm2
+  0161: 660fd4d8                 paddq %xmm0,%xmm3
+  0165: f3430f6f64c220           movdqu 0x20(%r10,%r8,8),%xmm4
+  016c: f3430f6f6cc230           movdqu 0x30(%r10,%r8,8),%xmm5
+  0173: 660fd4e0                 paddq %xmm0,%xmm4
+  0177: 660fd4e8                 paddq %xmm0,%xmm5
+  017b: f3420f7f0cc0             movdqu %xmm1,(%rax,%r8,8)
+  0181: f3420f7f14c1             movdqu %xmm2,(%rcx,%r8,8)
+  0187: f3420f7f4cc010           movdqu %xmm1,0x10(%rax,%r8,8)
+  018e: f3420f7f5cc110           movdqu %xmm3,0x10(%rcx,%r8,8)
+  0195: f3420f7f4cc020           movdqu %xmm1,0x20(%rax,%r8,8)
+  019c: f3420f7f64c120           movdqu %xmm4,0x20(%rcx,%r8,8)
+  01a3: f3420f7f4cc030           movdqu %xmm1,0x30(%rax,%r8,8)
+  01aa: f3420f7f6cc130           movdqu %xmm5,0x30(%rcx,%r8,8)
+  01b1: 4983c008                 add $8,%r8
+  01b5: 4d3bc1                   cmp %r9,%r8
+  01b8: 7296                     jb .L150
+.L1ba:
+  01ba: 4c3bcd                   cmp %rbp,%r9
+  01bd: 7323                     jae .L1e2
+  01bf: 4c8b9424c0000000         mov 0xC0(%rsp),%r10
+.L1c7:
+  01c7: 4f8b04ca                 mov (%r10,%r9,8),%r8
+  01cb: 49ffc8                   dec %r8
+  01ce: 4ac704c800000000         movq $0,(%rax,%r9,8)
+  01d6: 4e8904c9                 mov %r8,(%rcx,%r9,8)
+  01da: 49ffc1                   inc %r9
+  01dd: 4c3bcd                   cmp %rbp,%r9
+  01e0: 72e5                     jb .L1c7
+.L1e2:
+  01e2: 4c8b9c24d0000000         mov 0xD0(%rsp),%r11
+  01ea: 4533c0                   xor %r8d,%r8d
+  01ed: 41ba01000000             mov $1,%r10d
+  01f3: 4c8d7d01                 lea 1(%rbp),%r15
+  01f7: 4c89742458               mov %r14,0x58(%rsp)
+  01fc: 4533c9                   xor %r9d,%r9d
+  01ff: 4c89642450               mov %r12,0x50(%rsp)
+  0204: 4d8d1ceb                 lea (%r11,%rbp,8),%r11
+  0208: 4889742428               mov %rsi,0x28(%rsp)
+  020d: 4c897c2438               mov %r15,0x38(%rsp)
+  0212: 4d89d7                   mov %r10,%r15
+  0215: 48895c2420               mov %rbx,0x20(%rsp)
+  021a: 488bb424f0000000         mov 0xF0(%rsp),%rsi
+  0222: 4c8bb424e0000000         mov 0xE0(%rsp),%r14
+  022a: 4c8ba424c0000000         mov 0xC0(%rsp),%r12
+.L232:
+  0232: 4a837cd0f800             cmpq $0,-8(%rax,%r10,8)
+  0238: 0f8578010000             jne .L3b6
+  023e: 4d89fd                   mov %r15,%r13
+  0241: 4c89d3                   mov %r10,%rbx
+  0244: 4f897cd6f8               mov %r15,-8(%r14,%r10,8)
+  0249: 4c89ef                   mov %r13,%rdi
+  024c: 4e897cd0f8               mov %r15,-8(%rax,%r10,8)
+  0251: 4d8953f8                 mov %r10,-8(%r11)
+  0255: 4885d2                   test %rdx,%rdx
+  0258: 0f8e58010000             jle .L3b6
+  025e: 4c895c2448               mov %r11,0x48(%rsp)
+  0263: 4c89542430               mov %r10,0x30(%rsp)
+  0268: 4c894c2440               mov %r9,0x40(%rsp)
+  026d: 4c8b7c2450               mov 0x50(%rsp),%r15
+.L272:
+  0272: 4c8b4cd9f8               mov -8(%rcx,%rbx,8),%r9
+  0277: 4d85c9                   test %r9,%r9
+  027a: 0f8c38020000             jl .L4b8
+  0280: 4d8b54dff8               mov -8(%r15,%rbx,8),%r10
+  0285: 49f7d9                   neg %r9
+  0288: 4d8b5cdcf8               mov -8(%r12,%rbx,8),%r11
+  028d: 4f8d5c1aff               lea -1(%r10,%r11),%r11
+  0292: 4d03cb                   add %r11,%r9
+  0295: 4d3bd9                   cmp %r9,%r11
+  0298: 0f8c10020000             jl .L4ae
+  029e: 48896c2460               mov %rbp,0x60(%rsp)
+  02a3: 4c897c2450               mov %r15,0x50(%rsp)
+  02a8: 488b6c2458               mov 0x58(%rsp),%rbp
+.L2ad:
+  02ad: 4e8b54cdf8               mov -8(%rbp,%r9,8),%r10
+  02b2: 4a837cd0f800             cmpq $0,-8(%rax,%r10,8)
+  02b8: 0f84ae010000             je .L46c
+  02be: 4d8b7cdef8               mov -8(%r14,%rbx,8),%r15
+  02c3: 49ffc1                   inc %r9
+  02c6: 4f8b54d6f8               mov -8(%r14,%r10,8),%r10
+  02cb: 4d3bfa                   cmp %r10,%r15
+  02ce: 4d0f4cd7                 cmovl %r15,%r10
+  02d2: 4d8954def8               mov %r10,-8(%r14,%rbx,8)
+  02d7: 4d3bcb                   cmp %r11,%r9
+  02da: 7ed1                     jle .L2ad
+  02dc: 488b6c2460               mov 0x60(%rsp),%rbp
+  02e1: 4c8b7c2450               mov 0x50(%rsp),%r15
+.L2e6:
+  02e6: 48c744d9f8ffffffff       movq $0xFFFFFFFFFFFFFFFF,-8(%rcx,%rbx,8)
+.L2ef:
+  02ef: 4c3b54d8f8               cmp -8(%rax,%rbx,8),%r10
+  02f4: 7c7c                     jl .L372
+  02f6: 49f7dd                   neg %r13
+  02f9: 49ffc0                   inc %r8
+  02fc: 4c8b4c2440               mov 0x40(%rsp),%r9
+  0301: 4c03ed                   add %rbp,%r13
+  0304: 49ffc5                   inc %r13
+  0307: 4d8d4901                 lea 1(%r9),%r9
+  030b: 493bed                   cmp %r13,%rbp
+  030e: 7c46                     jl .L356
+  0310: 4c8b542438               mov 0x38(%rsp),%r10
+  0315: 4c8b5c2440               mov 0x40(%rsp),%r11
+  031a: 4c8ba424d0000000         mov 0xD0(%rsp),%r12
+.L322:
+  0322: 4b8b4cecf8               mov -8(%r12,%r13,8),%rcx
+  0327: 49ffc3                   inc %r11
+  032a: 4d8954cef8               mov %r10,-8(%r14,%rcx,8)
+  032f: 4c895cc8f8               mov %r11,-8(%rax,%rcx,8)
+  0334: 483bcb                   cmp %rbx,%rcx
+  0337: 7408                     je .L341
+  0339: 49ffc5                   inc %r13
+  033c: 4c3bed                   cmp %rbp,%r13
+  033f: 7ee1                     jle .L322
+.L341:
+  0341: 4c895c2440               mov %r11,0x40(%rsp)
+  0346: 488b8c24c8000000         mov 0xC8(%rsp),%rcx
+  034e: 4c8ba424c0000000         mov 0xC0(%rsp),%r12
+.L356:
+  0356: 4c8b9c24d0000000         mov 0xD0(%rsp),%r11
+  035e: 4d89ea                   mov %r13,%r10
+  0361: 4989ed                   mov %rbp,%r13
+  0364: 4f894cc3f8               mov %r9,-8(%r11,%r8,8)
+  0369: 4d2bea                   sub %r10,%r13
+  036c: 0f84d2000000             je .L444
+.L372:
+  0372: 4989d9                   mov %rbx,%r9
+  0375: 488b5cdef8               mov -8(%rsi,%rbx,8),%rbx
+  037a: 4d8b54def8               mov -8(%r14,%rbx,8),%r10
+  037f: 4f8b5ccef8               mov -8(%r14,%r9,8),%r11
+  0384: 4d3bd3                   cmp %r11,%r10
+  0387: 4d0f4cda                 cmovl %r10,%r11
+  038b: 4d895cdef8               mov %r11,-8(%r14,%rbx,8)
+.L390:
+  0390: 48ffc7                   inc %rdi
+  0393: 483bfa                   cmp %rdx,%rdi
+  0396: 0f8ed6feffff             jle .L272
+  039c: 4c897c2450               mov %r15,0x50(%rsp)
+  03a1: 41bf01000000             mov $1,%r15d
+  03a7: 4c8b5c2448               mov 0x48(%rsp),%r11
+  03ac: 4c8b542430               mov 0x30(%rsp),%r10
+  03b1: 4c8b4c2440               mov 0x40(%rsp),%r9
+.L3b6:
+  03b6: 49ffc2                   inc %r10
+  03b9: 4c3bd5                   cmp %rbp,%r10
+  03bc: 0f8e70feffff             jle .L232
+.L3c2:
+  03c2: 4c8bac24d8000000         mov 0xD8(%rsp),%r13
+  03ca: 488b5c2420               mov 0x20(%rsp),%rbx
+  03cf: 488b742428               mov 0x28(%rsp),%rsi
+  03d4: 4d894500                 mov %r8,(%r13)
+  03d8: 4989e8                   mov %rbp,%r8
+  03db: 4533c9                   xor %r9d,%r9d
+  03de: 41ba01000000             mov $1,%r10d
+  03e4: 33d2                     xor %edx,%edx
+  03e6: 49d1e8                   shr $1,%r8
+  03e9: 742e                     je .L419
+.L3eb:
+  03eb: 4c8b1c02                 mov (%rdx,%rax),%r11
+  03ef: 4f8d540901               lea 1(%r9,%r9),%r10
+  03f4: 4c8b6c0208               mov 8(%rdx,%rax),%r13
+  03f9: 4f8d640902               lea 2(%r9,%r9),%r12
+  03fe: 49ffc1                   inc %r9
+  0401: 4883c210                 add $0x10,%rdx
+  0405: 4e8954d9f8               mov %r10,-8(%rcx,%r11,8)
+  040a: 4e8964e9f8               mov %r12,-8(%rcx,%r13,8)
+  040f: 4d3bc8                   cmp %r8,%r9
+  0412: 72d7                     jb .L3eb
+  0414: 4f8d540901               lea 1(%r9,%r9),%r10
+.L419:
+  0419: 498d52ff                 lea -1(%r10),%rdx
+  041d: 483bd5                   cmp %rbp,%rdx
+  0420: 7313                     jae .L435
+  0422: 488b04d0                 mov (%rax,%rdx,8),%rax
+  0426: 4c8954c1f8               mov %r10,-8(%rcx,%rax,8)
+  042b: eb08                     jmp .L435
+.L42d:
+  042d: 49c7450000000000         movq $0,(%r13)
+.L435:
+  0435: 4883c468                 add $0x68,%rsp
+  0439: 5d                       pop %rbp
+  043a: 415f                     pop %r15
+  043c: 415e                     pop %r14
+  043e: 415d                     pop %r13
+  0440: 415c                     pop %r12
+  0442: 5f                       pop %rdi
+  0443: c3                       ret
+.L444:
+  0444: 4c8b4c2440               mov 0x40(%rsp),%r9
+  0449: 4c8b5c2448               mov 0x48(%rsp),%r11
+  044e: 4c8b542430               mov 0x30(%rsp),%r10
+  0453: 4c897c2450               mov %r15,0x50(%rsp)
+  0458: 41bf01000000             mov $1,%r15d
+  045e: 4c3bcd                   cmp %rbp,%r9
+  0461: 0f8c4fffffff             jl .L3b6
+  0467: e956ffffff               jmp .L3c2
+.L46c:
+  046c: 49ffc5                   inc %r13
+  046f: 4d2bd9                   sub %r9,%r11
+  0472: 49ffcb                   dec %r11
+  0475: 488b6c2460               mov 0x60(%rsp),%rbp
+  047a: 4c8b7c2450               mov 0x50(%rsp),%r15
+  047f: 4c895cd9f8               mov %r11,-8(%rcx,%rbx,8)
+  0484: 4e8d0ced00000000         lea (,%r13,8),%r9
+  048c: 49f7d9                   neg %r9
+  048f: 4c034c2448               add 0x48(%rsp),%r9
+  0494: 4a895cd6f8               mov %rbx,-8(%rsi,%r10,8)
+  0499: 4c89d3                   mov %r10,%rbx
+  049c: 4f896cd6f8               mov %r13,-8(%r14,%r10,8)
+  04a1: 4e896cd0f8               mov %r13,-8(%rax,%r10,8)
+  04a6: 4d8911                   mov %r10,(%r9)
+  04a9: e9e2feffff               jmp .L390
+.L4ae:
+  04ae: 4d8b54def8               mov -8(%r14,%rbx,8),%r10
+  04b3: e92efeffff               jmp .L2e6
+.L4b8:
+  04b8: 4d8b54def8               mov -8(%r14,%rbx,8),%r10
+  04bd: e92dfeffff               jmp .L2ef
+.L4c2:
+  04c2: 4533c9                   xor %r9d,%r9d
+  04c5: e9f0fcffff               jmp .L1ba
+  04ca: 660f1f440000             nopw (%rax,%rax)
