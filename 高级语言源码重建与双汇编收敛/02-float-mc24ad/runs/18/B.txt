@@ -1,0 +1,90 @@
+  0000: 55                       push %rbp
+  0001: 56                       push %rsi
+  0002: 57                       push %rdi
+  0003: 4154                     push %r12
+  0005: 4889e5                   mov %rsp,%rbp
+  0008: 4989d3                   mov %rdx,%r11
+  000b: 660fefd2                 pxor %xmm2,%xmm2
+  000f: 33c0                     xor %eax,%eax
+  0011: 48ffc0                   inc %rax
+  0014: 4c8b09                   mov (%rcx),%r9
+  0017: 0f28da                   movaps %xmm2,%xmm3
+  001a: 4c8b5558                 mov 0x58(%rbp),%r10
+  001e: 4d85c9                   test %r9,%r9
+  0021: 7e0f                     jle .L032
+.L023:
+  0023: f2410f1154c2f8           movsd %xmm2,-8(%r10,%rax,8)
+  002a: 48ffc0                   inc %rax
+  002d: 493bc1                   cmp %r9,%rax
+  0030: 7ef1                     jle .L023
+.L032:
+  0032: 33d2                     xor %edx,%edx
+  0034: 48ffc2                   inc %rdx
+  0037: 4889d7                   mov %rdx,%rdi
+  003a: 4d85c9                   test %r9,%r9
+  003d: 0f8eab000000             jle .L0ee
+  0043: 488b7548                 mov 0x48(%rbp),%rsi
+  0047: 488b4d50                 mov 0x50(%rbp),%rcx
+  004b: 488b06                   mov (%rsi),%rax
+.L04e:
+  004e: 4885c0                   test %rax,%rax
+  0051: 7475                     je .L0c8
+  0053: 4c8b64d1f8               mov -8(%rcx,%rdx,8),%r12
+  0058: 488d4407ff               lea -1(%rdi,%rax),%rax
+  005d: 4d85e4                   test %r12,%r12
+  0060: 7431                     je .L093
+  0062: 4e8d6427ff               lea -1(%rdi,%r12),%r12
+  0067: 660fefc9                 pxor %xmm1,%xmm1
+  006b: 4c3be7                   cmp %rdi,%r12
+  006e: 7c1a                     jl .L08a
+.L070:
+  0070: f2410f1044f8f8           movsd -8(%r8,%rdi,8),%xmm0
+  0077: 48ffc7                   inc %rdi
+  007a: 0f540500000000           andps 0x81,%xmm0
+  0081: f20f58c8                 addsd %xmm0,%xmm1
+  0085: 493bfc                   cmp %r12,%rdi
+  0088: 7ee6                     jle .L070
+.L08a:
+  008a: f20f5fd9                 maxsd %xmm1,%xmm3
+  008e: 498d7c2401               lea 1(%r12),%rdi
+.L093:
+  0093: 48ffc7                   inc %rdi
+  0096: 483bf8                   cmp %rax,%rdi
+  0099: 7f29                     jg .L0c4
+.L09b:
+  009b: 4d8b64fbf8               mov -8(%r11,%rdi,8),%r12
+  00a0: f2410f1044f8f8           movsd -8(%r8,%rdi,8),%xmm0
+  00a7: 48ffc7                   inc %rdi
+  00aa: 0f540500000000           andps 0xB1,%xmm0
+  00b1: f2430f5f44e2f8           maxsd -8(%r10,%r12,8),%xmm0
+  00b8: f2430f1144e2f8           movsd %xmm0,-8(%r10,%r12,8)
+  00bf: 483bf8                   cmp %rax,%rdi
+  00c2: 7ed7                     jle .L09b
+.L0c4:
+  00c4: 488d7801                 lea 1(%rax),%rdi
+.L0c8:
+  00c8: 48ffc2                   inc %rdx
+  00cb: 493bd1                   cmp %r9,%rdx
+  00ce: 7f0a                     jg .L0da
+  00d0: 488b44d6f8               mov -8(%rsi,%rdx,8),%rax
+  00d5: e974ffffff               jmp .L04e
+.L0da:
+  00da: 33c0                     xor %eax,%eax
+  00dc: 48ffc0                   inc %rax
+.L0df:
+  00df: f2410f5f54c2f8           maxsd -8(%r10,%rax,8),%xmm2
+  00e6: 48ffc0                   inc %rax
+  00e9: 493bc1                   cmp %r9,%rax
+  00ec: 7ef1                     jle .L0df
+.L0ee:
+  00ee: f20f59da                 mulsd %xmm2,%xmm3
+  00f2: f2410f111a               movsd %xmm3,(%r10)
+  00f7: 488d6500                 lea (%rbp),%rsp
+  00fb: 415c                     pop %r12
+  00fd: 5f                       pop %rdi
+  00fe: 5e                       pop %rsi
+  00ff: 5d                       pop %rbp
+  0100: c3                       ret
+  0101: 90                       nop
+  0102: 90                       nop
+  0103: 90                       nop
