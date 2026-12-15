@@ -1,0 +1,1007 @@
+{
+  "schema": 1,
+  "study": "J2-MATH-R2",
+  "date": "2026-12-15",
+  "scope": "公开数学资料、源码和形式化证明工件；只读索引",
+  "inheritance": {
+    "file": "../知识库.json",
+    "sha256": "1956596973c32a6bb6836c5594b7b3fb98afe4aae3ad869dcda131cb9d281028",
+    "entries": 40,
+    "plan": "首轮总整合 P0-D，G2/G3/G9"
+  },
+  "verification": "逐件读取/指纹及独立有限对照；上游证明未全量构建，目标实例未验证",
+  "modules": [
+    {
+      "id": "2.1",
+      "title": "指令与机器状态转换",
+      "primary": "ACL2 x86isa、SMT-LIB、Lean BitVec，K/Sail 作对照，Flocq 作数值层候选。",
+      "obligations": "状态和特性、每个编码的操作宽度、译码、异常、标志与浮点位型。",
+      "dependencies": "给 2.2 提供访问动作和故障条件，给 2.3 提供精确后继。",
+      "entries": [
+        "F01",
+        "F02",
+        "F03",
+        "F04",
+        "F05",
+        "F06",
+        "F24"
+      ],
+      "gaps": [
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q06",
+        "Q09",
+        "Q10"
+      ]
+    },
+    {
+      "id": "2.2",
+      "title": "内存与地址语义",
+      "primary": "ArraysEx、CompCert Memory、Iris、x86-TSO。",
+      "obligations": "字节序、对象和地址映射、访问区间、页与权限、资源及并发事件。",
+      "dependencies": "同 2.4 连接页错与异常/恢复，给 2.5/2.6 提供内存对应及观察。",
+      "entries": [
+        "F07",
+        "F08",
+        "F09",
+        "F10"
+      ],
+      "gaps": [
+        "Q03",
+        "Q04",
+        "Q05",
+        "Q07",
+        "Q08"
+      ]
+    },
+    {
+      "id": "2.3",
+      "title": "控制流与执行行为",
+      "primary": "CompCert Smallstep、Kildall 定理、mathlib 固定点、HOL4 案例。",
+      "obligations": "间接/异常/外部后继，切点覆盖，停顿条件，终止/发散。",
+      "dependencies": "接收 2.1–2.2 真实步进与故障，向 2.6 给所有允许行为。",
+      "entries": [
+        "F11",
+        "F12",
+        "F13",
+        "F14",
+        "F24"
+      ],
+      "gaps": [
+        "Q01",
+        "Q02",
+        "Q06",
+        "Q08",
+        "Q09",
+        "Q10"
+      ]
+    },
+    {
+      "id": "2.4",
+      "title": "Windows 环境及外部交互",
+      "primary": "ITree、CompCert Events、Microsoft PE/ABI/SEH/API 文档，引用已发表 Windows 专项证据。",
+      "obligations": "共同环境策略、装载/线程/句柄/last-error、外调成功失败及重入，CPU→OS 映射。",
+      "dependencies": "给 2.5 提供入口环境，给 2.6 提供观察标签与合法外部回复。",
+      "entries": [
+        "F09",
+        "F10",
+        "F15",
+        "F16",
+        "F17"
+      ],
+      "gaps": [
+        "Q03",
+        "Q04",
+        "Q05",
+        "Q07",
+        "Q08",
+        "Q09"
+      ]
+    },
+    {
+      "id": "2.5",
+      "title": "合法输入及入口状态对应",
+      "primary": "WhyML 合同、ABI、块注入及关系 Hoare 套件。",
+      "obligations": "D 非空、双侧构造、R_in 全投影、每类选择的量词及合同存在性。",
+      "dependencies": "以 2.2/2.4 的表示和装载约束建立初始关系，作为 2.3/2.6 前提。",
+      "entries": [
+        "F08",
+        "F14",
+        "F17",
+        "F18",
+        "F19",
+        "F20"
+      ],
+      "gaps": [
+        "Q03",
+        "Q04",
+        "Q06",
+        "Q07",
+        "Q08",
+        "Q09"
+      ]
+    },
+    {
+      "id": "2.6",
+      "title": "可观察行为与等价关系",
+      "primary": "CompCert Behaviors/Smallstep、ITree eutt、分支互模拟及关系逻辑。",
+      "obligations": "观测投影、可见退出、共同策略、包含方向、源安全、静默发散和上下文条件。",
+      "dependencies": "消费其他五模块的模型内义务，跟踪目标覆盖和证书可信度。",
+      "entries": [
+        "F06",
+        "F15",
+        "F20",
+        "F21",
+        "F22",
+        "F23",
+        "F24"
+      ],
+      "gaps": [
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q06",
+        "Q07",
+        "Q08",
+        "Q09",
+        "Q10"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "id": "F01",
+      "modules": [
+        "2.1"
+      ],
+      "round1": [
+        "M01",
+        "M03",
+        "M09"
+      ],
+      "source_ids": [
+        "S13",
+        "S14"
+      ],
+      "reuse": "候选模型",
+      "title": "ACL2 x86isa 的架构状态与步进",
+      "statement": "复用 x86 stobj、x86-fetch-decode-execute 及状态不变式描述寄存器、RIP、标志、内存及系统状态。",
+      "premises": "冻结模式、CPU 特性和 app-view，逐编码核规则与异常。",
+      "evidence_limits": "ACL2 books 提供可执行模型及其证明基础。应用和系统视图的状态投影及故障范围有别。",
+      "integration": "使用原生规则，针对目标证明初态、步进、故障与观测对应。",
+      "gaps": [
+        "Q01",
+        "Q03"
+      ]
+    },
+    {
+      "id": "F02",
+      "modules": [
+        "2.1"
+      ],
+      "round1": [
+        "M03",
+        "M09"
+      ],
+      "source_ids": [
+        "S15",
+        "S39",
+        "S16",
+        "S17"
+      ],
+      "reuse": "对照模型",
+      "title": "K x86-64、ACL2 派生 Sail 与独立 Sail",
+      "statement": "K 论文的 3155 项和 774 助记符属于 Haswell 用户级所列范围，论文列出弃用、AES、系统和并发等例外。Sail 翻译版与 ACL2 共用谱系。",
+      "premises": "比较时绑定编码、模式、CPU 特性、实际规则和观察映射。",
+      "evidence_limits": "K 的共仿真是样例证据。翻译版不能当独立来源。独立 Sail 项目覆盖声明取自固定 README，待逐项核对。",
+      "integration": "优先用 K 交叉对照其范围内的指令，分开记录两条 Sail 谱系。",
+      "gaps": [
+        "Q01",
+        "Q03"
+      ]
+    },
+    {
+      "id": "F03",
+      "modules": [
+        "2.1"
+      ],
+      "round1": [
+        "M04"
+      ],
+      "source_ids": [
+        "S01",
+        "S04",
+        "S05"
+      ],
+      "reuse": "直接复用",
+      "title": "固定位宽、投影与算术桥接",
+      "statement": "w>0 时使用模 2^w 的值域，无符号与有符号解释分别取自然数和补码。复用 Lean BitVec 与 SMT-LIB 提取、拼接、扩展。",
+      "premises": "证明位编号、端点、扩展、宽度和转换一致，混合位宽先按 ISA 处理。",
+      "evidence_limits": "SMT-LIB 位向量宽度为正，Lean 类型允许宽度 0。不同整数解释有不同目的。",
+      "integration": "约束 w>0 后逐操作对齐 SMT 与 Lean 原生引理。",
+      "gaps": [
+        "Q01",
+        "Q02"
+      ]
+    },
+    {
+      "id": "F04",
+      "modules": [
+        "2.1"
+      ],
+      "round1": [
+        "M04",
+        "U02"
+      ],
+      "source_ids": [
+        "S01",
+        "S04",
+        "S13",
+        "S37",
+        "S43"
+      ],
+      "reuse": "带前提复用",
+      "title": "算术全函数与 ISA 的 #DE",
+      "statement": "SMT-LIB bvudiv(x,0) 和 Lean smtUDiv 返回全 1，Lean udiv 返回 0。x86 DIV 的零除数或商不能装入目的宽度会触发 #DE。",
+      "premises": "固定 DIV 形式、隐式双宽被除数、目的宽度和访存等其他故障条件。",
+      "evidence_limits": "正常产生全 1 和故障为不同后继。算术值公式无法给出故障优先级。",
+      "integration": "复用除法与范围引理，保留 ISA 的故障分支。",
+      "gaps": [
+        "Q02",
+        "Q03"
+      ]
+    },
+    {
+      "id": "F05",
+      "modules": [
+        "2.1"
+      ],
+      "round1": [
+        "M04",
+        "E05"
+      ],
+      "source_ids": [
+        "S04",
+        "S05",
+        "S06",
+        "S35"
+      ],
+      "reuse": "证明库",
+      "title": "Lean BitVec 引理、BVDecide 与 LRAT",
+      "statement": "优先用现有 toNat、截断、拼接引理。bv_decide 通过反射及 LRAT 检验有限布尔命题；bv_check 可回用证书。",
+      "premises": "固定 Lean，核 #print axioms、反射的原语编码及原生代码生成信任。",
+      "evidence_limits": "LRAT 可以验证布尔公式层的 UNSAT；编码保 ISA 语义、一般数组及量词需单独处理。",
+      "integration": "保存精确公式、工具和证书，审核使用定理的信任基。",
+      "gaps": [
+        "Q01",
+        "Q10"
+      ]
+    },
+    {
+      "id": "F06",
+      "modules": [
+        "2.1",
+        "2.6"
+      ],
+      "round1": [
+        "M07"
+      ],
+      "source_ids": [
+        "S03",
+        "S30",
+        "S41"
+      ],
+      "reuse": "证明库",
+      "title": "Flocq、SMT 浮点与位型观察",
+      "statement": "用 Flocq Binary 的浮点表示、舍入及精度引理和 SMT-LIB 浮点值定义；另外决定异常旗标与 NaN 位型的观察。",
+      "premises": "明确格式、舍入、非正规值、x87 扩展精度及控制字。",
+      "evidence_limits": "单一 SMT NaN 无法保留 payload；IEEE 比较、表示和逻辑相等的意义有别。",
+      "integration": "复用数值与舍入证明，再证位型和异常映射。",
+      "gaps": [
+        "Q02",
+        "Q09"
+      ]
+    },
+    {
+      "id": "F07",
+      "modules": [
+        "2.2"
+      ],
+      "round1": [
+        "M05"
+      ],
+      "source_ids": [
+        "S02"
+      ],
+      "reuse": "直接复用",
+      "title": "外延数组与字节读写",
+      "statement": "同址写后读取，异址保持，逐索引相等推出数组相等。多字节访问按字节拼装。",
+      "premises": "声明地址解释、字节序、地址溢出和权限守卫。",
+      "evidence_limits": "逻辑数组全定义。select 成功求值不能推出页映射存在或访存合法。",
+      "integration": "作为正常路径的值层，明确每个触及字节。",
+      "gaps": [
+        "Q03",
+        "Q04"
+      ]
+    },
+    {
+      "id": "F08",
+      "modules": [
+        "2.2",
+        "2.5"
+      ],
+      "round1": [
+        "M06",
+        "R04"
+      ],
+      "source_ids": [
+        "S08"
+      ],
+      "reuse": "证明库",
+      "title": "CompCert 块/偏移、Mem.inject 与 load/store",
+      "statement": "复用 Mem.load_store_same、Mem.load_store_other、Mem.load_inject 等带前提结论。注入把源块映到目标块和位移。",
+      "premises": "保权限、合法块、偏移和值表示。对同块 other 的充分条件包括访问区间不交叠。",
+      "evidence_limits": "抽象块和注入不能直接解释页故障、平坦虚拟地址或对象重映射。",
+      "integration": "复用块级注入和不相交引理，补具体地址、对象代际与权限关系。",
+      "gaps": [
+        "Q03",
+        "Q04",
+        "Q08"
+      ]
+    },
+    {
+      "id": "F09",
+      "modules": [
+        "2.2",
+        "2.4"
+      ],
+      "round1": [
+        "M08",
+        "R04"
+      ],
+      "source_ids": [
+        "S31",
+        "S36",
+        "S44"
+      ],
+      "reuse": "证明库",
+      "title": "Iris 分离资源、frame 及 adequacy",
+      "statement": "复用 WP、state interpretation、frame、adequacy，将逻辑资源和具体语言执行安全联系起来。",
+      "premises": "固定 primitive step、资源代数、状态解释、观察类型和 NotStuck 模式。",
+      "evidence_limits": "普通 WP 的安全性质没有终止保证。分离资源也不规定 x86 内存序。",
+      "integration": "用于共享资源、所有权和句柄的证明框架，运行语义另接 ISA 或系统规范。",
+      "gaps": [
+        "Q04",
+        "Q05",
+        "Q07"
+      ]
+    },
+    {
+      "id": "F10",
+      "modules": [
+        "2.2",
+        "2.4"
+      ],
+      "round1": [
+        "N04"
+      ],
+      "source_ids": [
+        "S19",
+        "S20"
+      ],
+      "reuse": "候选模型",
+      "title": "x86-TSO 操作与公理模型及 CAT",
+      "statement": "以 FIFO 写缓冲与公理事件关系刻画该范围内的并发行为。保留内存专项已有 CAT/litmus 目录。",
+      "premises": "固定 CAT 及依赖、内存类型、访问尺寸、原子/栅栏规则和事件抽取。",
+      "evidence_limits": "操作/公理对应是论文模型内结论。有限 litmus 无法覆盖目标或全部 MMIO、非时序和混合宽度。",
+      "integration": "引用既有内存专项工件，补数学对照和观察边界。",
+      "gaps": [
+        "Q03",
+        "Q05"
+      ]
+    },
+    {
+      "id": "F11",
+      "modules": [
+        "2.3"
+      ],
+      "round1": [
+        "M01",
+        "M02",
+        "X02"
+      ],
+      "source_ids": [
+        "S09",
+        "S10",
+        "S33"
+      ],
+      "reuse": "证明库",
+      "title": "小步闭包、有限行为与余归纳执行",
+      "statement": "star 为带迹多步，plus 至少一步，分别追踪 forever_silent 与无限可见事件。",
+      "premises": "明确初态、终态、标签和拼接。Leroy–Grall 的对应定理限定其按值演算。",
+      "evidence_limits": "正常求值与余归纳发散各有规则，有限正常大步不足以覆盖无限执行。",
+      "integration": "复用闭包与余归纳证明结构，再证目标事件和后继覆盖。",
+      "gaps": [
+        "Q06",
+        "Q09"
+      ]
+    },
+    {
+      "id": "F12",
+      "modules": [
+        "2.3"
+      ],
+      "round1": [
+        "C01",
+        "C02",
+        "C03"
+      ],
+      "source_ids": [
+        "S07",
+        "S09",
+        "S12"
+      ],
+      "reuse": "证明库",
+      "title": "可达固定点、切点和抽象外包",
+      "statement": "在幂集上 F(X)=Init∪Post(X)。若 Init⊆I 且 Post(I)⊆I，则全部有限可达态在 I 中。",
+      "premises": "转移覆盖间接边、异常边和环境后继。抽象单步须外包具体后继。",
+      "evidence_limits": "过近似可引入伪反例。有限前缀封闭不能证明无无限执行。",
+      "integration": "复用 OrderHom.lfp 与规则归纳，恢复的 CFG 需逐边证明保覆盖。",
+      "gaps": [
+        "Q06",
+        "Q10"
+      ]
+    },
+    {
+      "id": "F13",
+      "modules": [
+        "2.3"
+      ],
+      "round1": [
+        "C04",
+        "C05"
+      ],
+      "source_ids": [
+        "S12",
+        "S29"
+      ],
+      "reuse": "带前提复用",
+      "title": "Kildall 边约束和有界证据",
+      "statement": "复用 CompCert 数据流求解成功后的边不等式。Alive2 是 LLVM IR 翻译验证的有限证据参照。",
+      "premises": "锁定图、传递函数、顺序和所有出边，保存工具、界、分支和结果。",
+      "evidence_limits": "有界 UNSAT 只排除编码范围内反例。",
+      "integration": "为循环另证完整性界、不变式或良基排序，不用无反例深度充当全域结论。",
+      "gaps": [
+        "Q06",
+        "Q10"
+      ]
+    },
+    {
+      "id": "F14",
+      "modules": [
+        "2.3",
+        "2.5"
+      ],
+      "round1": [
+        "D02",
+        "X01",
+        "R04"
+      ],
+      "source_ids": [
+        "S18",
+        "S23",
+        "S31"
+      ],
+      "reuse": "带前提复用",
+      "title": "部分/总正确性、退出合同与机器码 frame",
+      "statement": "HOL4 bignum 展示指定 x86-64 机器码的函数规范证明。WhyML 提供正常、异常后置及终止变元。",
+      "premises": "核机器状态关系、资源前置、异常、所有后继和良基度量。",
+      "evidence_limits": "部分正确性可对无正常结束真空成立。案例只覆盖所证明程序和假设。",
+      "integration": "复用证明分解及合同工具，目标补终止和异常义务。",
+      "gaps": [
+        "Q06",
+        "Q08"
+      ]
+    },
+    {
+      "id": "F15",
+      "modules": [
+        "2.4",
+        "2.6"
+      ],
+      "round1": [
+        "O02",
+        "O04"
+      ],
+      "source_ids": [
+        "S21",
+        "S22",
+        "S11"
+      ],
+      "reuse": "证明库",
+      "title": "ITree 开放事件、解释器和 eutt",
+      "statement": "Vis 给参数化事件及回复后的延续，Ret、Tau 区分返回与内部步。eutt 可省有限静默步，纯发散与返回仍可区分。",
+      "premises": "在共同接口上约束合法历史、输入输出极性、解释器与所用公理。",
+      "evidence_limits": "事件类型没有指定 Windows API 或可允许的策略。策略变化可改变观测行为。",
+      "integration": "复用 ITree 和证明关系，对两侧使用同一个允许的环境策略。",
+      "gaps": [
+        "Q07",
+        "Q09"
+      ]
+    },
+    {
+      "id": "F16",
+      "modules": [
+        "2.4"
+      ],
+      "round1": [
+        "O02",
+        "O04",
+        "U02"
+      ],
+      "source_ids": [
+        "S11",
+        "S26",
+        "S27",
+        "S34"
+      ],
+      "reuse": "带前提复用",
+      "title": "CompCert 外部调用与 Windows 事件合同",
+      "statement": "外部调用关系含参数、内存、迹、结果与新内存。PE/TLS 与线程 last-error 由 Windows 规范限定。TlsGetValue 成功读取的值可以为零并清除 last-error。",
+      "premises": "固定 OS build、PE 位宽、装载布局、线程与 provider，含正常、错误与回调。",
+      "evidence_limits": "外调框架本身没有 Win32 实现。只观察返回值可能丢失错误码效应。",
+      "integration": "套用外部事件框架，引用 Windows 专项逐 API 合同。",
+      "gaps": [
+        "Q03",
+        "Q07"
+      ]
+    },
+    {
+      "id": "F17",
+      "modules": [
+        "2.4",
+        "2.5"
+      ],
+      "round1": [
+        "D01",
+        "R01",
+        "U02"
+      ],
+      "source_ids": [
+        "S24",
+        "S25",
+        "S26"
+      ],
+      "reuse": "规范",
+      "title": "Windows ABI、展开与装载约束",
+      "statement": "x64 标准调用的参数、影子空间、栈对齐和保存规则形成入口义务，PE 与 unwind 目录约束装载与异常。",
+      "premises": "固定 x86/x64、调约、签名、可变参数、线程和装载条件。",
+      "evidence_limits": "x64 规则不能外推到 x86 或自定义约定。CPU 故障、OS 分发与 handler 含义分层。",
+      "integration": "复用规范和 Windows 专项证据，核双侧各自的合法表示。",
+      "gaps": [
+        "Q03",
+        "Q07",
+        "Q08"
+      ]
+    },
+    {
+      "id": "F18",
+      "modules": [
+        "2.5"
+      ],
+      "round1": [
+        "D01",
+        "D03",
+        "R01"
+      ],
+      "source_ids": [
+        "S23",
+        "S24",
+        "S28"
+      ],
+      "reuse": "带前提复用",
+      "title": "D 非空与双侧入口全投影",
+      "statement": "对共享域 D 定义 I_L(d)、I_R(d)，R_in(d) 为它们乘积的子关系，要求关系非空且两投影等于承诺的入口集。",
+      "premises": "D 来自合同、ABI 和环境。单独列出 D 非空或允许空域的理由。",
+      "evidence_limits": "每个 d 有一个合法配对，无法推出对每个允许的机器入口都有匹配。",
+      "integration": "用现成存在性 VC 和关系证明分别处理见证及全投影。",
+      "gaps": [
+        "Q08"
+      ]
+    },
+    {
+      "id": "F19",
+      "modules": [
+        "2.5"
+      ],
+      "round1": [
+        "D02",
+        "D03",
+        "N01"
+      ],
+      "source_ids": [
+        "S23",
+        "S28"
+      ],
+      "reuse": "证明方法",
+      "title": "WhyML any 的可实现 VC 与量词",
+      "statement": "受合同约束的 any 产生存在性义务。声明式 val 采用不同的假设语义。环境回复范围可写为合同。",
+      "premises": "确定自由变量、选择权、后置类型和真实入口。",
+      "evidence_limits": "存在性无法推出所有回复安全。无合法输入的全称命题可真空成立。",
+      "integration": "复用合同和 VC 机制，保留来源、可实现性和量词。",
+      "gaps": [
+        "Q07",
+        "Q08"
+      ]
+    },
+    {
+      "id": "F20",
+      "modules": [
+        "2.5",
+        "2.6"
+      ],
+      "round1": [
+        "N01",
+        "R01",
+        "R02"
+      ],
+      "source_ids": [
+        "S28",
+        "S09"
+      ],
+      "reuse": "证明方法",
+      "title": "关系 Hoare、对齐自动机与量词",
+      "statement": "按命题选择 ∀∀/∀∃，使用积程序刻画同步和异步。覆盖条件随所用关系定理改变。",
+      "premises": "核语言、终止设定、对齐投影和每个必须选择的匹配见证。",
+      "evidence_limits": "一条有利对齐不能代替全分支。完备性属于论文给定语言与定理。",
+      "integration": "复用对齐与关系不变式骨架，单独证汇编行为和分支覆盖。",
+      "gaps": [
+        "Q06",
+        "Q08",
+        "Q09"
+      ]
+    },
+    {
+      "id": "F21",
+      "modules": [
+        "2.6"
+      ],
+      "round1": [
+        "O01",
+        "E01",
+        "X01"
+      ],
+      "source_ids": [
+        "S10",
+        "S11"
+      ],
+      "reuse": "证明库",
+      "title": "行为、退出分类和源程序安全",
+      "statement": "CompCert 有 Terminates、Diverges、Reacts、Goes_wrong。J2 观测合同考虑异常载荷、可见内存与外部事件。",
+      "premises": "固定事件、环境、退出层次及 CPU/OS 事件映射。",
+      "evidence_limits": "CompCert 行为改善涉及源出错前缀，J2 模型漏项须保持待核。",
+      "integration": "复用行为类型、拼接及投影架构。目标异常细节另证。",
+      "gaps": [
+        "Q03",
+        "Q09"
+      ]
+    },
+    {
+      "id": "F22",
+      "modules": [
+        "2.6"
+      ],
+      "round1": [
+        "E01",
+        "E02",
+        "R03"
+      ],
+      "source_ids": [
+        "S09",
+        "S10"
+      ],
+      "reuse": "证明库",
+      "title": "精化方向、双向包含与模拟",
+      "statement": "候选精化为 B候选⊆B规格，集合等价需要两向包含。CompCert 提供有前提的模拟定理。",
+      "premises": "前向转后向要求源 receptive、目标 determinate。same_safe_behavior 要源全部行为安全；零步匹配检查空迹及良基下降。",
+      "evidence_limits": "出现源错误前缀时行为改善可弱于集合包含。明确模拟命名和规格方向。",
+      "integration": "在共同策略中为每个候选行为提供规格见证，逐方向核对定理。",
+      "gaps": [
+        "Q06",
+        "Q09"
+      ]
+    },
+    {
+      "id": "F23",
+      "modules": [
+        "2.6"
+      ],
+      "round1": [
+        "E03",
+        "X02",
+        "O03"
+      ],
+      "source_ids": [
+        "S22",
+        "S32",
+        "S10"
+      ],
+      "reuse": "直接复用",
+      "title": "迹、分支、上下文与发散",
+      "statement": "同迹集合可掩盖选择时机；若观察静默发散，要在选用关系内体现。上下文替换须证明相应同余。",
+      "premises": "固定 τ、结束可见性、发散及上下文类。区分 ITree eutt 与一般 LTS 的分支互模拟。",
+      "evidence_limits": "较窄观察下等价的程序放入新上下文后可能有可见差异。",
+      "integration": "复用现成关系和引理，声明观察和上下文后使用。",
+      "gaps": [
+        "Q07",
+        "Q09"
+      ]
+    },
+    {
+      "id": "F24",
+      "modules": [
+        "2.1",
+        "2.3",
+        "2.6"
+      ],
+      "round1": [
+        "U01",
+        "U02",
+        "E05"
+      ],
+      "source_ids": [
+        "S29",
+        "S10",
+        "S01"
+      ],
+      "reuse": "限定对照",
+      "title": "Alive2 与跨层未知状态",
+      "statement": "复用 LLVM IR 翻译验证的有界证据和反例审核思路。分别记录 unsupported、timeout、unknown、故障及反例。",
+      "premises": "固定 LLVM 与工具语义；如涉及提升，核 poison/undef/freeze 和对应关系。",
+      "evidence_limits": "IR 有界证据无法直接决定机器码等价。漏规则不能转成任意可观察行为。",
+      "integration": "保持工具原有范围，反例需目标可实现性回核。",
+      "gaps": [
+        "Q01",
+        "Q02",
+        "Q06",
+        "Q10"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "Q01",
+      "round1_math": [
+        "G01",
+        "G08"
+      ],
+      "round1_joint": [
+        "G1",
+        "G9"
+      ],
+      "title": "语义谱系和编码关系",
+      "conflict": "同助记符/翻译后规则容易被当作独立证据。",
+      "disposition": "CPU 专项维护编码索引和固定手册；ACL2 派生 Sail 保留派生关系。",
+      "closure": "双侧字节、模式和 CPU 特性冻结；对齐到各自规则及硬件对照，并给出未知分层。",
+      "status": "目标实例待核",
+      "entries": [
+        "F01",
+        "F02",
+        "F03",
+        "F05",
+        "F24"
+      ]
+    },
+    {
+      "id": "Q02",
+      "round1_math": [
+        "G01",
+        "G05"
+      ],
+      "round1_joint": [
+        "G1",
+        "G2",
+        "G9"
+      ],
+      "title": "除零、浮点和跨层未定义行为",
+      "conflict": "SMT 全 1、Lean 除零为 0、ISA #DE 及 IR UB 分层；同为 NaN 的编码仍可异。",
+      "disposition": "以不同语义所在层为索引；Lean SMT 对照选 smtUDiv。",
+      "closure": "绑定正位宽、桥接原语及正常/故障分支，分清位型、浮点比较、flags 与 trap。",
+      "status": "目标实例待核",
+      "entries": [
+        "F03",
+        "F04",
+        "F06",
+        "F24"
+      ]
+    },
+    {
+      "id": "Q03",
+      "round1_math": [
+        "G01",
+        "G02",
+        "G05"
+      ],
+      "round1_joint": [
+        "G2",
+        "G4",
+        "G9"
+      ],
+      "title": "访问故障、部分提交与 CPU→SEH",
+      "conflict": "数组取值、块内存权限与真实访问结果存在缺口。",
+      "disposition": "字节/块代数可复用；内存、CPU 和 Windows 专项提供原始判据。",
+      "closure": "核跨页、异常优先级、副作用、重试与 Windows 分发/展开，逐分支原件和对照。",
+      "status": "目标实例待核",
+      "entries": [
+        "F01",
+        "F02",
+        "F04",
+        "F07",
+        "F08",
+        "F10",
+        "F16",
+        "F17",
+        "F21"
+      ]
+    },
+    {
+      "id": "Q04",
+      "round1_math": [
+        "G02",
+        "G07"
+      ],
+      "round1_joint": [
+        "G3",
+        "G9"
+      ],
+      "title": "对象代际、别名、地址注入",
+      "conflict": "起点不同的重叠区间可能相互影响；同地址也可指生命周期不同的对象。",
+      "disposition": "按完整区间比对，区分权限、代际和 frame。",
+      "closure": "证明具体地址、逻辑对象及两侧字节映射保读写、别名、权限与生命周期。",
+      "status": "目标实例待核",
+      "entries": [
+        "F07",
+        "F08",
+        "F09"
+      ]
+    },
+    {
+      "id": "Q05",
+      "round1_math": [
+        "G02",
+        "G06"
+      ],
+      "round1_joint": [
+        "G3"
+      ],
+      "title": "并发与弱内存",
+      "conflict": "顺序模型可能遗漏 TSO 允许结果；并发 frame 无法确定内存序。",
+      "disposition": "复用内存专项 CAT 和语料，区分模型和硬件证据。",
+      "closure": "给出事件抽取、共享区域/混合宽度/原子/栅栏域、环境与公平约束，并说明排除项。",
+      "status": "目标实例待核",
+      "entries": [
+        "F09",
+        "F10"
+      ]
+    },
+    {
+      "id": "Q06",
+      "round1_math": [
+        "G03",
+        "G05",
+        "G08"
+      ],
+      "round1_joint": [
+        "G9"
+      ],
+      "title": "开放 CFG、切点、界和无限执行",
+      "conflict": "深度界、漏边或零步自循环可产生虚假通过。",
+      "disposition": "建闭包并保留异常、间接和环境后继，区分观察终止与发散。",
+      "closure": "证明可达边覆盖、零步良基、全部相关循环及异常展开；有限界提供理由。",
+      "status": "目标实例待核",
+      "entries": [
+        "F11",
+        "F12",
+        "F13",
+        "F14",
+        "F20",
+        "F22",
+        "F24"
+      ]
+    },
+    {
+      "id": "Q07",
+      "round1_math": [
+        "G05",
+        "G06"
+      ],
+      "round1_joint": [
+        "G4",
+        "G5",
+        "G9"
+      ],
+      "title": "同一环境策略和外部交互",
+      "conflict": "分别对环境响应取并集可能掩盖某一策略差异；仅返回值漏线程错误码。",
+      "disposition": "用共同历史和事件接口，跨层注明可观察、状态和失效。",
+      "closure": "固定 Windows build、provider、调用入口与资源；同一策略下核 TLS、异常、I/O、回调和失败路径。",
+      "status": "目标实例待核",
+      "entries": [
+        "F09",
+        "F15",
+        "F16",
+        "F17",
+        "F19",
+        "F23"
+      ]
+    },
+    {
+      "id": "Q08",
+      "round1_math": [
+        "G04",
+        "G07"
+      ],
+      "round1_joint": [
+        "G9"
+      ],
+      "title": "非空合法域和双侧入口",
+      "conflict": "空域全称真，单对见证可能遗漏合法表示和不可配对入口。",
+      "disposition": "D 外部定义，存在 VC 与覆盖分别登记。",
+      "closure": "按 d 证明两侧合法入口可构造，R_in 两投影覆盖，核地址与 ABI 映射。",
+      "status": "目标实例待核",
+      "entries": [
+        "F08",
+        "F14",
+        "F17",
+        "F18",
+        "F19",
+        "F20"
+      ]
+    },
+    {
+      "id": "Q09",
+      "round1_math": [
+        "G05",
+        "G06",
+        "G07"
+      ],
+      "round1_joint": [
+        "G9"
+      ],
+      "title": "观察、精化方向与替换范围",
+      "conflict": "包含误作等价，同迹误作互模拟，忽略纯发散或源错误前缀。",
+      "disposition": "按共同观察和策略指定性质及终止、异常分类。",
+      "closure": "双向结论给两份匹配；明确源安全、receptive/determinate、观察同余和上下文。",
+      "status": "目标实例待核",
+      "entries": [
+        "F06",
+        "F11",
+        "F15",
+        "F20",
+        "F21",
+        "F22",
+        "F23"
+      ]
+    },
+    {
+      "id": "Q10",
+      "round1_math": [
+        "G08"
+      ],
+      "round1_joint": [
+        "G9"
+      ],
+      "title": "工具信任、证书和复现",
+      "conflict": "上游定理存在、论文测试、有界成功与目标证明属于不同证据。",
+      "disposition": "登记文件许可、版本、证明内核和原生计算信任，结果按边界解读。",
+      "closure": "固定工具链并回放目标公式；记录证书、axioms、编码/翻译证明、求解超时与失败，独立审查。",
+      "status": "目标实例待核",
+      "entries": [
+        "F05",
+        "F12",
+        "F13",
+        "F24"
+      ]
+    }
+  ]
+}
