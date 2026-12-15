@@ -1,0 +1,3388 @@
+{
+  "schemaVersion": "1.0.0",
+  "scope": "通用 x86/AMD64 架构知识。按编码与模式检索的起始资料集。",
+  "asOf": "2026-12-15",
+  "readingRules": {
+    "formKey": [
+      "id",
+      "modes",
+      "encoding",
+      "operands",
+      "features"
+    ],
+    "byteExample": "bytes 是一条具体编码样本。相同字节依模式或 CPU 特征可选择其他规则。",
+    "modePolicy": "每条记录的 modes 明确收录范围。compat32 暂仅编目，没有借用 legacy32 给出自动结论。",
+    "executionPolicy": "一般前提为取指成功、给定模式与功能，省略未列出的外部事件。faults 是核对过的重点执行异常索引，空列表表示该样本未登记执行异常，取指故障、事件交付、厂商差异和逐级优先级另查。",
+    "flagPolicy": "仅正常后继的 flags 分支。values 是定义值或表达式，preserved 为保留，undefined 为架构未定义。其余位按相应寄存器规则解释。",
+    "flagReferencePolicy": "有 fallbackForm 时按该 form 的条目读取标志。",
+    "observationPolicy": "效果列表为资料摘要。未覆盖字段按 coverage.md 定位，不将缺项自动解释为保留、清零或没有故障。",
+    "vendorPolicy": "默认条件需结合每条的来源和厂商。AMD 条目引用是复核入口；具体跨厂商结论仅在内容明确给出时成立。"
+  },
+  "modes": [
+    {
+      "id": "legacy32",
+      "summary": "传统 32 位保护模式，代码段默认操作数和地址大小均为 32 位，本档案假定平坦用户环境用于字节样本。",
+      "indexOnly": false
+    },
+    {
+      "id": "long64",
+      "summary": "IA-32e/AMD64 64 位子模式。GPR 常见形式默认操作数 32 位、地址 64 位，也有栈/分支及指令专有例外。",
+      "indexOnly": false
+    },
+    {
+      "id": "compat32",
+      "summary": "IA-32e/AMD64 兼容子模式的 32 位代码段。编码可和 legacy32 共用的事实须逐件判定，模式、分页和系统语义独立。",
+      "indexOnly": true
+    },
+    {
+      "id": "legacy16",
+      "summary": "传统 16 位实模式、16 位保护模式及虚拟 8086 分别建模，本档案仅记录入口。",
+      "indexOnly": true
+    }
+  ],
+  "behaviorKinds": [
+    {
+      "id": "defined",
+      "meaning": "由规范规定的写入、保留、常量或条件表达式。"
+    },
+    {
+      "id": "undefined_result",
+      "meaning": "架构不给出结果位值保证。读出后须保留全部允许值和同一次写入后重复读取所需的状态关联。"
+    },
+    {
+      "id": "architectural_fault",
+      "meaning": "发生架构事件，如 #UD 或 #DE，记录触发、保存的指令指针及可见状态。"
+    },
+    {
+      "id": "environment_dependent",
+      "meaning": "由体系结构提供接口，结果依 CPUID、MSR、平台或环境状态。"
+    },
+    {
+      "id": "implementation_specific",
+      "meaning": "须以厂商、族、型号、步进和必要时微码版本定位。"
+    },
+    {
+      "id": "reserved",
+      "meaning": "遵循精确寄存器或编码的保留位和禁止值条款。"
+    },
+    {
+      "id": "model_unknown",
+      "meaning": "资料未核或工具无语义，保留待核状态。"
+    },
+    {
+      "id": "os_delivery",
+      "meaning": "由操作系统将 CPU 事件映射到用户态观察，须另有平台证据。"
+    }
+  ],
+  "registers": [
+    {
+      "id": "GPR",
+      "name": "通用寄存器及别名",
+      "storage": "legacy32 EAX…EDI；long64 RAX…R15",
+      "rule": "64 位子模式下 32 位 GPR 写入清相应父寄存器高 32 位，8/16 位写保留其他位。AH/CH/DH/BH 与 REX 不同编。R8…R15 与 SPL/BPL/SIL/DIL 按编码启用。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "IP",
+      "name": "指令指针",
+      "storage": "IP/EIP/RIP",
+      "rule": "显式分支、普通步进、故障保存的地址分别建模。long64 RIP 相对寻址用下一条指令地址为基准。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "FLAGS",
+      "name": "标志",
+      "storage": "FLAGS/EFLAGS/RFLAGS",
+      "rule": "位及访问受模式、位宽与特权限制。条件码读取与未定义状态随指令分支记录。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "SEG",
+      "name": "段寄存器及缓存",
+      "storage": "CS/SS/DS/ES/FS/GS；选择子、描述符状态",
+      "rule": "legacy32 访问考虑段基址、界限和权限。long64 普通地址里 CS/DS/ES/SS 基址为零，FS/GS 基址保留用途；分别记录隐藏状态、异常及适用访问。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "X87",
+      "name": "x87 状态",
+      "storage": "8 个物理 80 位数据寄存器、TOP、控制/状态/标签、FIP/FDP/FOP",
+      "rule": "ST(i) 以 TOP 相对定位。维护栈、异常、精度控制和状态，不能把逻辑 ST0 写成固定物理槽。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "MMX",
+      "name": "MMX",
+      "storage": "MM0…MM7",
+      "rule": "MMX 与 x87 物理数据寄存器重叠。标签变化和 EMMS 独立考虑。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "SIMD",
+      "name": "向量",
+      "storage": "XMM/YMM/ZMM 对同一向量槽的低 128/256/512 位观察",
+      "rule": "支持的槽数依模式与扩展。合并、零填、掩码和高位清零取决于精确编码。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "MASK",
+      "name": "AVX-512 掩码",
+      "storage": "k0…k7",
+      "rule": "作为通用掩码寄存器与 EVEX aaa=000 表示不使用写掩码的语境分别记录。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "MXCSR",
+      "name": "SIMD 浮点控制与状态",
+      "storage": "MXCSR[15:0] 有常用状态与控制字段",
+      "rule": "低六位是异常状态，位 7…12 是异常屏蔽，位 13…14 是舍入，位 6、15 分别为 DAZ、FTZ，支持情况须看 MXCSR_MASK 和平台能力。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "CONTROL",
+      "name": "控制与扩展状态",
+      "storage": "CR0/CR2/CR3/CR4/CR8、XCR0",
+      "rule": "决定页模式、故障、特权、对齐和扩展状态。CR2 在适用页故障路径记录线性地址。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "SYSTEM",
+      "name": "系统、调试与 MSR",
+      "storage": "GDTR/IDTR/LDTR/TR、DR0…DR7 中定义的寄存器、EFER、FS/GS 基址等 MSR",
+      "rule": "按厂商、模式、特权及 CPUID 区分存在性和访问行为。寄存器全集与位级规则待补。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    },
+    {
+      "id": "EXTENDED",
+      "name": "扩展状态",
+      "storage": "PKRU、CET SSP、AMX tile、XSAVE 管理状态等",
+      "rule": "功能存在、操作系统启用和状态保存布局分开记录。位级覆盖待补。",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "基础架构、扩展状态或相应系统章节"
+        }
+      ]
+    }
+  ],
+  "flags": [
+    {
+      "id": "CF",
+      "bits": 0,
+      "kind": "status",
+      "meaning": "进位或借位",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "PF",
+      "bits": 2,
+      "kind": "status",
+      "meaning": "结果低字节偶校验",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "AF",
+      "bits": 4,
+      "kind": "status",
+      "meaning": "半字节进位或借位",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "ZF",
+      "bits": 6,
+      "kind": "status",
+      "meaning": "零结果",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "SF",
+      "bits": 7,
+      "kind": "status",
+      "meaning": "结果符号位",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "TF",
+      "bits": 8,
+      "kind": "system",
+      "meaning": "单步",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "IF",
+      "bits": 9,
+      "kind": "system",
+      "meaning": "屏蔽或允许可屏蔽外部中断的相应递送",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "DF",
+      "bits": 10,
+      "kind": "control",
+      "meaning": "字符串索引更新方向",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "OF",
+      "bits": 11,
+      "kind": "status",
+      "meaning": "有符号溢出",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "IOPL",
+      "bits": [
+        12,
+        13
+      ],
+      "kind": "system",
+      "meaning": "I/O 特权级",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "NT",
+      "bits": 14,
+      "kind": "system",
+      "meaning": "嵌套任务",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "RF",
+      "bits": 16,
+      "kind": "system",
+      "meaning": "恢复标志",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "VM",
+      "bits": 17,
+      "kind": "system",
+      "meaning": "虚拟 8086 模式状态",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "AC",
+      "bits": 18,
+      "kind": "system",
+      "meaning": "对齐检查与有关系统控制",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "VIF",
+      "bits": 19,
+      "kind": "system",
+      "meaning": "虚拟中断标志",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "VIP",
+      "bits": 20,
+      "kind": "system",
+      "meaning": "虚拟中断挂起",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    },
+    {
+      "id": "ID",
+      "bits": 21,
+      "kind": "system",
+      "meaning": "标识位，早期处理器上用于检查 CPUID 支持",
+      "sources": [
+        {
+          "source": "INTEL-SDM-1",
+          "locator": "Basic Execution Environment，EFLAGS/RFLAGS Register"
+        }
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "#DE",
+      "vector": 0,
+      "kind": "fault",
+      "errorCode": "none",
+      "trigger": "DIV/IDIV 除零或商超界",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 0"
+        }
+      ]
+    },
+    {
+      "id": "#DB",
+      "vector": 1,
+      "kind": "fault_or_trap",
+      "errorCode": "none",
+      "trigger": "调试事件，具体类别由触发源决定",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 1"
+        }
+      ]
+    },
+    {
+      "id": "#BP",
+      "vector": 3,
+      "kind": "trap",
+      "errorCode": "none",
+      "trigger": "单字节 INT3",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 3"
+        }
+      ]
+    },
+    {
+      "id": "#OF",
+      "vector": 4,
+      "kind": "trap",
+      "errorCode": "none",
+      "trigger": "使用 INTO 且 OF=1，64 位子模式不可用",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 4"
+        }
+      ]
+    },
+    {
+      "id": "#UD",
+      "vector": 6,
+      "kind": "fault",
+      "errorCode": "none",
+      "trigger": "无效或不可用的指令或编码",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 6"
+        }
+      ]
+    },
+    {
+      "id": "#NM",
+      "vector": 7,
+      "kind": "fault",
+      "errorCode": "none",
+      "trigger": "适用的设备或扩展状态不可用",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 7"
+        }
+      ]
+    },
+    {
+      "id": "#DF",
+      "vector": 8,
+      "kind": "abort",
+      "errorCode": "zero",
+      "trigger": "异常交付过程中的规定组合",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 8"
+        }
+      ]
+    },
+    {
+      "id": "#NP",
+      "vector": 11,
+      "kind": "fault",
+      "errorCode": "selector",
+      "trigger": "适用的段或门等不存在",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 11"
+        }
+      ]
+    },
+    {
+      "id": "#SS",
+      "vector": 12,
+      "kind": "fault",
+      "errorCode": "selector_or_zero",
+      "trigger": "栈段或栈类地址相关故障",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 12"
+        }
+      ]
+    },
+    {
+      "id": "#GP",
+      "vector": 13,
+      "kind": "fault",
+      "errorCode": "selector_or_zero",
+      "trigger": "一般保护，例如某些特权、地址和控制状态违例",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 13"
+        }
+      ]
+    },
+    {
+      "id": "#PF",
+      "vector": 14,
+      "kind": "fault",
+      "errorCode": "page_fault_bits",
+      "trigger": "页翻译或保护失败，适用时 CR2 记录线性地址",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 14"
+        }
+      ]
+    },
+    {
+      "id": "#MF",
+      "vector": 16,
+      "kind": "fault",
+      "errorCode": "none",
+      "trigger": "未屏蔽 x87 异常的适用交付",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 16"
+        }
+      ]
+    },
+    {
+      "id": "#AC",
+      "vector": 17,
+      "kind": "fault",
+      "errorCode": "zero",
+      "trigger": "对齐检查及适用的 split-lock 检测",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 17"
+        }
+      ]
+    },
+    {
+      "id": "#MC",
+      "vector": 18,
+      "kind": "abort",
+      "errorCode": "none",
+      "trigger": "机器检查",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 18"
+        }
+      ]
+    },
+    {
+      "id": "#XM",
+      "vector": 19,
+      "kind": "fault",
+      "errorCode": "none",
+      "trigger": "未屏蔽 SIMD 浮点异常且启用相应 OS 支持；AMD 使用 #XF 命名",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 19"
+        }
+      ]
+    },
+    {
+      "id": "#CP",
+      "vector": 21,
+      "kind": "fault",
+      "errorCode": "control_protection_bits",
+      "trigger": "控制保护违例，依受支持机制和配置",
+      "sources": [
+        {
+          "source": "INTEL-SDM-3A",
+          "locator": "§7.15 Exception and Interrupt Reference，Event 21"
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "id": "MOV-AL-CL",
+      "mnemonic": "MOV",
+      "family": "gpr",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "88 C8",
+      "encoding": "88 /r",
+      "operands": [
+        "AL",
+        "CL"
+      ],
+      "features": [],
+      "reads": [
+        "CL"
+      ],
+      "writes": [
+        "RAX[7:0] 或 EAX[7:0]"
+      ],
+      "effects": [
+        "AL←CL，其余位保留。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "MOV-AH-CL",
+      "mnemonic": "MOV",
+      "family": "gpr",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "88 CC",
+      "encoding": "88 /r，无 REX",
+      "operands": [
+        "AH",
+        "CL"
+      ],
+      "features": [],
+      "reads": [
+        "CL"
+      ],
+      "writes": [
+        "RAX[15:8] 或 EAX[15:8]"
+      ],
+      "effects": [
+        "AH←CL。相同 ModRM 加有效 REX 0x40 时，64 位子模式目的变为 SPL。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "MOV-SPL-CL",
+      "mnemonic": "MOV",
+      "family": "gpr",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "40 88 CC",
+      "encoding": "REX + 88 /r",
+      "operands": [
+        "SPL",
+        "CL"
+      ],
+      "features": [],
+      "reads": [
+        "CL"
+      ],
+      "writes": [
+        "RSP[7:0]"
+      ],
+      "effects": [
+        "SPL←CL，RSP[63:8] 保留。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "MOV-AX-CX",
+      "mnemonic": "MOV",
+      "family": "gpr",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "66 89 C8",
+      "encoding": "66 + 89 /r",
+      "operands": [
+        "AX",
+        "CX"
+      ],
+      "features": [],
+      "reads": [
+        "CX"
+      ],
+      "writes": [
+        "RAX[15:0] 或 EAX[15:0]"
+      ],
+      "effects": [
+        "AX←CX，其余位保留。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "MOV-EAX-ECX",
+      "mnemonic": "MOV",
+      "family": "gpr",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "89 C8",
+      "encoding": "89 /r",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "ECX"
+      ],
+      "writes": [
+        "EAX；long64 中为整个 RAX"
+      ],
+      "effects": [
+        "EAX←ECX。long64 中 RAX[63:32] 清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "MOV-RAX-RCX",
+      "mnemonic": "MOV",
+      "family": "gpr",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "48 89 C8",
+      "encoding": "REX.W + 89 /r",
+      "operands": [
+        "RAX",
+        "RCX"
+      ],
+      "features": [],
+      "reads": [
+        "RCX"
+      ],
+      "writes": [
+        "RAX"
+      ],
+      "effects": [
+        "RAX←RCX。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "ADD-R32-R32",
+      "mnemonic": "ADD",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "01 C8",
+      "encoding": "01 /r",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "EAX",
+        "ECX"
+      ],
+      "writes": [
+        "EAX",
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "结果为两输入之和模 2^32。",
+        "long64 中目的寄存器高 32 位清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "CF": "无符号进位",
+            "PF": "结果低字节偶校验",
+            "AF": "位 3 到位 4 的进位",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位",
+            "OF": "有符号加法溢出"
+          },
+          "preserved": [],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADD，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，ADD 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "ADD-R64-R64",
+      "mnemonic": "ADD",
+      "family": "integer",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "48 01 C8",
+      "encoding": "REX.W + 01 /r",
+      "operands": [
+        "RAX",
+        "RCX"
+      ],
+      "features": [],
+      "reads": [
+        "RAX",
+        "RCX"
+      ],
+      "writes": [
+        "RAX",
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "结果为两输入之和模 2^64。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "CF": "无符号进位",
+            "PF": "结果低字节偶校验",
+            "AF": "位 3 到位 4 的进位",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位",
+            "OF": "有符号加法溢出"
+          },
+          "preserved": [],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADD，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，ADD 指令条目"
+        }
+      ],
+      "notes": [
+        "legacy32 下 48 01 C8 依次解码为 DEC EAX 与 ADD EAX,ECX。"
+      ]
+    },
+    {
+      "id": "ADC-EAX-ECX",
+      "mnemonic": "ADC",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "11 C8",
+      "encoding": "11 /r",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "EAX",
+        "ECX",
+        "CF"
+      ],
+      "writes": [
+        "EAX；long64 中为整个 RAX",
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "本次和包含输入 CF，写回低 32 位。各算术标志考虑输入进位。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "CF": "无符号进位",
+            "PF": "结果低字节偶校验",
+            "AF": "位 3 到位 4 的进位",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位",
+            "OF": "将有符号输入与输入进位相加后是否越界"
+          },
+          "preserved": [],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADC，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，ADC 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "INC-EAX",
+      "mnemonic": "INC",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "FF C0",
+      "encoding": "FF /0",
+      "operands": [
+        "EAX"
+      ],
+      "features": [],
+      "reads": [
+        "EAX"
+      ],
+      "writes": [
+        "EAX；long64 中为整个 RAX",
+        "PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "加一并按 32 位截断。以 FF /0 编码，适用 long64。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "PF": "结果低字节偶校验",
+            "AF": "位 3 到位 4 的进位",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位",
+            "OF": "有符号加法溢出"
+          },
+          "preserved": [
+            "CF"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 INC，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，INC 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "CMP-EAX-ECX",
+      "mnemonic": "CMP",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "39 C8",
+      "encoding": "39 /r",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "EAX",
+        "ECX"
+      ],
+      "writes": [
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "取 EAX−ECX 的 32 位结果计算减法标志，无 GPR 写回。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "CF": "无符号借位",
+            "PF": "结果低字节偶校验",
+            "AF": "低半字节向高位借位",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位",
+            "OF": "有符号减法溢出"
+          },
+          "preserved": [],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 CMP，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，CMP 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "XOR-EAX-ECX",
+      "mnemonic": "XOR",
+      "family": "logic",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "31 C8",
+      "encoding": "31 /r",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "EAX",
+        "ECX"
+      ],
+      "writes": [
+        "EAX；long64 中为整个 RAX",
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "EAX←EAX XOR ECX。long64 中 RAX 高半清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "CF": 0,
+            "OF": 0,
+            "PF": "结果低字节偶校验",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位"
+          },
+          "preserved": [],
+          "undefined": [
+            "AF"
+          ]
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2D",
+          "locator": "指令条目 XOR，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，XOR 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "SHL-EAX-CL",
+      "mnemonic": "SHL",
+      "family": "shift",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "D3 E0",
+      "encoding": "D3 /4",
+      "operands": [
+        "EAX",
+        "CL"
+      ],
+      "features": [],
+      "reads": [
+        "EAX",
+        "CL"
+      ],
+      "writes": [
+        "EAX；long64 中为整个 RAX",
+        "按计数写标志"
+      ],
+      "effects": [
+        "c=CL & 31。EAX←(EAX << c) mod 2^32。c=0 时 EAX 低 32 位原值写回，long64 中 RAX[63:32] 清零，标志保留。"
+      ],
+      "flags": [
+        {
+          "condition": "c=0",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        },
+        {
+          "condition": "c=1",
+          "values": {
+            "CF": "最后移出的位",
+            "OF": "结果最高位 XOR CF",
+            "PF": "结果低字节偶校验",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位"
+          },
+          "preserved": [],
+          "undefined": [
+            "AF"
+          ]
+        },
+        {
+          "condition": "2≤c≤31",
+          "values": {
+            "CF": "最后移出的位",
+            "PF": "结果低字节偶校验",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位"
+          },
+          "preserved": [],
+          "undefined": [
+            "AF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 SAL/SAR/SHL/SHR，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，SAL/SAR/SHL/SHR 指令条目"
+        },
+        {
+          "source": "SAIL-X86-PAPER",
+          "locator": "§7.1 A Zero-Count Shift Still Writes the Destination"
+        }
+      ],
+      "notes": [
+        "Intel SDM 093 Vol. 2B pp. 4-605 至 4-606 的目的写回位于计数分支之后。Sail 论文 §7.1 给出硬件差分与早版伪代码修订。"
+      ]
+    },
+    {
+      "id": "SHL-AL-CL",
+      "mnemonic": "SHL",
+      "family": "shift",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "D2 E0",
+      "encoding": "D2 /4",
+      "operands": [
+        "AL",
+        "CL"
+      ],
+      "features": [],
+      "reads": [
+        "AL",
+        "CL"
+      ],
+      "writes": [
+        "AL",
+        "按计数写标志"
+      ],
+      "effects": [
+        "c=CL & 31。c>0 时 AL←(AL << c) mod 2^8。"
+      ],
+      "flags": [
+        {
+          "condition": "c=0",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        },
+        {
+          "condition": "c=1",
+          "values": {
+            "CF": "最后移出的位",
+            "OF": "结果最高位 XOR CF",
+            "PF": "结果低字节偶校验",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位"
+          },
+          "preserved": [],
+          "undefined": [
+            "AF"
+          ]
+        },
+        {
+          "condition": "2≤c≤7",
+          "values": {
+            "CF": "最后移出的位",
+            "PF": "结果低字节偶校验",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位"
+          },
+          "preserved": [],
+          "undefined": [
+            "AF",
+            "OF"
+          ]
+        },
+        {
+          "condition": "8≤c≤31",
+          "values": {
+            "PF": 1,
+            "ZF": 1,
+            "SF": 0
+          },
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "AF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 SAL/SAR/SHL/SHR，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，SAL/SAR/SHL/SHR 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "BSF-EAX-ECX",
+      "mnemonic": "BSF",
+      "family": "bitscan",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "0F BC C1",
+      "encoding": "0F BC /r",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "ECX",
+        "零源分支保留旧目的"
+      ],
+      "writes": [
+        "ECX≠0 时写 EAX；long64 中为整个 RAX",
+        "ZF；其余算术标志依厂商、版次和处理器"
+      ],
+      "effects": [
+        "ECX≠0 时 EAX 为最小置位下标。Intel SDM 093 规定 ECX=0 时保存旧目的；有些旧 Intel 处理器在 64 位子模式可能仍清 RAX 高半。",
+        "AMD APM 24594 Rev. 3.39 也规定零源时不改目的。Intel 092 与 093 的基本描述一致。"
+      ],
+      "flags": [
+        {
+          "condition": "Intel SDM 093，忽略其较旧处理器脚注时",
+          "values": {
+            "ZF": "ECX=0 时置 1",
+            "PF": "ECX 的全部 32 位的置位数为偶数时置 1",
+            "CF": 0,
+            "OF": 0,
+            "SF": 0,
+            "AF": 0
+          },
+          "preserved": [],
+          "undefined": []
+        },
+        {
+          "condition": "Intel SDM 093 所注的某些较旧处理器",
+          "values": {
+            "ZF": "ECX=0 时置 1"
+          },
+          "preserved": [
+            "CF",
+            "OF",
+            "SF",
+            "AF",
+            "PF"
+          ],
+          "undefined": []
+        },
+        {
+          "condition": "AMD APM 24594 Rev. 3.39",
+          "values": {
+            "ZF": "ECX=0 时置 1"
+          },
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "OF",
+            "SF",
+            "AF",
+            "PF"
+          ]
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "BSF 条目，pp. 3-107 至 3-108，含两个旧处理器脚注"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，BSF 指令条目"
+        },
+        {
+          "source": "AMD-APM-24594",
+          "locator": "PDF 物理第 161 页，BSF rFLAGS 表"
+        },
+        {
+          "source": "INTEL-SDM-2A-092",
+          "locator": "PDF 物理第 225 页，BSF"
+        }
+      ],
+      "notes": [
+        "AMD 24594 Rev. 3.39 的 rFLAGS 表给五个非 ZF 算术标志标 U。旧 Intel 处理器逐型号边界列为待补。",
+        "PF 的此处定义是源操作数全宽的置位数偶性，与常见算术指令的结果低字节偶校验不同。"
+      ]
+    },
+    {
+      "id": "TZCNT-EAX-ECX",
+      "mnemonic": "TZCNT",
+      "family": "bitscan",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F3 0F BC C1",
+      "encoding": "F3 0F BC /r",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [
+        "BMI1（有特征时选择 TZCNT；无特征时按 BSF）"
+      ],
+      "reads": [
+        "ECX"
+      ],
+      "writes": [
+        "EAX；long64 正常 TZCNT 写入将 RAX 高半清零",
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "BMI1 下 EAX=ECX 的低端零位数，零输入返回 32。无 BMI1 时同一码按 BSF 规则解释。"
+      ],
+      "flags": [
+        {
+          "condition": "BMI1",
+          "values": {
+            "CF": "输入为零",
+            "ZF": "输出为零"
+          },
+          "preserved": [],
+          "undefined": [
+            "PF",
+            "AF",
+            "SF",
+            "OF"
+          ]
+        },
+        {
+          "condition": "无 BMI1",
+          "fallbackForm": "BSF-EAX-ECX"
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 TZCNT，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，TZCNT 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "IDIV-R8",
+      "mnemonic": "IDIV",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F6 F9",
+      "encoding": "F6 /7",
+      "operands": [
+        "CL"
+      ],
+      "features": [],
+      "reads": [
+        "AX",
+        "CL"
+      ],
+      "writes": [
+        "AL",
+        "AH",
+        "CF/PF/AF/ZF/SF/OF（正常完成时未定义）"
+      ],
+      "effects": [
+        "将 AX 作为有符号双宽整数。商向零截断，余数=被除数−商×除数。",
+        "商落在有符号 8 位范围时才写入 AL、AH。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "PF",
+            "AF",
+            "ZF",
+            "SF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#DE",
+          "condition": "除数=0 或数学整数商超出有符号 8 位范围。在故障路径不写回商和余数。"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 IDIV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，IDIV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "IDIV-R16",
+      "mnemonic": "IDIV",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "66 F7 F9",
+      "encoding": "66 + F7 /7",
+      "operands": [
+        "CX"
+      ],
+      "features": [],
+      "reads": [
+        "DX:AX",
+        "CX"
+      ],
+      "writes": [
+        "AX",
+        "DX",
+        "CF/PF/AF/ZF/SF/OF（正常完成时未定义）"
+      ],
+      "effects": [
+        "将 DX:AX 作为有符号双宽整数。商向零截断，余数=被除数−商×除数。",
+        "商落在有符号 16 位范围时才写入 AX、DX。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "PF",
+            "AF",
+            "ZF",
+            "SF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#DE",
+          "condition": "除数=0 或数学整数商超出有符号 16 位范围。在故障路径不写回商和余数。"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 IDIV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，IDIV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "IDIV-R32",
+      "mnemonic": "IDIV",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F7 F9",
+      "encoding": "F7 /7",
+      "operands": [
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "EDX:EAX",
+        "ECX"
+      ],
+      "writes": [
+        "EAX",
+        "EDX",
+        "CF/PF/AF/ZF/SF/OF（正常完成时未定义）"
+      ],
+      "effects": [
+        "将 EDX:EAX 作为有符号双宽整数。商向零截断，余数=被除数−商×除数。",
+        "商落在有符号 32 位范围时才写入 EAX、EDX。",
+        "long64 正常完成时 RAX、RDX 高 32 位清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "PF",
+            "AF",
+            "ZF",
+            "SF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#DE",
+          "condition": "除数=0 或数学整数商超出有符号 32 位范围。在故障路径不写回商和余数。"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 IDIV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，IDIV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "IDIV-R64",
+      "mnemonic": "IDIV",
+      "family": "integer",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "48 F7 F9",
+      "encoding": "REX.W + F7 /7",
+      "operands": [
+        "RCX"
+      ],
+      "features": [],
+      "reads": [
+        "RDX:RAX",
+        "RCX"
+      ],
+      "writes": [
+        "RAX",
+        "RDX",
+        "CF/PF/AF/ZF/SF/OF（正常完成时未定义）"
+      ],
+      "effects": [
+        "将 RDX:RAX 作为有符号双宽整数。商向零截断，余数=被除数−商×除数。",
+        "商落在有符号 64 位范围时才写入 RAX、RDX。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "PF",
+            "AF",
+            "ZF",
+            "SF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#DE",
+          "condition": "除数=0 或数学整数商超出有符号 64 位范围。在故障路径不写回商和余数。"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 IDIV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，IDIV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "DIV-ECX",
+      "mnemonic": "DIV",
+      "family": "integer",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F7 F1",
+      "encoding": "F7 /6",
+      "operands": [
+        "ECX"
+      ],
+      "features": [],
+      "reads": [
+        "EDX:EAX",
+        "ECX"
+      ],
+      "writes": [
+        "EAX",
+        "EDX",
+        "CF/PF/AF/ZF/SF/OF（正常完成时未定义）"
+      ],
+      "effects": [
+        "无符号 64 位被除数 EDX:EAX 除以 ECX，EAX 写商，EDX 写余数。long64 正常完成时 RAX、RDX 高半清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "PF",
+            "AF",
+            "ZF",
+            "SF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#DE",
+          "condition": "除数为 0 或商 > 0xFFFFFFFF。故障时不写商和余数。"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 DIV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，DIV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "DIV-RCX",
+      "mnemonic": "DIV",
+      "family": "integer",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "48 F7 F1",
+      "encoding": "REX.W + F7 /6",
+      "operands": [
+        "RCX"
+      ],
+      "features": [],
+      "reads": [
+        "RDX:RAX",
+        "RCX"
+      ],
+      "writes": [
+        "RAX",
+        "RDX",
+        "CF/PF/AF/ZF/SF/OF（正常完成时未定义）"
+      ],
+      "effects": [
+        "无符号 128 位被除数 RDX:RAX 除以 RCX，RAX 写商，RDX 写余数。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [],
+          "undefined": [
+            "CF",
+            "PF",
+            "AF",
+            "ZF",
+            "SF",
+            "OF"
+          ]
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#DE",
+          "condition": "除数为 0 或商 > 2^64−1。故障时不写商和余数。"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 DIV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，DIV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "LEA-RAX-RCX-RDX4",
+      "mnemonic": "LEA",
+      "family": "address",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "48 8D 44 91 08",
+      "encoding": "REX.W + 8D /r + SIB + disp8",
+      "operands": [
+        "RAX",
+        "[RCX+RDX*4+8]"
+      ],
+      "features": [],
+      "reads": [
+        "RCX",
+        "RDX"
+      ],
+      "writes": [
+        "RAX"
+      ],
+      "effects": [
+        "计算有效地址偏移量，结果按 64 位截断。无数据内存读取。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 LEA，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，LEA 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "MOV-EAX-M32",
+      "mnemonic": "MOV",
+      "family": "memory",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "8B 01",
+      "encoding": "8B /r",
+      "operands": [
+        "EAX",
+        "dword ptr [ECX 或 RCX]"
+      ],
+      "features": [],
+      "reads": [
+        "EA",
+        "M32"
+      ],
+      "writes": [
+        "EAX；long64 中为整个 RAX"
+      ],
+      "effects": [
+        "成功时读取 4 个小端字节写 EAX。地址计算依模式，页边界和权限须独立检查。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "地址触及适用的段规则，或 64 位子模式中非栈类非规范地址"
+        },
+        {
+          "vector": "#SS",
+          "condition": "适用的栈段校验失败，或 64 位子模式中栈类非规范地址"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "适用的未对齐访问且对齐检查开启"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOV，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOV 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "CMOVZ-EAX-M32",
+      "mnemonic": "CMOVZ",
+      "family": "memory",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "0F 44 01",
+      "encoding": "0F 44 /r",
+      "operands": [
+        "EAX",
+        "dword ptr [ECX 或 RCX]"
+      ],
+      "features": [
+        "CMOV"
+      ],
+      "reads": [
+        "ZF",
+        "EA",
+        "M32"
+      ],
+      "writes": [
+        "EAX 低 32 位条件改写；long64 清 RAX[63:32]"
+      ],
+      "effects": [
+        "无论 ZF 是否为 1，先读取源内存。ZF=1 写 EAX，ZF=0 保留其低 32 位；long64 成功完成时高 32 位清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "地址触及适用的段规则，或 64 位子模式中非栈类非规范地址"
+        },
+        {
+          "vector": "#SS",
+          "condition": "适用的栈段校验失败，或 64 位子模式中栈类非规范地址"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "适用的未对齐访问且对齐检查开启"
+        },
+        {
+          "vector": "#UD",
+          "condition": "处理器不支持 CMOV"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 CMOVcc，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，CMOVcc 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "XCHG-M32-EAX",
+      "mnemonic": "XCHG",
+      "family": "atomic",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "87 01",
+      "encoding": "87 /r",
+      "operands": [
+        "dword ptr [ECX 或 RCX]",
+        "EAX"
+      ],
+      "features": [],
+      "reads": [
+        "EA",
+        "M32",
+        "EAX"
+      ],
+      "writes": [
+        "M32",
+        "EAX；long64 中为整个 RAX"
+      ],
+      "effects": [
+        "内存形式隐式锁定，原子交换。成功后 EAX 获得旧内存，内存获得旧 EAX。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "地址触及适用的段规则，或 64 位子模式中非栈类非规范地址；legacy32 写入还要检查目的段可写性"
+        },
+        {
+          "vector": "#SS",
+          "condition": "适用的栈段校验失败，或 64 位子模式中栈类非规范地址"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "适用的未对齐访问且对齐检查开启"
+        },
+        {
+          "vector": "#AC",
+          "condition": "Intel 启用 split-lock 检测且本次锁定操作跨缓存线的情形"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2D",
+          "locator": "指令条目 XCHG，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，XCHG 指令条目"
+        }
+      ],
+      "notes": [
+        "原子性与跨核排序需要结合厂商内存模型条款。"
+      ]
+    },
+    {
+      "id": "LOCK-ADD-M32-EAX",
+      "mnemonic": "ADD",
+      "family": "atomic",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F0 01 01",
+      "encoding": "LOCK + 01 /r",
+      "operands": [
+        "dword ptr [ECX 或 RCX]",
+        "EAX"
+      ],
+      "features": [],
+      "reads": [
+        "EA",
+        "M32",
+        "EAX"
+      ],
+      "writes": [
+        "M32",
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "对内存执行锁定的 32 位读改写。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "CF": "无符号进位",
+            "PF": "结果低字节偶校验",
+            "AF": "位 3 到位 4 的进位",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位",
+            "OF": "有符号加法溢出"
+          },
+          "preserved": [],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "地址触及适用的段规则，或 64 位子模式中非栈类非规范地址；legacy32 写入还要检查目的段可写性"
+        },
+        {
+          "vector": "#SS",
+          "condition": "适用的栈段校验失败，或 64 位子模式中栈类非规范地址"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "适用的未对齐访问且对齐检查开启"
+        },
+        {
+          "vector": "#AC",
+          "condition": "Intel 启用 split-lock 检测且本次锁定操作跨缓存线的情形"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADD，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，ADD 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "LOCK-ADD-REG-INVALID",
+      "mnemonic": "ADD",
+      "family": "invalid_encoding",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F0 01 C8",
+      "encoding": "LOCK + 01 /r，ModRM.mod=3",
+      "operands": [
+        "EAX",
+        "ECX"
+      ],
+      "features": [],
+      "reads": [],
+      "writes": [],
+      "effects": [
+        "LOCK 与寄存器目的的此编码组合非法。"
+      ],
+      "flags": [],
+      "faults": [
+        {
+          "vector": "#UD",
+          "condition": "LOCK 修饰本条寄存器目的编码"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADD，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，ADD 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "REP-MOVSB",
+      "mnemonic": "MOVSB",
+      "family": "string",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F3 A4",
+      "encoding": "REP + A4，默认地址大小",
+      "operands": [],
+      "features": [],
+      "reads": [
+        "ECX/RCX",
+        "ESI/RSI",
+        "EDI/RDI",
+        "DF",
+        "字节源内存"
+      ],
+      "writes": [
+        "ECX/RCX",
+        "ESI/RSI",
+        "EDI/RDI",
+        "字节目的内存"
+      ],
+      "effects": [
+        "每次迭代前检测计数。按字节复制，DF 决定地址递增或递减，计数递减。故障或中断前已完成的迭代可见，保留重启所需的计数和索引。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "地址触及适用的段规则，或 64 位子模式中非栈类非规范地址；legacy32 写入还要检查目的段可写性"
+        },
+        {
+          "vector": "#SS",
+          "condition": "适用的栈段校验失败，或 64 位子模式中栈类非规范地址"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "适用的未对齐访问且对齐检查开启"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 MOVS/MOVSB/MOVSW/MOVSD/MOVSQ，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，MOVS/MOVSB/MOVSW/MOVSD/MOVSQ 指令条目"
+        },
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "REP/REPE/REPZ/REPNE/REPNZ 的重复和重启规则"
+        }
+      ],
+      "notes": [
+        "仅默认地址大小，无段覆盖。"
+      ]
+    },
+    {
+      "id": "REPE-CMPSB",
+      "mnemonic": "CMPSB",
+      "family": "string",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F3 A6",
+      "encoding": "REPE + A6，默认地址大小",
+      "operands": [],
+      "features": [],
+      "reads": [
+        "ECX/RCX",
+        "ESI/RSI",
+        "EDI/RDI",
+        "DF",
+        "源和目的内存字节"
+      ],
+      "writes": [
+        "ECX/RCX",
+        "ESI/RSI",
+        "EDI/RDI",
+        "CF/PF/AF/ZF/SF/OF"
+      ],
+      "effects": [
+        "计数为零时退出。否则执行临时的源字节减去目的字节，更新索引并减计数，ZF=0 或计数为零时退出。",
+        "故障时已完成迭代的计数和索引可见，EFLAGS 恢复到该重复指令开始时的值。"
+      ],
+      "flags": [
+        {
+          "condition": "正常完成且执行过至少一次比较，取最后一次 8 位减法标志",
+          "values": {
+            "CF": "无符号借位",
+            "PF": "结果低字节偶校验",
+            "AF": "低半字节向高位借位",
+            "ZF": "结果为零",
+            "SF": "结果最高有效位",
+            "OF": "有符号减法溢出"
+          },
+          "preserved": [],
+          "undefined": []
+        },
+        {
+          "condition": "进入时计数为 0",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "地址触及适用的段规则，或 64 位子模式中非栈类非规范地址"
+        },
+        {
+          "vector": "#SS",
+          "condition": "适用的栈段校验失败，或 64 位子模式中栈类非规范地址"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "适用的未对齐访问且对齐检查开启"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "CMPS/CMPSB/CMPSW/CMPSD/CMPSQ"
+        },
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "REP/REPE/REPZ/REPNE/REPNZ 及故障重启说明"
+        }
+      ],
+      "notes": [
+        "仅默认地址大小，无段覆盖。进入时 ZF 不充当第一次比较的入口过滤。"
+      ]
+    },
+    {
+      "id": "JNZ-REL8",
+      "mnemonic": "JNZ",
+      "family": "control",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "75 02",
+      "encoding": "75 cb",
+      "operands": [
+        "rel8 +2"
+      ],
+      "features": [],
+      "reads": [
+        "ZF",
+        "EIP/RIP"
+      ],
+      "writes": [
+        "EIP/RIP"
+      ],
+      "effects": [
+        "ZF=0 时跳到 next_ip+sign_extend(rel8)，否则取 next_ip。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "被采用的目标越过适用代码段界限，或 long64 目标非规范"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 Jcc，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，Jcc 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "CALL-REL32-LONG",
+      "mnemonic": "CALL",
+      "family": "control",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "E8 01 00 00 00",
+      "encoding": "E8 cd",
+      "operands": [
+        "rel32 +1"
+      ],
+      "features": [],
+      "reads": [
+        "RIP",
+        "RSP",
+        "适用的 CET 状态"
+      ],
+      "writes": [
+        "RIP",
+        "RSP",
+        "M64",
+        "适用的 CET 影子栈"
+      ],
+      "effects": [
+        "压入下一条 RIP，跳到 next_rip+sign_extend(rel32)。启用 CET shadow stack 时另按规范处理影子栈。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "目标地址非规范"
+        },
+        {
+          "vector": "#SS",
+          "condition": "普通栈地址非规范"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "满足对齐检查条件时的未对齐栈访问"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 CALL，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，CALL 指令条目"
+        }
+      ],
+      "notes": [
+        "记录普通近调用。CET 异常、事件优先级和嵌套状态尚未展开。"
+      ]
+    },
+    {
+      "id": "RET-NEAR-LONG",
+      "mnemonic": "RET",
+      "family": "control",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "C3",
+      "encoding": "C3",
+      "operands": [],
+      "features": [],
+      "reads": [
+        "RSP",
+        "M64",
+        "适用的 CET 状态"
+      ],
+      "writes": [
+        "RSP",
+        "RIP",
+        "适用的 SSP"
+      ],
+      "effects": [
+        "从普通栈读取近返回地址，成功时 RSP 前移 8 字节。CET 生效时另验证影子栈返回地址。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "弹出的目标 RIP 非规范"
+        },
+        {
+          "vector": "#SS",
+          "condition": "普通栈地址非规范"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        },
+        {
+          "vector": "#AC",
+          "condition": "满足对齐检查条件时的未对齐栈访问"
+        },
+        {
+          "vector": "#CP",
+          "condition": "启用 CET shadow stack 且发生相应的返回地址检查失败"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 RET，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，RET 指令条目"
+        }
+      ],
+      "notes": [
+        "仅记录 64 位近返回。"
+      ]
+    },
+    {
+      "id": "UD2",
+      "mnemonic": "UD2",
+      "family": "exception",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "0F 0B",
+      "encoding": "0F 0B",
+      "operands": [],
+      "features": [],
+      "reads": [],
+      "writes": [],
+      "effects": [
+        "执行产生 #UD，保存的指令指针指向 UD2。"
+      ],
+      "flags": [],
+      "faults": [
+        {
+          "vector": "#UD",
+          "condition": "执行此编码"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 UD，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，UD 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "INT3",
+      "mnemonic": "INT3",
+      "family": "exception",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "CC",
+      "encoding": "CC",
+      "operands": [],
+      "features": [],
+      "reads": [
+        "EIP/RIP",
+        "事件交付状态"
+      ],
+      "writes": [
+        "事件交付状态"
+      ],
+      "effects": [
+        "产生 #BP，正常的软件断点交付所保存的返回指针位于 CC 之后。"
+      ],
+      "flags": [],
+      "faults": [
+        {
+          "vector": "#BP",
+          "condition": "执行单字节 INT3，后续交付另按系统规则"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 INT n/INTO/INT3/INT1，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，INT n/INTO/INT3/INT1 指令条目"
+        }
+      ],
+      "notes": [
+        "不等同于调试寄存器触发的 #DB。"
+      ]
+    },
+    {
+      "id": "CPUID",
+      "mnemonic": "CPUID",
+      "family": "environment",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "0F A2",
+      "encoding": "0F A2",
+      "operands": [],
+      "features": [
+        "处理器支持 CPUID"
+      ],
+      "reads": [
+        "EAX",
+        "ECX",
+        "CPU 特征及配置"
+      ],
+      "writes": [
+        "EAX",
+        "EBX",
+        "ECX",
+        "EDX"
+      ],
+      "effects": [
+        "返回由叶、子叶及环境决定的 4 个 32 位值。long64 中对应父寄存器高半清零。具指令执行序列化属性。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "Intel CPUID faulting 生效且当前 CPL>0 的相应情形"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 CPUID，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，CPUID 指令条目"
+        }
+      ],
+      "notes": [
+        "本记录不列各叶返回常量。"
+      ]
+    },
+    {
+      "id": "RDTSC",
+      "mnemonic": "RDTSC",
+      "family": "environment",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "0F 31",
+      "encoding": "0F 31",
+      "operands": [],
+      "features": [
+        "TSC"
+      ],
+      "reads": [
+        "TSC",
+        "CR4.TSD",
+        "CPL"
+      ],
+      "writes": [
+        "EDX",
+        "EAX"
+      ],
+      "effects": [
+        "将时间戳分别写 EDX:EAX，long64 时父寄存器高半清零。结果依环境变化。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#GP",
+          "condition": "CR4.TSD=1 且当前特权级不为 0 的相应情形"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 RDTSC，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，RDTSC 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "FNINIT",
+      "mnemonic": "FNINIT",
+      "family": "x87",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "DB E3",
+      "encoding": "DB E3",
+      "operands": [],
+      "features": [],
+      "reads": [
+        "x87 可用性"
+      ],
+      "writes": [
+        "x87 控制字",
+        "x87 状态字",
+        "x87 标签字",
+        "x87 指针与最后操作码"
+      ],
+      "effects": [
+        "控制字置 0x037F、状态字清零、标签均置空，并初始化 x87 最后指令、数据指针及操作码。物理数据寄存器内容保留。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#NM",
+          "condition": "相应的 CR0.EM 或 CR0.TS 状态触发不可用异常"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 FINIT/FNINIT，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 5，FINIT/FNINIT 指令条目"
+        }
+      ],
+      "notes": [
+        "9B DB E3 在通常汇编记法是 FINIT，分为 FWAIT 与 FNINIT；等待形式先涉及未屏蔽挂起异常的检查。历史处理器特例未展开。"
+      ]
+    },
+    {
+      "id": "ADDSS-LEGACY",
+      "mnemonic": "ADDSS",
+      "family": "simd_fp",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "F3 0F 58 C1",
+      "encoding": "F3 0F 58 /r",
+      "operands": [
+        "XMM0",
+        "XMM1"
+      ],
+      "features": [
+        "SSE",
+        "相应的 OS 控制状态"
+      ],
+      "reads": [
+        "XMM0[31:0]",
+        "XMM1[31:0]",
+        "MXCSR"
+      ],
+      "writes": [
+        "XMM0[31:0]",
+        "MXCSR 异常状态"
+      ],
+      "effects": [
+        "标量单精度求和。保留目的向量高位。舍入、DAZ、FTZ 和异常按适用 MXCSR 条件。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#XM",
+          "condition": "有未屏蔽的 SIMD 浮点异常且 OS 启用相应异常支持"
+        },
+        {
+          "vector": "#UD",
+          "condition": "相应的特征/控制条件缺失，或有未屏蔽 SIMD 浮点异常而 OS 未启用相应支持"
+        },
+        {
+          "vector": "#NM",
+          "condition": "相应的任务切换状态触发不可用异常"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADDSS，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 4，ADDSS 指令条目"
+        }
+      ],
+      "notes": [
+        "重点覆盖条款索引，尚无本档案的完整数值与异常判定表。"
+      ]
+    },
+    {
+      "id": "ADDPS-LEGACY",
+      "mnemonic": "ADDPS",
+      "family": "simd_fp",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "0F 58 C1",
+      "encoding": "0F 58 /r",
+      "operands": [
+        "XMM0",
+        "XMM1"
+      ],
+      "features": [
+        "SSE",
+        "相应的 OS 控制状态"
+      ],
+      "reads": [
+        "XMM0[127:0]",
+        "XMM1[127:0]",
+        "MXCSR"
+      ],
+      "writes": [
+        "XMM0[127:0]",
+        "MXCSR 异常状态"
+      ],
+      "effects": [
+        "独立执行 4 个单精度加法，保留目的向量位 127 以上的位。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#XM",
+          "condition": "适用的未屏蔽 SIMD 浮点异常"
+        },
+        {
+          "vector": "#UD",
+          "condition": "适用的特征或 OS 控制条件不满足"
+        },
+        {
+          "vector": "#NM",
+          "condition": "适用的任务切换状态"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADDPS，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 4，ADDPS 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "VADDPS-VEX128",
+      "mnemonic": "VADDPS",
+      "family": "simd_fp",
+      "modes": [
+        "legacy32",
+        "long64"
+      ],
+      "bytes": "C5 F0 58 C2",
+      "encoding": "VEX.128.0F.WIG 58 /r",
+      "operands": [
+        "XMM0",
+        "XMM1",
+        "XMM2"
+      ],
+      "features": [
+        "AVX",
+        "OSXSAVE",
+        "XCR0[2:1]=11b"
+      ],
+      "reads": [
+        "XMM1[127:0]",
+        "XMM2[127:0]",
+        "MXCSR"
+      ],
+      "writes": [
+        "XMM0[127:0]",
+        "目的向量 127 以上位",
+        "MXCSR 异常状态"
+      ],
+      "effects": [
+        "独立执行 4 个单精度加法，目的向量 127 以上位清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#UD",
+          "condition": "不满足 AVX 或 XCR0 等启用条件"
+        },
+        {
+          "vector": "#NM",
+          "condition": "适用的任务切换状态"
+        },
+        {
+          "vector": "#XM",
+          "condition": "适用的未屏蔽 SIMD 浮点异常"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADDPS/VADDPS，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 4，ADDPS/VADDPS 指令条目"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "VADDPS-EVEX512-MERGE",
+      "mnemonic": "VADDPS",
+      "family": "simd_fp",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "62 F1 74 49 58 C2",
+      "encoding": "EVEX.512.0F.W0 58 /r，k1",
+      "operands": [
+        "ZMM0{k1}",
+        "ZMM1",
+        "ZMM2"
+      ],
+      "features": [
+        "AVX512F 或 Intel SDM 093 表列的 AVX10.1 支持，并满足 512 位能力",
+        "OSXSAVE",
+        "XCR0 中 AVX 与 AVX-512 状态位使能"
+      ],
+      "reads": [
+        "旧 ZMM0",
+        "ZMM1",
+        "ZMM2",
+        "k1",
+        "MXCSR"
+      ],
+      "writes": [
+        "ZMM0",
+        "MXCSR 异常状态"
+      ],
+      "effects": [
+        "掩码激活元素执行单精度加法。合并时保留未激活目的元素，未激活元素不产生浮点异常。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#UD",
+          "condition": "特征或 XCR0 等启用条件不满足"
+        },
+        {
+          "vector": "#NM",
+          "condition": "适用的任务切换状态"
+        },
+        {
+          "vector": "#XM",
+          "condition": "适用的未屏蔽 SIMD 浮点异常"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADDPS/VADDPS，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 4，ADDPS/VADDPS 指令条目"
+        }
+      ],
+      "notes": [
+        "样本为寄存器形式，无广播或嵌入舍入。"
+      ]
+    },
+    {
+      "id": "VADDPS-EVEX512-ZERO",
+      "mnemonic": "VADDPS",
+      "family": "simd_fp",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "62 F1 74 C9 58 C2",
+      "encoding": "EVEX.512.0F.W0 58 /r，k1",
+      "operands": [
+        "ZMM0{k1}{z}",
+        "ZMM1",
+        "ZMM2"
+      ],
+      "features": [
+        "AVX512F 或 Intel SDM 093 表列的 AVX10.1 支持，并满足 512 位能力",
+        "OSXSAVE",
+        "XCR0 中 AVX 与 AVX-512 状态位使能"
+      ],
+      "reads": [
+        "ZMM1",
+        "ZMM2",
+        "k1",
+        "MXCSR"
+      ],
+      "writes": [
+        "ZMM0",
+        "MXCSR 异常状态"
+      ],
+      "effects": [
+        "掩码激活元素执行单精度加法。归零时未激活元素置 0，未激活元素不产生浮点异常。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#UD",
+          "condition": "特征或 XCR0 等启用条件不满足"
+        },
+        {
+          "vector": "#NM",
+          "condition": "适用的任务切换状态"
+        },
+        {
+          "vector": "#XM",
+          "condition": "适用的未屏蔽 SIMD 浮点异常"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "指令条目 ADDPS/VADDPS，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 4，ADDPS/VADDPS 指令条目"
+        }
+      ],
+      "notes": [
+        "样本为寄存器形式，无广播或嵌入舍入。"
+      ]
+    },
+    {
+      "id": "VPGATHERDD-EVEX512",
+      "mnemonic": "VPGATHERDD",
+      "family": "simd_memory",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "62 F2 7D 49 90 04 90",
+      "encoding": "EVEX.512.66.0F38.W0 90 /vsib",
+      "operands": [
+        "ZMM0{k1}",
+        "[RAX+ZMM2*4]"
+      ],
+      "features": [
+        "AVX512F 或 Intel SDM 093 表列的 AVX10.1 支持，并满足 512 位能力",
+        "OSXSAVE",
+        "XCR0 中 AVX 与 AVX-512 状态位使能"
+      ],
+      "reads": [
+        "旧 ZMM0",
+        "RAX",
+        "ZMM2",
+        "k1",
+        "激活元素的 M32"
+      ],
+      "writes": [
+        "ZMM0",
+        "k1"
+      ],
+      "effects": [
+        "对激活元素的带符号索引计算独立地址并加载 32 位元素，完成的掩码位清零。未激活的目的元素保留旧值。异常时允许部分提交目的和掩码。",
+        "元素可乱序读取。报告故障元素时，所有编号更低的激活元素已完成，更高编号的激活元素可能已完成。",
+        "正常完成时有效掩码位全部清零，k1 分配在 16 个元素之上的位也清零。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {},
+          "preserved": [
+            "all"
+          ],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#UD",
+          "condition": "包括特征及 OS 状态不满足，使用 k0、无 VSIB 或目的与索引寄存器相同等非法形式。"
+        },
+        {
+          "vector": "#NM",
+          "condition": "CR0.TS=1，按 Intel SDM 093 异常类别 E12。"
+        },
+        {
+          "vector": "#GP",
+          "condition": "地址触及适用的段规则，或 64 位子模式中非栈类非规范地址"
+        },
+        {
+          "vector": "#SS",
+          "condition": "适用的栈段校验失败，或 64 位子模式中栈类非规范地址"
+        },
+        {
+          "vector": "#PF",
+          "condition": "页翻译或访问权限失败"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2C",
+          "locator": "VPGATHERDD/VPGATHERDQ，pp. 5-549 至 5-551 与该编码引用的异常类别"
+        },
+        {
+          "source": "INTEL-SDM-2A",
+          "locator": "Table 2-63，E12 Class Exception Conditions，PDF 第 96 页"
+        }
+      ],
+      "notes": [
+        "聚集有效访存不产生 #AC。记录逐元素架构提交条件，未表达完整异常优先级。"
+      ]
+    },
+    {
+      "id": "SYSCALL-LONG",
+      "mnemonic": "SYSCALL",
+      "family": "system",
+      "modes": [
+        "long64"
+      ],
+      "bytes": "0F 05",
+      "encoding": "0F 05",
+      "operands": [],
+      "features": [
+        "SYSCALL/SYSRET；IA32_EFER.SCE=1"
+      ],
+      "reads": [
+        "RIP",
+        "RFLAGS",
+        "IA32_STAR",
+        "IA32_LSTAR",
+        "IA32_FMASK"
+      ],
+      "writes": [
+        "RCX",
+        "R11",
+        "RIP",
+        "RFLAGS",
+        "CS",
+        "SS",
+        "CPL",
+        "适用的 CET 状态"
+      ],
+      "effects": [
+        "RCX 保存下一条 RIP，R11 保存 RFLAGS。将 RIP 装为 LSTAR、RFLAGS 按 FMASK 清位并进入相应特权状态。基本转换不自动切换 RSP。"
+      ],
+      "flags": [
+        {
+          "condition": "正常后继",
+          "values": {
+            "RFLAGS": "按 IA32_FMASK 清位并应用条目规则"
+          },
+          "preserved": [],
+          "undefined": []
+        }
+      ],
+      "faults": [
+        {
+          "vector": "#UD",
+          "condition": "相应的 SYSCALL 启用位或模式前提不满足"
+        }
+      ],
+      "sources": [
+        {
+          "source": "INTEL-SDM-2B",
+          "locator": "指令条目 SYSCALL，Opcode/Description、Operation、Flags Affected、Exceptions"
+        },
+        {
+          "source": "AMD-APM-40332",
+          "locator": "卷 3，SYSCALL 指令条目"
+        }
+      ],
+      "notes": [
+        "系统调用号、操作系统 ABI、厂商的其他模式和 CET 扩展另记。"
+      ]
+    }
+  ]
+}
