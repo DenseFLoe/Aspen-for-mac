@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "scope": "Windows 用户态资料目录。每条均为官方资料约束的释义。定位地址以英文版为准。",
+  "records": [
+    {
+      "id": "abi-x64-default",
+      "domain": "calling_convention",
+      "symbols": [
+        "x64"
+      ],
+      "conditions": [
+        "Microsoft x64 默认 ABI",
+        "排除 __vectorcall 等不同约定"
+      ],
+      "facts": {
+        "integer_positions": [
+          "RCX",
+          "RDX",
+          "R8",
+          "R9"
+        ],
+        "floating_positions": [
+          "XMM0",
+          "XMM1",
+          "XMM2",
+          "XMM3"
+        ],
+        "caller_home_bytes": 32,
+        "stack_alignment_bytes": 16,
+        "stack_alignment_scope": "non-prolog, non-epilog regions, with the documented leaf-function exception"
+      },
+      "unknown": [
+        "给定二进制的特定调用约定",
+        "优化后某调用点的参数活跃性"
+      ],
+      "source": "abi-x64.html",
+      "locator": "#calling-convention-defaults"
+    },
+    {
+      "id": "abi-x86-conventions",
+      "domain": "calling_convention",
+      "symbols": [
+        "__cdecl",
+        "__stdcall",
+        "__fastcall",
+        "__thiscall",
+        "__vectorcall"
+      ],
+      "conditions": [
+        "Microsoft 工具链",
+        "须先判定架构和声明约定"
+      ],
+      "facts": {
+        "cdecl_stack_cleanup": "caller",
+        "stdcall_stack_cleanup": "callee",
+        "thiscall_this_register_x86": "ECX"
+      },
+      "unknown": [
+        "实际调用点是否经特制跳板或不同编译器处理"
+      ],
+      "source": "abi-x86.html",
+      "locator": "#argument-passing-and-naming-conventions"
+    },
+    {
+      "id": "image-rva",
+      "domain": "pe_coff",
+      "symbols": [
+        "RVA",
+        "VA",
+        "PE32",
+        "PE32+"
+      ],
+      "conditions": [
+        "PE 映像",
+        "RVA 相对于映像基址"
+      ],
+      "facts": {
+        "loaded_va_relation": "load_base + rva",
+        "pe32_optional_magic": "0x10b",
+        "pe32_plus_optional_magic": "0x20b"
+      },
+      "unknown": [
+        "任意文件 RVA 是否有文件偏移映射",
+        "异常或不完整节表的加载表现"
+      ],
+      "source": "win32-docs.tar.gz",
+      "path": "desktop-src/Debug/pe-format.md",
+      "locator": "General Concepts / Optional Header (Image Only)"
+    },
+    {
+      "id": "pe-image-import",
+      "domain": "external_interaction",
+      "symbols": [
+        "Import Directory Table",
+        "Import Lookup Table",
+        "Import Address Table"
+      ],
+      "conditions": [
+        "PE 映像的导入数据",
+        "读取位宽取决于 PE 格式"
+      ],
+      "facts": {
+        "import_identity": [
+          "requested_library",
+          "name_or_ordinal"
+        ],
+        "runtime_identity_requires": [
+          "api_set_mapping",
+          "forwarder_resolution",
+          "provider_identity"
+        ]
+      },
+      "unknown": [
+        "在指定 Windows build 上最终提供者与路径",
+        "延迟加载或动态装载调用点"
+      ],
+      "source": "win32-docs.tar.gz",
+      "path": "desktop-src/Debug/pe-format.md",
+      "locator": "The .idata Section"
+    },
+    {
+      "id": "pe-x64-unwind",
+      "domain": "exception",
+      "symbols": [
+        "RUNTIME_FUNCTION",
+        "UNWIND_INFO"
+      ],
+      "conditions": [
+        "Microsoft x64 异常展开资料",
+        "应按当前 RIP 与函数表分析"
+      ],
+      "facts": {
+        "evidence": [
+          "function_table_entry",
+          "unwind_codes",
+          "prolog_or_epilog_state",
+          "handler_metadata"
+        ]
+      },
+      "unknown": [
+        "实际处理程序路径",
+        "跨帧语言清理和回调副作用"
+      ],
+      "source": "abi-x64-eh.html",
+      "locator": "#unwind-data-for-exception-handling-debugger-support"
+    },
+    {
+      "id": "tls-legacy-read",
+      "domain": "thread",
+      "symbols": [
+        "TlsGetValue",
+        "GetLastError"
+      ],
+      "conditions": [
+        "当前线程",
+        "已分配 TLS 槽",
+        "调用成功"
+      ],
+      "facts": {
+        "zero_value_may_succeed": true,
+        "success_last_error": 0
+      },
+      "unknown": [
+        "多版本环境与错误输入矩阵",
+        "实际调用是否通过导入转发"
+      ],
+      "source": "sdk-api.tar.gz",
+      "path": "sdk-api-src/content/processthreadsapi/nf-processthreadsapi-tlsgetvalue.md",
+      "locator": "Return value / Remarks"
+    },
+    {
+      "id": "tls-preserve-read",
+      "domain": "thread",
+      "symbols": [
+        "TlsGetValue2"
+      ],
+      "conditions": [
+        "在支持它的系统上使用"
+      ],
+      "facts": {
+        "changes_last_error": false
+      },
+      "unknown": [
+        "本机和目标版本实际导出情况",
+        "零返回与无效索引的上下文"
+      ],
+      "source": "sdk-api.tar.gz",
+      "path": "sdk-api-src/content/processthreadsapi/nf-processthreadsapi-tlsgetvalue2.md",
+      "locator": "Return value / Remarks / Requirements"
+    },
+    {
+      "id": "readfile-operation",
+      "domain": "external_interaction",
+      "symbols": [
+        "ReadFile",
+        "OVERLAPPED",
+        "ERROR_IO_PENDING"
+      ],
+      "conditions": [
+        "调用合同取决于句柄打开方式与重叠参数"
+      ],
+      "facts": {
+        "tracked_state": [
+          "handle_kind",
+          "buffers",
+          "byte_count",
+          "completion",
+          "last_error"
+        ],
+        "pending_is_distinct_from_completed_failure": true
+      },
+      "unknown": [
+        "取消竞争",
+        "I/O 完成端口与实际缓冲生命周期"
+      ],
+      "source": "sdk-api.tar.gz",
+      "path": "sdk-api-src/content/fileapi/nf-fileapi-readfile.md",
+      "locator": "Parameters / Return value / Remarks"
+    },
+    {
+      "id": "thread-last-error",
+      "domain": "error",
+      "symbols": [
+        "GetLastError",
+        "SetLastError"
+      ],
+      "conditions": [
+        "只在所调用 API 的合同规定检查错误码时解释其值"
+      ],
+      "facts": {
+        "storage_scope": "thread",
+        "capture": "immediately_after_relevant_call"
+      },
+      "unknown": [
+        "没有规定成功后行为的 API 是否会改写错误码"
+      ],
+      "source": "sdk-api.tar.gz",
+      "path": "sdk-api-src/content/errhandlingapi/nf-errhandlingapi-getlasterror.md",
+      "locator": "Remarks"
+    },
+    {
+      "id": "hresult-layout",
+      "domain": "error",
+      "symbols": [
+        "HRESULT"
+      ],
+      "conditions": [
+        "解释 HRESULT 数值域"
+      ],
+      "facts": {
+        "severity_mask": "0x80000000",
+        "ntstatus_mapping_bit": "0x10000000"
+      },
+      "unknown": [
+        "API 对某个错误值的返回条件",
+        "相等数值的跨域语义"
+      ],
+      "source": "hresult.html",
+      "locator": "#21-hresult"
+    },
+    {
+      "id": "crt-binding",
+      "domain": "runtime_environment",
+      "symbols": [
+        "UCRT",
+        "VCRuntime",
+        "MSVCRT"
+      ],
+      "conditions": [
+        "按链接选项和实际目标分辨运行库归属"
+      ],
+      "facts": {
+        "record": [
+          "static_or_dynamic_linkage",
+          "runtime_provider",
+          "architecture",
+          "toolset",
+          "runtime_version"
+        ]
+      },
+      "unknown": [
+        "特定 Aspen 样本的实际 CRT 实例与共享范围"
+      ],
+      "source": "crt-libs.html",
+      "locator": "#c-runtime-lib-files"
+    },
+    {
+      "id": "crt-fread",
+      "domain": "external_interaction",
+      "symbols": [
+        "fread",
+        "FILE"
+      ],
+      "conditions": [
+        "C CRT 流与已确定的 size、count、流模式"
+      ],
+      "facts": {
+        "return_unit": "complete_elements",
+        "observe_separately": [
+          "byte_writes",
+          "stream_eof",
+          "stream_error"
+        ]
+      },
+      "unknown": [
+        "历史 CRT 差异",
+        "部分元素对应的实际字节写入矩阵"
+      ],
+      "source": "crt-fread.html",
+      "locator": "#return-value"
+    },
+    {
+      "id": "minimum-supported-version",
+      "domain": "system_version",
+      "symbols": [
+        "Win32 API Requirements",
+        "Windows build"
+      ],
+      "conditions": [
+        "文档所列客户端与服务器门槛分别保存"
+      ],
+      "facts": {
+        "scope": "documented_minimum",
+        "required_for_observation": [
+          "build",
+          "architecture",
+          "provider_hash"
+        ]
+      },
+      "unknown": [
+        "支持终止点",
+        "未列修订版",
+        "应用兼容垫片"
+      ],
+      "source": "sdk-api.tar.gz",
+      "path": "sdk-api-src/content/fileapi/nf-fileapi-readfile.md",
+      "locator": "req.target-min-winverclnt / req.target-min-winversvr"
+    },
+    {
+      "id": "getfilesize-doc-app-scope",
+      "domain": "system_version",
+      "symbols": [
+        "GetFileSizeEx"
+      ],
+      "conditions": [
+        "same pinned Learn source; compare Remarks and Requirements"
+      ],
+      "facts": {
+        "issue": "客户端最低版本字段列有 UWP；Remarks 另写 Windows Store 应用不支持。两处表述原样定位，尚无统一的适用范围判断。"
+      },
+      "unknown": [
+        "目标应用模型与版本下的实际可用性"
+      ],
+      "source": "sdk-api.tar.gz",
+      "path": "sdk-api-src/content/fileapi/nf-fileapi-getfilesizeex.md",
+      "locator": "Remarks / req.target-min-winverclnt"
+    }
+  ]
+}
