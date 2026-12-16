@@ -414,6 +414,11 @@ def task_card(digest, dispatch, digest_file=None, *, table=None,
     command = dispatch.get("command_template") or dispatch.get("commandTemplate")
     if command:
         verification["command_template"] = command
+    if verification["version"] == "2.0.0-byte":
+        verification["zip_command_template"] = (
+            "py -3 -B -X utf8 tools/aspen_zip_check_2b.py $sha --dispatch $dispatch "
+            "--delivery $zip --rebuilt $rebuilt")
+        verification["comparison_rule"] = "目录用 command_template，ZIP 用 zip_command_template。零差异才可写逐字节一致，有差异由 AI 读日志裁定。"
     return {
         "round": dispatch.get("round"), "dispatch": str(path),
         "sha256": digest, "ledger": {"table": str(table), "status": candidate["status"], **location},
@@ -490,6 +495,17 @@ def summarize_report(data, report, limit):
         examples = [{key: finding[key] for key in ("type", "method", "body_equal")}
                     for finding in data["differ_list"][:limit]]
         return {"report": str(report), "counts": counts, "examples": examples}
+    if (data.get("verifier") or {}).get("version") == "2.0.0-byte":
+        comparison = data.get("comparison", {})
+        findings = data.get("findings", [])
+        return {"report": str(report), "status": data["status"], "scope": data.get("scope"),
+                "checks": {x["scope"]: x["status"] for x in data.get("checks", [])},
+                "findings_total": len(findings), "findings": [{**x, "count": 1} for x in findings[:limit]],
+                "examples": findings[:limit],
+                "full_file_equal": comparison.get("full_file_equal"),
+                "different_bytes": comparison.get("different_bytes"),
+                "first_difference": comparison.get("first_difference"),
+                "difference_log": data.get("difference_log"), "log_sha256": data.get("log_sha256")}
     checks = data.get("checks", [])
     counts = Counter()
     examples = []

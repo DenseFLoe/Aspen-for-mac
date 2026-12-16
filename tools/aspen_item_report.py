@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 from html import escape
+from hashlib import file_digest
 import json
 from pathlib import Path, PureWindowsPath
 import shutil
@@ -133,6 +134,12 @@ def read_receipt(root, rel, sha, verifier, deliveries):
         require(fingerprint(expected, str(rel)) == delivery, f"回执预期与实读交付指纹不符：{rel}")
     if status == "pass":
         require(observed is not None and delivery is not None, f"通过回执缺少实读指纹：{rel}")
+    if actual["version"] == "2.0.0-byte" and data.get("comparison") is not None:
+        log = relative_path(root, data.get("difference_log"))
+        expected_log = fingerprint(data.get("log_sha256"), str(log))
+        with source_path(root, log).open("rb") as stream:
+            require(file_digest(stream, "sha256").hexdigest() == expected_log, f"差异日志指纹不符：{log}")
+        evidence.append((log, expected_log))
     summary = summarize_report(data, rel.as_posix(), 5)
     return {**summary, "delivery_sha256": delivery, "basis": data.get("basis"), "archive_sha256": archive_sha,
             "delivery_files": data.get("delivery_files"), "sha256": receipt_sha, "verify_exit": exit_code,
@@ -157,6 +164,11 @@ def render(title, fields, materials, receipts, narratives):
     for receipt in receipts:
         lines += ["\n", field("回执", receipt["report"]), field("回执 SHA-256", receipt["sha256"]),
                   field("回执状态", receipt["status"]), field("发现总数", receipt["findings_total"])]
+        if receipt.get("different_bytes") is not None:
+            lines += [field("整文件逐字节一致", "是" if receipt["full_file_equal"] else "否"),
+                      field("差异字节数", receipt["different_bytes"]),
+                      field("首个差异偏移", receipt["first_difference"] if receipt["different_bytes"] else "无"),
+                      field("差异日志", receipt["difference_log"]), field("日志 SHA-256", receipt["log_sha256"])]
         for key, label in (("basis", "回执依据"), ("verify_exit", "实测退出码"),
                            ("archive_sha256", "DSH 归档包 SHA-256"), ("delivery_sha256", "实读交付 SHA-256"),
                            ("delivery_files", "实读交付文件数")):

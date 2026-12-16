@@ -1,6 +1,6 @@
 # 子智能体逐件操作流程
 
-> **2026-12-16 起的新派工**统一使用[整文件二进制验收 2.0.0-byte](tools/reverse_acceptance/README.md)。本条替代下文旧版本、旧派工示例和旧判据。按完整原件指纹领卡，从冻结源码包在空目录回编，用固定入口逐字节比较整文件。DSH check 将本件工作目录的 rebuilt.bin 与原件比较，差异日志随回执保存。没有完整回编件就记录待验。有差异时由 AI 根据日志作出有证据的裁定，不得把非零差异写成完全一致。旧版指令来源、间接目标、表项等检查只供历史报告解释。旧表不用于新增派工。
+> 所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 从项目根按[验收与复验](docs/project-operating-rules.md#验收与复验)直接运行 Python 脚本。
 
 macOS 本地逐件开发从[Mac 持续调度](逐文件逆向重建工具/README.md#本地主控默认操作)开工。Windows 静态逆向的 DSH 或 Claude Code 主控从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py role controller`。正常开工只读本页、该命令返回的[主控派工](docs/project-operating-rules.md#主控派工)及当步脚本和调度工具的返回。遇明确报错、资料缺项或身份冲突时，按返回的路径和完整原件 SHA-256 定点扩读。逐件执行、独立复核和归档按任务卡和实际动作取各自的[角色章节](docs/project-operating-rules.md#逐件派工与交接)。
 
@@ -14,10 +14,10 @@ macOS 本地逐件开发从[Mac 持续调度](逐文件逆向重建工具/README
 - 逐件任务一件一路，默认并发目标 10 路，按本次用户指令和执行端实际名额调度。另派的复核和工具修复也占实际名额。单轮只派本轮登记对象。
 - 按 `role controller` 的命令准备轮次，通过后用同一派工表随机选件和补位，用 `audit` 只读查看可派数与占位。从 JSON 取 `dispatch`、`items[].name` 和 `items[].sha256`，套用[标准逐件派工提示](docs/project-operating-rules.md#标准逐件派工提示)。用 `dsh_update_2a.py bind`、`show`、`receive` 回填、单件查询和收件，直接采用脚本的单行 JSON。若集中提供回编工具，主控在派工表记路径、版本和指纹，执行方首次使用时从本会话试跑。[共享命令](docs/project-operating-rules.md#主控派工)
 - 等待或收件失败时，用 `show` 和本端会话工具核对原任务，状态未清时保留占位。优先让原子智能体按本次增量续作，无法续用时按[接续和返修](docs/project-operating-rules.md#接续和返修)派接手卡。收到 `tools/aspen_item_report.py` 的交件 JSON 后，核对报告并用 `receive --report` 登记待验并腾出执行名额，保留原件占位，再生成[批次验收清单](逐文件逆向重建工具/工作进度与报告汇总/README.md)。仅准备的实验使用共享规则的 `preparation-only` 条件。
-- 主控确认卡在固定验收器的能力缺口时，已完成的制作可冻结交件并登记待复验，其他可推进的件照常补位。同轮要先验材料齐备的件时，用 `batch-acceptance --ready-only`。换版时由主控确定复验件，再用 `tools/aspen_recheck.py` 按原登记及冻结交付生成复验派工记录。[命令及收件规则](docs/project-operating-rules.md#验收器受限时的收件和换版复验)
+- 缺少完整回编件时登记待验和补齐条件。旧件有完整交付时可另建新表独立回编复验，保留旧回执供对照。 先验材料齐全的件时使用 `batch-acceptance --ready-only`。
 - 按实际动作取[临时文件规则](docs/project-operating-rules.md#本次任务的临时文件)。创建一次性文件前查登记，满足最后使用阶段的条件时查清理。仅在本件已登记一次性文件时随交件附清理任务标识。归档阶段的清理须等指纹回读成功。
 - 主控按静态判据核验，可将具体核验工作交未参与制作的子智能体。适用的独立复核须按同一冻结交付单独留证。确认状态和材料分类后，从清单生成裁定、预检并归档。用同一归档回执回写 2A，并将审核过的材料范围交具备认证 GitHub 连接器的会话生成发布清单、预检、提交并回读。[运行逐件归档](docs/project-operating-rules.md#运行逐件归档) · [回写和发布](docs/project-operating-rules.md#回写和发布)
-- 批量共享工具 Issue 按[工具 Issue 派工](docs/dsh-tool-issue-workflow.md)处理。
+- 旧验收器修改建议已撤销，不从历史报告、工具队列或交班记录恢复派修。字节差异交给 AI 分析，修正回编材料或记录裁定依据。
 - 发现许可范围证据时先停件并交主控。主控确认分类后按[主控转入 2B](docs/project-operating-rules.md#主控转入-2b)运行迁移脚本，以回读结果结案。
 
 ## DSH 桌面调度入口
