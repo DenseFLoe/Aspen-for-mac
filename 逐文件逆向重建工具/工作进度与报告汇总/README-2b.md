@@ -1,5 +1,7 @@
 # 2B 工作进度与报告汇总
 
+> 所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 见[目录和 ZIP 的直接验收命令](../../docs/project-operating-rules-2b.md#验收与复验)。
+
 - [aspen_work_summary_2b.py](../../tools/aspen_work_summary_2b.py)
 
 ## 选件审计与历史派工
@@ -27,7 +29,7 @@ py -3 -B -X utf8 tools/aspen_work_summary_2b.py batch-acceptance --dispatch work
 
 派工表沿用 `round`、带 `source_tree_sha256` 的固定验收器身份和 `items`。每件已有 `name` 和完整 `sha256`，收件时登记 `report` 或 `latest_report`。可引用已有 `receipt_index`／`receiptIndex`。返修后将本轮报告和回执指针一并更新。
 
-本机使用逐件报告脚本时，清单会读取自动生成的交接段和归档材料。普通交付由回执指纹定位冻结目录，DSH 冻结 ZIP 则通过 `run.json` 绑定原始回执和 ZIP，脚本直接核对 ZIP 指纹及包内文件树。一份报告有多份回执时，在派工条目登记 `latest_receipt`。多个冻结目录指纹匹配时登记 `latest_delivery`。
+本机使用逐件报告脚本时，清单会读取自动生成的交接段和归档材料。普通交付由回执指纹定位冻结目录，冻结 ZIP 则通过 `run.json` 绑定原始回执和 ZIP，脚本直接核对 ZIP 指纹及包内文件树。一份报告有多份回执时，在派工条目登记 `latest_receipt`。多个冻结目录指纹匹配时登记 `latest_delivery`。
 
 直接提交逐件报告时，可在 Markdown 正文后附一个 `batch-acceptance` 围栏，或使用同样字段的 JSON 报告。路径从项目根起算，交付目录填写运行固定验收器时使用的冻结目录。
 

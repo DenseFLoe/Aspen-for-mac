@@ -1,6 +1,6 @@
 # 逐文件逆向重建工具目录说明
 
-> **2026-12-16 起的新派工**统一使用[整文件二进制验收 2.0.0-byte](../tools/reverse_acceptance/README.md)。本条替代下文旧版本、旧派工示例和旧判据。按完整原件指纹领卡，从冻结源码包在空目录回编，用固定入口逐字节比较整文件。DSH check 将本件工作目录的 rebuilt.bin 与原件比较，差异日志随回执保存。没有完整回编件就记录待验。有差异时由 AI 根据日志作出有证据的裁定，不得把非零差异写成完全一致。旧版指令来源、间接目标、表项等检查只供历史报告解释。旧表不用于新增派工。
+> 所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。
 
 这里集中存放 Aspen 逐文件工作的常用脚本，覆盖 2A 选件和回写、静态验收、源码回编与对照、报告汇总，以及 DSH 调度。接手任务时，按工作环节找脚本，先读同目录的说明并确认参数和输出位置。
 
@@ -14,14 +14,15 @@
 | 选件登记或更新 2A | 从项目根给 [`tools/dsh_update_2a.py`](../tools/dsh_update_2a.py) 传入 `pick` 和件数，随机选件并登记。用 `audit` 只读核对候选和在途占位。收件用 `receive`。结案用 `--archive` 与 `--dispatch`，同次回写 2A 并解除原件占位。[回写和发布](../docs/project-operating-rules.md#回写和发布) |
 | 汇总批次与归档 2A 交付 | [批次验收清单](工作进度与报告汇总/README.md) 汇总报告、回执和证据。[`tools/dsh_archive_item.py`](../tools/dsh_archive_item.py) 从清单生成裁定，预检并归档，回执供 2A 回写和发布。[运行逐件归档](../docs/project-operating-rules.md#运行逐件归档) |
 | 确认后将原件转入 2B | 主控运行 [`tools/dsh_transfer_2b.py`](../tools/dsh_transfer_2b.py)，凭完整原件指纹和裁定报告预检、执行并读取回执。[迁移和恢复](../docs/project-operating-rules.md#主控转入-2b) |
-| 检查整件的源码、资源和证据 | [静态验收说明](静态验收/README.md)，含验收器入口、依赖及回执说明。 |
+| 独立比较两个文件 | [逐字节比较与差异日志](静态验收/README.md#单独比较) |
+| 逐件派工验收 | [目录与 ZIP 命令](../docs/project-operating-rules.md#验收与复验)使用同一[固定验收入口](静态验收/README.md)。 |
 | 恢复或回编程序集并对照 | [托管程序集重建与对照](托管程序集重建与对照/)处理 .NET 源码、IL 与元数据。[原生代码重建与对照](原生代码重建与对照/)处理原生恢复和核对。[原生覆盖核对](原生覆盖核对/)用于专项覆盖检查。 |
 | 领取单件任务卡或汇总报告 | 从项目根运行 [`tools/aspen_work_summary.py`](../tools/aspen_work_summary.py) 的 `card` 或 `show`。 |
 | 生成逐件报告和同名说明 | [`tools/aspen_item_report.py`](../tools/aspen_item_report.py) 从派工、交付清单和原始回执生成报告、说明与归档材料。[命令与格式](../docs/project-operating-rules.md#生成逐件报告及同名说明) |
 | 生成批次验收清单 | 用 [`aspen_work_summary.py batch-acceptance`](工作进度与报告汇总/README.md) 核对派工、报告、冻结交付和整件回执，生成供验收审查的 JSON。 |
 | 将新通过件提交到 GitHub | [GitHub 发布](GitHub发布/README.md) 从归档回执和审核范围生成清单，预检、提交并回读。 |
-| 复核验收器改动或协调交件 | [验收器改动复核](验收器改动复核/)提供专项检查。[冻结交付与写入协调](冻结交付与写入协调/)提供冻结自检、补丁落地和写入协调脚本。 |
-| 领取 DSH 任务或安排运行资源 | [DSH 逐件调度](DSH逐件调度/README.md)和 [DSH 运行资源调度](DSH运行资源调度/README.md)。 |
+| 冻结交付与写入协调 | [冻结交付与写入协调](冻结交付与写入协调/) |
+| DSH 运行资源 | [DSH 运行资源调度](DSH运行资源调度/README.md) |
 | 调用 Windows 原版做仿真对照 | [Windows 仿真求解](Windows仿真求解/README.md)，留到 Windows 重建与对照验收阶段使用。 |
 
 ## 使用和记录

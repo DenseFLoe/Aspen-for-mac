@@ -73,9 +73,8 @@ def main_files(commit):
     tools = tree(root["tools"]["sha"])
     entries = tree(tools["reverse_acceptance"]["sha"], recursive=True)
     files = {f"{FAMILY}/{name}": item for name, item in entries.items() if item["type"] != "tree"}
-    if f'{FAMILY}/compare.py' not in files:
-        handoff = tree(root['handoff']['sha'])
-        files[HELPER] = tree(handoff['assignments']['sha'])['check-native-coverage.py']
+    if f"{FAMILY}/compare.py" not in files:
+        raise ValueError("历史验收器已停用，请从主干用新表复验")
     for name, item in files.items():
         if (item["type"] != "blob" or item["mode"] not in {"100644", "100755"}
                 or not GIT_SHA.fullmatch(item["sha"]) or not safe_name(name)):
@@ -222,7 +221,7 @@ def prepared(dispatch):
             or not isinstance(receipt.get("python_version"), str)
             or not all(safe_name(name) and isinstance(digest, str) and FILE_SHA.fullmatch(digest)
                        for name, digest in receipt["files"].items())):
-        raise ValueError("本轮派工表缺少有效开工准备结果。请主控对仍开放的旧派工运行 "
+        raise ValueError("本轮派工表缺少有效开工准备结果。请主控另建空表运行 "
                          "tools/aspen_prepare_round_2b.py --dispatch <派工表> 后重试；"
                          "已结案轮次需通过已准备的开放轮次重新派工。")
     return receipt
@@ -230,6 +229,8 @@ def prepared(dispatch):
 
 def self_check(dispatch, root):
     receipt = prepared(dispatch)
+    if dispatch["verifier_identity"].get("version") != "2.0.0-byte":
+        raise ValueError("历史验收器已停用，请从主干用新表复验")
     snapshot = root / CACHE / dispatch["main_commit"]
     verify_files(snapshot, receipt["files"])
     if probe(dispatch.get("python"), snapshot)["python"] != receipt.get("python_version"):
@@ -248,6 +249,8 @@ def prepare(path, python):
         embedded = verifier if isinstance(verifier, dict) else {}
         previous = dispatch.get("verifier_identity") or dispatch.get("verifierIdentity") or embedded
         if RECEIPT in dispatch:
+            if previous.get("version") != "2.0.0-byte":
+                raise ValueError("历史验收器已停用，请从主干用新表复验")
             receipt = prepared(dispatch)
             commit = dispatch["main_commit"]
             files = receipt["files"]
@@ -267,6 +270,8 @@ def prepare(path, python):
         python = python or dispatch.get("python") or embedded.get("python") or sys.executable
         result = probe(python, ROOT / CACHE / commit, identity=True)
         identity = result["verifier"]
+        if identity.get("version") != "2.0.0-byte":
+            raise ValueError("验收器不符合整文件逐字节验收要求")
         if identity["unavailable_files"]:
             raise ValueError("固定验收器缺少文件：" + ", ".join(identity["unavailable_files"]))
         old_sha = dispatch.get("verifier_sha256") or dispatch.get("verifierSha256") or embedded.get("verify_py_sha256")

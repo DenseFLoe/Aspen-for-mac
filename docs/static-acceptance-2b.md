@@ -10,7 +10,7 @@
 py -3 -B -X utf8 tools/aspen_work_summary_2b.py role --section 'docs/static-acceptance-2b.md#一件怎么验'
 ~~~
 
-需要细化整件通过条件时，用同一命令读取 `docs/reverse-execution-reference.md#3.1 完成判定`。按任务卡的 `verifier.readme` 定点取适用格式说明。具体文件受固定验收器能力限制时，按[收件和换版复验](project-operating-rules-2b.md#验收器受限时的收件和换版复验)保留待验及冻结证据。
+所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 [2B 直接验收命令](project-operating-rules-2b.md#验收与复验)。
 
 ## 验收交接
 

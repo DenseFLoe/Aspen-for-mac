@@ -1,6 +1,5 @@
-"""Scoped task file and ZIP helpers extracted from the Aspen intake workflow."""
+"""冻结源码 ZIP 解包和批次回读共用的成员校验。"""
 
-from hashlib import file_digest
 import os
 from pathlib import Path, PureWindowsPath
 import re
@@ -37,20 +36,6 @@ def relative_parts(name):
                    or PureWindowsPath(part).is_reserved() for part in parts)):
         raise ValueError(f"文件路径不是普通相对路径：{name}")
     return parts
-
-
-def sha256(path):
-    with native_path(path).open("rb") as stream:
-        return file_digest(stream, "sha256").hexdigest()
-
-
-def task_file(root, relative):
-    root = ordinary_path(native_path(root).resolve(strict=True))
-    path = native_path(root.joinpath(*relative_parts(relative)))
-    target = ordinary_path(path.resolve(strict=True))
-    if not target.is_relative_to(root) or not path.is_file():
-        raise ValueError(f"文件不在任务目录内：{relative}")
-    return path
 
 
 def zip_members(package):

@@ -38,7 +38,7 @@ class TaskCardTests(unittest.TestCase):
             "容器内位置": "", "外层 SHA-256": "", "状态来源": "当前记录",
         }
         self.task = {"sha256": self.sha, "workdir": "work/one", "gap": "核对资源差异"}
-        self.verifier = {"source_tree_sha256": "d" * 64, "unavailable_files": [], "version": "1.10"}
+        self.verifier = {"source_tree_sha256": "d" * 64, "unavailable_files": [], "version": "2.0.0-byte"}
         self.write_table(self.table, [self.record])
         base = patch.multiple(summary, ROOT=self.root, ARCHIVE=self.archive)
         base.start()
@@ -68,7 +68,7 @@ class TaskCardTests(unittest.TestCase):
         version = sys.version.split()[0]
         snapshot = preparation.CACHE / commit
         files = {}
-        for name in (preparation.ENTRY, preparation.HELPER, preparation.REQUIREMENTS, preparation.README):
+        for name in (preparation.ENTRY, "tools/reverse_acceptance/compare.py", preparation.REQUIREMENTS, preparation.README):
             contents = "## 运行\n固定版说明\n" if name == preparation.README else ""
             data = self.write(snapshot / name, contents).read_bytes()
             files[name] = summary.hashlib.sha256(data).hexdigest()
@@ -317,12 +317,18 @@ class TaskCardTests(unittest.TestCase):
                 picker.register(args)
 
     def test_card_blocks_changed_pinned_files_before_reading_2a(self):
-        for name in (preparation.HELPER, preparation.README):
+        for name in ("tools/reverse_acceptance/compare.py", preparation.README):
             with self.subTest(name=name):
                 dispatch = self.prepared_dispatch([self.task])
                 self.write(preparation.CACHE / dispatch["main_commit"] / name, "changed")
                 with self.assertRaisesRegex(ValueError, f"SHA-256 不匹配.*{name}"):
                     summary.task_card(self.sha, self.dispatch, table=self.root / "missing.csv", licenses=self.licenses)
+
+    def test_obsolete_dispatch_cannot_start(self):
+        dispatch = self.prepared_dispatch([self.task])
+        dispatch["verifier_identity"]["version"] = "1.10"
+        with self.assertRaisesRegex(ValueError, "历史验收器已停用"):
+            preparation.self_check(dispatch, self.root)
 
     def test_register_refuses_unprepared_dispatch(self):
         from argparse import Namespace

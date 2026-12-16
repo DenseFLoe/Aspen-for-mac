@@ -2,7 +2,7 @@
 
 from collections import Counter
 import hashlib
-from importlib import import_module
+from aspen_zip_members import zip_members
 from html import unescape
 import json
 import os
@@ -199,7 +199,6 @@ class Batch:
 
     @staticmethod
     def zip_hashes(path):
-        zip_members = import_module("dsh-aspen-workflow.intake_helpers").zip_members
         files = {}
         with zipfile.ZipFile(path) as package:
             for name, _, entry in zip_members(package):

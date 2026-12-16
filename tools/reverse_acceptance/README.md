@@ -14,12 +14,21 @@ py -3 -B -X utf8 tools/reverse_acceptance/verify.py 原厂文件 回编文件 --
 
 ## 逐件派工
 
-按任务卡取固定入口。将已独立回编的输出作为 --rebuilt 指定。DSH check 在本件工作目录读取 rebuilt.bin，和源码包分开存放。传入 --delivery 的是冻结源码 ZIP 或目录，用于绑定指纹。差异日志保存在交付目录以外。
+按任务卡取固定入口。将已独立回编的输出作为 --rebuilt 指定。回编件与冻结源码分开放置。目录交付用以下命令绑定目录指纹。差异日志保存在交付目录以外。
 
 ~~~powershell
 & $python -B -X utf8 $verifier item --original $original --sha256 $sha --delivery $delivery --rebuilt $rebuilt --log $diffLog
 ~~~
 
-标准输出为逐件 JSON。相同返回 pass 和退出码 0，仅指整文件字节相同。不同或缺件返回 inconclusive 和退出码 2。AI 依据差异日志和适用规则裁定合格、不合格或待验，报告中列明依据。任何非零差异均不可表述为逐字节一致。把差异日志、回执和空目录回编记录随件归档。ZIP 须提供全部构建材料、依赖、工具版本及复现命令。交付身份和来源由报告、归档及复核环节单独核实，比较器不证明输出来源。
+冻结 ZIP 从项目根用对应工作线的脚本。脚本按卡片固定入口比较，输出 run.json，逐件回执与 diff.jsonl 同目录保存。包内原件另传 --original 指定已提取成员。
+
+~~~powershell
+# 2A
+py -3 -B -X utf8 tools/aspen_zip_check.py $sha --dispatch $dispatch --delivery $zip --rebuilt $rebuilt
+# 2B
+py -3 -B -X utf8 tools/aspen_zip_check_2b.py $sha --dispatch $dispatch --delivery $zip --rebuilt $rebuilt
+~~~
+
+目录模式标准输出为逐件 JSON。相同返回 pass 和退出码 0，仅指整文件字节相同。不同或缺件返回 inconclusive 和退出码 2。AI 依据差异日志和适用规则裁定合格、不合格或待验，报告中列明依据。任何非零差异均不可表述为逐字节一致。把差异日志、回执和空目录回编记录随件归档。ZIP 须提供全部构建材料、依赖、工具版本及复现命令。交付身份和来源由报告、归档及复核环节单独核实，比较器不证明输出来源。
 
 旧版判据只供历史记录解释。曾经允许个别托管构建字段变化的规则不会影响本版本比较。运行行为和数值留到 Windows 阶段。

@@ -15,7 +15,7 @@
 
 2B 任务从独立入口及本线任务卡获取领卡命令、角色章节、工具 Issue、验收归档及发布指引。本页原有流程直链用于 2A。
 
-2A 逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch` 领卡并自动自检。开工读本件卡、同一脚本 `role item` 输出的逐件段落和 `evidence.report` 指向的已有报告。其他角色用 `controller`、`review`、`archive`。按实际工作阶段用 `role --section '路径#完整标题'` 取适用章节。需要选择验收路线时，依项目判据和任务卡 `verifier.readme` 指向的固定版说明处理。
+2A 逐件执行收到派工表路径和完整原件 SHA-256 后，从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py card $sha --dispatch $dispatch` 领卡并自动自检。开工读本件卡、同一脚本 `role item` 输出的逐件段落和 `evidence.report` 指向的已有报告。其他角色用 `controller`、`review`、`archive`。按实际工作阶段用 `role --section '路径#完整标题'` 取适用章节。按[逐字节验收命令](docs/project-operating-rules.md#验收与复验)和任务卡固定入口核对。旧验收器修改建议已撤销，不从历史报告、工具队列或交班记录恢复派修。字节差异交给 AI 分析，修正回编材料或记录裁定依据。
 
 ### 不可省略的约束
 
