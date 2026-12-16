@@ -49,7 +49,12 @@ def main():
         raise ValueError('网页与经审核的发布指纹不一致')
     preview = (cat / HISTORY / batch / '预览/data/roadmap.js').read_bytes()
     if raw != preview:
-        raise ValueError('网页数据与正式批次预览不一致')
+        # 归档已移入成果库。允许已锁定的新网页使用新位置，保留历史预览字节。
+        archive = quote('第一阶段机器码静态一致性验收器研究').encode('ascii') + b'/'
+        relocated = preview.replace(b'../../stage1-audit-20261212/', b'../' + archive)
+        relocated = relocated.replace(b'../../' + archive, b'../' + archive)
+        if raw != relocated:
+            raise ValueError('网页数据与正式批次预览不一致')
     text = raw.decode('utf-8-sig').strip()
     if not text.startswith('window.ROADMAP=') or not text.endswith(';'):
         raise ValueError('网页数据格式不符')
