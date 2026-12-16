@@ -417,6 +417,8 @@ def run_check(args):
     command = [*PY, str(VERIFY), "item", "--original", str(helper.native_path(original)),
                "--sha256", args.sha256, "--delivery", str(helper.native_path(package, force=True)),
                "--product", row["product"], "--original-path", row["relative_path"]]
+    if not row.get("_pin") or row["_pin"]["identity"].get("version") == "2.0.0-byte":
+        command.extend(["--rebuilt", str(work_dir / "rebuilt.bin"), "--log", str(report.with_name("diff.jsonl"))])
     try:
         with report.open("xb") as stdout, stderr.open("xb") as errors:
             run_result = subprocess.run(command, cwd=ROOT, stdout=stdout, stderr=errors, timeout=220)

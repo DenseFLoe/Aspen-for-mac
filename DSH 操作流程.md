@@ -1,5 +1,7 @@
 # 子智能体逐件操作流程
 
+> **2026-12-16 起的新派工**统一使用[整文件二进制验收 2.0.0-byte](tools/reverse_acceptance/README.md)。本条替代下文旧版本、旧派工示例和旧判据。按完整原件指纹领卡，从冻结源码包在空目录回编，用固定入口逐字节比较整文件。DSH check 将本件工作目录的 rebuilt.bin 与原件比较，差异日志随回执保存。没有完整回编件就记录待验。有差异时由 AI 根据日志作出有证据的裁定，不得把非零差异写成完全一致。旧版指令来源、间接目标、表项等检查只供历史报告解释。旧表不用于新增派工。
+
 macOS 本地逐件开发从[Mac 持续调度](逐文件逆向重建工具/README.md#本地主控默认操作)开工。Windows 静态逆向的 DSH 或 Claude Code 主控从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary.py role controller`。正常开工只读本页、该命令返回的[主控派工](docs/project-operating-rules.md#主控派工)及当步脚本和调度工具的返回。遇明确报错、资料缺项或身份冲突时，按返回的路径和完整原件 SHA-256 定点扩读。逐件执行、独立复核和归档按任务卡和实际动作取各自的[角色章节](docs/project-operating-rules.md#逐件派工与交接)。
 
 在 Aspen 项目向主控发送以下开工指令，补充本轮目标和停止条件。

@@ -71,11 +71,11 @@ def tree(sha, recursive=False):
 def main_files(commit):
     root = tree(api(f"/git/commits/{commit}")["tree"]["sha"])
     tools = tree(root["tools"]["sha"])
-    handoff = tree(root["handoff"]["sha"])
-    helper = tree(handoff["assignments"]["sha"])["check-native-coverage.py"]
     entries = tree(tools["reverse_acceptance"]["sha"], recursive=True)
     files = {f"{FAMILY}/{name}": item for name, item in entries.items() if item["type"] != "tree"}
-    files[HELPER] = helper
+    if f'{FAMILY}/compare.py' not in files:
+        handoff = tree(root['handoff']['sha'])
+        files[HELPER] = tree(handoff['assignments']['sha'])['check-native-coverage.py']
     for name, item in files.items():
         if (item["type"] != "blob" or item["mode"] not in {"100644", "100755"}
                 or not GIT_SHA.fullmatch(item["sha"]) or not safe_name(name)):
@@ -213,7 +213,8 @@ def prepared(dispatch):
             or not isinstance(commit, str) or not GIT_SHA.fullmatch(commit)
             or dispatch.get("verifier") != (CACHE / commit / ENTRY).as_posix()
             or not isinstance(receipt.get("files"), dict)
-            or not {ENTRY, REQUIREMENTS, README, HELPER} <= receipt["files"].keys()
+            or not {ENTRY, REQUIREMENTS, README} <= receipt["files"].keys()
+            or (f'{FAMILY}/compare.py' not in receipt['files'] and HELPER not in receipt['files'])
             or dispatch.get("verifier_sha256") != receipt["files"][ENTRY]
             or not isinstance(identity, dict) or identity.get("unavailable_files") != []
             or not FILE_SHA.fullmatch(str(identity.get("source_tree_sha256")))
@@ -278,7 +279,7 @@ def prepare(path, python):
             python=python, verifier=entry, main_commit=commit, verifier_sha256=files[ENTRY],
             verifier_identity=identity,
             command_template='& $python -B -X utf8 $verifier item --original $original --sha256 $sha '
-                             '--delivery $delivery --product $product --original-path $logical',
+                             '--delivery $delivery --rebuilt $rebuilt --log $diffLog --product $product --original-path $logical',
             startup_preparation={"status": "passed", "python_version": result["python"], "files": files},
         )
         for old, new in (("mainCommit", "main_commit"), ("verifierIdentity", "verifier_identity"),
