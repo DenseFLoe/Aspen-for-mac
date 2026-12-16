@@ -51,7 +51,7 @@ for m in d['modules']:
         assert e['items'] and set(e['items'])<=valid and len(e['items'])==len(set(e['items']))
         actual.update(e['items'])
     assert actual==valid, m['id']
-folders={'s':root.parent.parent/'stage1-audit-20261212','1':root.parent,'5s':next(root.parent.glob('第五轮补充-*'))}
+folders={'s':root.parent/'第一阶段机器码静态一致性验收器研究','1':root.parent,'5s':next(root.parent.glob('第五轮补充-*'))}
 for i,num in enumerate('二三四五六七',2): folders[str(i)]=next(root.parent.glob(f'第{num}轮-*'))
 md=['# 研究证据索引','', '原文行号按当前归档版本计算。摘要只限所列实验或查阅范围。待调查项目的关联资料只提供背景。','']
 for e in d['evidence']:
