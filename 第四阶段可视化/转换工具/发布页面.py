@@ -19,19 +19,22 @@ def meta(obj):
         links=[{k:w[k] for k in ['name','count','sha256'] if k in w} for w in obj['links']])
 def conversion(c,services):
     groups={w['id']:w for w in c['windows']}
-    def snippet(caller,owner,target,task,inputs,result,service):
+    def snippet(caller,owner,target,task,inputs,result,service,adapt,outcome,noValue=False):
         return dict(caller=caller,owner=owner,target=target,task=task,inputs=inputs,result=result,
-                    service=service,at='功能摘要',confidence='静态线索')
+                    service=service,at='功能摘要',confidence='静态线索',adapt=adapt,outcome=outcome,noValue=noValue)
     cases=[
-      snippet('选择源文件','System.Windows.Forms','OpenFileDialog','显示文件选择窗口','可选的源文件类型','选择文件或取消','forms'),
-      snippet('加载转换辅助库','Windows','LoadLibrary','请求加载辅助库','attpsr.dll 的路径','系统返回模块句柄，失败行为待核对','library'),
-      snippet('准备主窗口','WPF','StartupUri','设置启动界面','窗口资源位置','应用记录启动界面','wpf')]
+      snippet('选择源文件','System.Windows.Forms','CommonDialog.ShowDialog','请系统弹出文件选择窗口','用户点击打开，限选一个 .bspf 文件',
+              '确定后读取并拆分路径，取消则跳过','forms','保留文件筛选和单选限制。用户取消时，不能把空路径带入后续处理。','判断用户是否确定'),
+      snippet('加载转换辅助库','Windows','LoadLibrary','请求系统加载辅助库','根据安装目录拼出 attpsr.dll 路径',
+              '程序丢弃返回值，未检查是否加载成功','library','需要可在 Mac 上使用的辅助库或等效实现。加载失败后，仍需核对后续查询的表现。','系统返回模块句柄'),
+      snippet('准备主窗口','WPF','Application.set_StartupUri','指定程序启动时要打开的界面','应用初始化时取得主窗口资源位置',
+              '应用记下启动界面的位置','wpf','保留启动时选择主窗口的规则。设置位置和真正显示窗口是两个步骤。','更新设置 · 无返回值',True)]
     services_view=[]
     for x in cases:
         k=x['service']
         if k in groups:
             services_view.append(dict(**groups[k],name=services[k][1],summary=services[k][2],samples=[x]))
-    return dict(title=c['name'],kind='investigation/v1',draft=True,
+    return dict(title='批处理模型转备份文件',kind='investigation/v1',draft=True,
         summary='把批处理模型转换为备份文件时，文件选择、模型数据整理和输出写入各有哪些平台依赖？',
         behavior='选择输入和输出路径后，检查模型及单位设置，分段准备并写出备份文件。',
         external='与用户交互的窗口涉及 Windows Forms 和 WPF。辅助库的加载入口也需要单独处理。',

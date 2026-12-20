@@ -77,7 +77,7 @@ def report_view(base,folder,manifest,service,services):
             if len(examples[group])>=3:
                 continue
             a=answers.get(c['行键'],{})
-            examples[group].append(dict(at=c['行键'],caller=clip(k,120),service=sid,target=clip(c['目标'],95),owner=clip(c['声明方'],90),
+            examples[group].append(dict(at=c['行键'],caller=clip(k,120),service=sid,internal=c['归属']=='内部',target=clip(c['目标'],95),owner=clip(c['声明方'],90),
                 task=clip(a.get('调用目的',''),145),inputs=clip(a.get('输入与来源',''),145),
                 result=clip(a.get('返回及影响',''),145),confidence=a.get('置信','')))
     def function_info(f):
