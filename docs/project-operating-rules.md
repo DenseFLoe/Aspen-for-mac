@@ -71,7 +71,7 @@ py -3 -B -X utf8 tools/dsh_update_2a.py pick 3 --dispatch $dispatch @selectionAr
 
 本机以 `tools/aspen_verifier_release.json` 登记的 **2.0.1-byte** 为准。准备脚本核对固定快照、解释器和指纹，任务卡返回 `verifier.entry`。仅用新表派工，旧表供查阅。自检失败先核对材料和配置，不下载旧版。
 
-省略 `--dispatch` 时使用 `.local/codex-router/dispatch.json`。也可使用 `work/<轮次>/dispatch.json`。主控按[第 2 阶段汇编制作](../2A%20逐件操作流程.md#第-2-阶段汇编制作选件)或[第 3 阶段形式化整理](../2A%20逐件操作流程.md#第-3-阶段形式化整理选件)选择本轮条件，首派和补位均显式传给脚本。同列多值取任一，异列条件同时满足。未传状态条件时查看全台账。脚本持锁重读台账及派工表，维护工作线、完整原件指纹和占位的一致性。随机登记指定数量，或登记用 `--sha256` 指定的各件。件数不足时整批取消。占位扫描覆盖项目根 `dispatch.json`、`.local/<轮次>/dispatch.json`、`work/<轮次>/dispatch.json` 和 `.local/codex-router/round-*/dispatch.json`。写锁忙时等待当前操作结束后重试。
+省略 `--dispatch` 时使用 `.local/codex-router/dispatch.json`。也可使用 `work/<轮次>/dispatch.json`。主控按[第 2 阶段汇编制作](../2A%20逐件操作流程.md#第-2-阶段汇编制作选件)或[第 3 阶段形式化整理](../2A%20逐件操作流程.md#第-3-阶段形式化整理选件)选择本轮条件，首派和补位均显式传给脚本。同列等值取任一，异列等值与各项不等条件同时满足。未传状态条件时查看全台账。脚本持锁重读台账及派工表，维护工作线、完整原件指纹和占位的一致性。随机登记指定数量，或登记用 `--sha256` 指定的各件。件数不足时整批取消。占位扫描覆盖项目根 `dispatch.json`、`.local/<轮次>/dispatch.json`、`work/<轮次>/dispatch.json` 和 `.local/codex-router/round-*/dispatch.json`。写锁忙时等待当前操作结束后重试。
 
 派工占位保存在 `items`。主控正式收件后条目标记为 `received`，腾出执行名额，原件继续占位。回写及回读核验成功后，脚本将条目移入 `released_items`。旧表中的 `completed` 和 `preparation-only` 也属于历史。停派标记只关闭新增登记，执行及待裁定占位继续保护。报告、交付、失败原因、差异日志和复验条件写入原件自己的目录和逐件报告。历史派工和尝试次数供接续时查阅。
 

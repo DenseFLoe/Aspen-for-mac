@@ -811,9 +811,7 @@ def read_candidates(path, *, include_evidence=False, snapshot=False, require_for
         required = required | {HIGH_LEVEL_STATUS_COLUMN}
     for source, row in read_rows(path, required):
         sha256 = fingerprint(row["原件SHA256"], source)
-        status = row["状态"].strip()
-        if status not in STATUSES:
-            raise ValueError(f"{source}的当前状态无法识别 {status!r}")
+        status = (row["状态"] or "").strip()
         name = row["原文件名"].strip()
         if not name or not row["本机完整路径"].strip():
             raise ValueError(f"{source}缺少原件名或本机完整路径")

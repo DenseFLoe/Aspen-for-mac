@@ -16,14 +16,16 @@ FIELDS = {
 
 def condition(raw):
     column, separator, value = raw.partition("=")
+    excluded = column.endswith("!")
+    column = column.removesuffix("!")
     if not separator or column not in FIELDS or not value:
-        raise argparse.ArgumentTypeError("使用 列名=值，可用列：" + "、".join(FIELDS))
-    return FIELDS[column], value
+        raise argparse.ArgumentTypeError("使用 列名=值 或 列名!=值，可用列：" + "、".join(FIELDS))
+    return ("!" if excluded else "") + FIELDS[column], value
 
 
 def options(parser, *, status_field="status"):
     parser.add_argument("--where", action="append", type=condition, default=[],
-                        help="显式指定 台账列=值。同列取任一值，异列全部匹配")
+                        help="显式指定 台账列=值 或 台账列!=值。同列等值取任一，指定排除值均须避开")
     parser.add_argument("--status", action="append", default=[], dest="selected_status",
                         help="指定状态，可重复")
     parser.set_defaults(status_field=status_field)
@@ -38,7 +40,11 @@ def conditions(args):
 def matches(item, clauses):
     allowed = {}
     for field, value in clauses:
-        allowed.setdefault(field, set()).add(value)
+        if field.startswith("!"):
+            if item.get(field[1:]) == value:
+                return False
+        else:
+            allowed.setdefault(field, set()).add(value)
     return all(item.get(field) in values for field, values in allowed.items())
 
 

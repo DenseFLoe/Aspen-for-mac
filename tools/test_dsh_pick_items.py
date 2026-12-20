@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 
 import aspen_prepare_round as preparation
+from aspen_selection import condition
 import dsh_update_2a as picker
 
 
@@ -215,7 +216,7 @@ class PickTests(unittest.TestCase):
         return json.loads(output.getvalue())
 
     def claim_and_receive(self, n, *, high_level=False):
-        self.assertEqual(self.register(high_level=high_level)["items"][0]["sha256"], self.sha)
+        self.assertEqual(self.register(high_level=high_level, sha256=[self.sha])["items"][0]["sha256"], self.sha)
         args = self.args(sha256=self.sha, thread_id=f"worker-{n}", host_id="local",
                          outcome=picker.RECEIVED, previous_report=None,
                          report=self.write(f"work/round/report-{n}.md", f"report {n}"))
@@ -511,6 +512,23 @@ class PickTests(unittest.TestCase):
         self.assertEqual(self.dispatch.read_bytes(), before)
         self.assertEqual(self.register(where=criteria, sha256=[failed])["items"][0]["sha256"], failed)
         self.assertEqual(self.audit(where=criteria)["eligible"], 1)
+
+    def test_negated_status_selects_every_nonpassing_label(self):
+        labels = (*picker.UNFINISHED, "等待补充新材料", "")
+        rows = [self.row(str(index) * 64) | {"状态": label}
+                for index, label in enumerate(labels, 1)]
+        passed = self.row("e" * 64)
+        self.write_table([*rows, passed])
+        criteria = [condition("状态!=静态验收通过")]
+        expected = {row["原件SHA256"] for row in rows}
+        self.assertEqual({item["sha"] for item in self.audit(all=True, where=criteria)["items"]}, expected)
+        self.assertEqual(self.audit(where=[])["eligible"], len(expected) + 1)
+        before = self.dispatch.read_bytes()
+        with self.assertRaisesRegex(ValueError, "不匹配"):
+            self.register(where=criteria, sha256=[passed["原件SHA256"]])
+        self.assertEqual(self.dispatch.read_bytes(), before)
+        picked = self.register(count=len(expected), where=criteria)["items"]
+        self.assertEqual({item["sha256"] for item in picked}, expected)
 
     def test_unfinished_static_writeback_leaves_candidate_pool(self):
         args, _ = self.receive_for_writeback()
