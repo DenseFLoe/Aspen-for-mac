@@ -7,7 +7,7 @@ import io
 import json
 import pathlib
 import re
-from 交互 import classify,boundary,overview
+from 交互 import classify,boundary,overview,check_story
 
 Path=pathlib.Path
 TOOLS=Path(__file__).resolve().parent
@@ -110,7 +110,7 @@ def report_view(base,folder,manifest,service,services):
         behavior=section(text,'自身行为',500),external=section(text,'调用方',400),
         gaps=section(text,'待查',400),advice=section(text,'处理建议',400),
         totalFunctions=len(functions),calls=len(calls),roles=dict(roles),boundary=boundary(base),
-        externalCount=len(rows),peers=peers,remaining=remaining,overview=overview(base),
+        externalCount=len(rows),peers=peers,remaining=remaining,overview=overview(base,groups,peers,remaining,text,functions),
         functions=[function_info(f) for f in selected],services=groups,
         documentSha256=digest(raw))
 
@@ -143,6 +143,8 @@ def check_component(c,catalog,samples,services):
         count(a)
     v=c['view']
     if 'peers' in v:
+        if isinstance(v.get('overview'),dict):
+            check_story(v['overview'],v['services'],v['peers'],v['remaining'])
         original=samples[h]
         must(c['windows']==original['windows'],'服务统计与冻结外部调用不符')
         def signature(items):return [(x['name'],x['count']) for x in items]
