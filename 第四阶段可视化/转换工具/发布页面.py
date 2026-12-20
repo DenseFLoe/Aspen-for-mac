@@ -47,24 +47,58 @@ def conversion(c,services):
         totalFunctions=source['totalFunctions'],calls=source['calls'],externalCount=source['externalCount'],
         boundary=boundary(c),overview=overview(c,groups,peers,rest),peers=peers,remaining=rest,services=groups,functions=[],
         documentSha256=source['documentSha256'])
+def tower_auto(hand,services):
+    # 仅使用本地对比时审过的生成件，不将它导入接入库，也不复制原报告字段。
+    path=root/'网站'/'生成件'/hand['sha256']/'df1eca122ed2'/'component.json'
+    raw=path.read_bytes()
+    require(sha(raw)=='ccf7428454df6edf3471b9ef01f2ad83682e48ba9ffa9bf4f8a96b6c0a5e4494','塔模型自动版有变化，请先复核公开范围')
+    auto=json.loads(raw)
+    obj=meta(auto)
+    require(all(obj[k]==hand[k] for k in ('name','sha256','reportSha256','windows')),'塔模型身份或系统服务不一致')
+    require([{k:v for k,v in l.items() if k!='candidates'} for l in obj['links']]==hand['links'],'塔模型组件关系不一致')
+    v=auto['view']
+    def samples(g):
+        require(len(g['samples'])==g['count'],'塔模型交互位置数不一致')
+        return [dict(at=a['at'],owner=a['owner'],target=a['target'],service=a['service'],
+                     flow=a['flow'],caller='静态调用') for a in g['samples']]
+    groups=[dict(id=g['id'],name=g['name'],count=g['count'],summary=services[g['id']][2],
+                 samples=samples(g)) for g in v['services']]
+    peers=[dict(name=g['name'],count=g['count'],samples=samples(g)) for g in v['peers']]
+    rest=[dict(name=g['name'],count=g['count']) for g in v['remaining']]
+    require(sum(g['count'] for g in groups+peers+rest)==v['externalCount'],'塔模型外部调用数不一致')
+    story=v['overview']
+    for step in story['steps']:
+        step['extra']=step['extra'].replace('位置和参数','位置和接口')
+    obj['description']='塔模型转换涉及哪些外部组件和系统服务？'
+    obj['view']=dict(title='塔模型转换',kind='investigation/v1',draft=True,
+        summary=obj['description'],behavior='按调用对象分组，编号不代表执行顺序。',
+        external='鼠标指针、窗体控件和本地化资源。其余调用按声明方统计。',
+        gaps='本地化组件的目标指纹尚未确认。',advice='核对等待指针的恢复、对话框的选项和提示文字。',
+        totalFunctions=v['totalFunctions'],calls=v['calls'],externalCount=v['externalCount'],
+        boundary=[],overview=story,peers=peers,remaining=rest,services=groups,functions=[],
+        documentSha256=v['documentSha256'])
+    return obj
+def public_disc(obj):
+    inner=(root/'转换工具/报告圆盘.html.in').read_text(encoding='utf8')
+    return inner.replace('@@COMPONENT@@',encode(obj)).replace('自动初稿','公开摘要').replace('原件证据','调用位置').replace('原报告关注的问题','研究问题')
 def main():
     raw=source.read_text(encoding='utf8')
     d=json.loads(raw.split('<script id="data" type="application/json">')[1].split('</script>')[0])
     out=dict(version=d['version'],ledgerSha256=d['ledgerSha256'],registry=[public_identity(x) for x in d['registry']],
-             services=d['services'],samples=[meta(x) for x in d['samples']],installed=[])
+             services=d['services'],samples=[meta(x) for x in d['samples']],installed=[],autoDiscs=[])
+    services={w[0]:w for w in d['services']}
     for c in d['installed']:
         h=c['sha256']
         if h=='57681dcb6957d0e541f62e0faf038ba9258145dac3841a97f32187772343a980':
             require(sha(c['html'].encode())=='1a1a3b562f04dbb39c011a361a6afbac99a4be18d9b8a93d18ead481872cd7aa','先核对新塔模型页面的公开范围')
             out['installed'].append(c)
+            out['autoDiscs'].append(public_disc(tower_auto(c,services)))
         elif h==CONVERTER:
             require(c['reportSha256']==REPORT,'转换器调查版本变化，先复核摘要')
             obj=meta(c)
-            obj['view']=conversion(c,{w[0]:w for w in d['services']})
+            obj['view']=conversion(c,services)
             obj['description']=obj['view']['summary']
-            inner=(root/'转换工具/报告圆盘.html.in').read_text(encoding='utf8')
-            inner=inner.replace('@@COMPONENT@@',encode(obj)).replace('自动初稿','公开摘要').replace('原件证据','调用位置').replace('原报告关注的问题','研究问题')
-            out['installed'].append(dict(obj,html=inner))
+            out['installed'].append(dict(obj,html=public_disc(obj)))
         else:
             print('仅保留登记信息，未公开未审核页面',c['name'])
     page=(root/'转换工具/页面模板.html.in').read_text(encoding='utf8')
