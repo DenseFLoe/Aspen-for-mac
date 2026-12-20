@@ -8,22 +8,64 @@ for(let btn of document.querySelectorAll('[data-icon]')){
 }
 const colors={win:'#c1fc70',verified:'#64f8df',candidate:'#bda0ff',ambiguous:'#ffd181',missing:'#94b9ff',gap:'#ff995f'};
 const names={win:'Win 服务',verified:'已确认',candidate:'候选',ambiguous:'待区分',missing:'待接入',gap:'缺口'};
+let skyMode=true;
 let services=[],serviceSet=new Set(),mine=[],balls=[],byId,lookup,records=[],viewing,noticeTimer;
 const panel=$('panel');
 function el(parent,tag,text,cls){
  let e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e
 }
 function btn(to,text,fn,cls){let b=el(to,'button',text,cls);b.onclick=fn;return b}
-function show(title){$('drawer').hidden=false;$('heading').textContent=title;panel.replaceChildren();panel.scrollTop=0;$('tip').hidden=true}
-function closeDrawer(){$('drawer').hidden=true}
+function show(title){closeDrawer();$('drawer').hidden=false;$('heading').textContent=title;panel.replaceChildren();panel.scrollTop=0;$('tip').hidden=true}
+function closeDrawer(){
+ const d=$('drawer');d.hidden=true;
+ if(d.classList.contains('local')){d.classList.remove('local');d.style.cssText='';stage.selectSky(null)}
+}
+function displayMode(useSky){
+ if(skyMode===useSky)return;
+ skyMode=useSky;enter()
+}
+$('dome').onclick=()=>displayMode(true);
+$('separate').onclick=()=>displayMode(false);
+$('skyTitle').onclick=winList;
+function locateObject(s){
+ closeDrawer();
+ if(skyMode&&serviceSet.has(s)){
+   stage.highlightService(s.id);note(s.file+' · 已高亮相关组件，点击空白处恢复')
+ }else stage.locate(s.id)
+}
+function localSky(h){
+ const src=byId.get(h.source),drawer=$('drawer');
+ show('Windows · '+h.services.length+' 项服务');stage.selectSky(h);
+ drawer.classList.add('local');
+ el(panel,'h3',src.file);
+ el(panel,'p',h.records.length+' 条记录汇入同一个天球接点');
+ const workers=new Map(src.workers.map(w=>[w.id,w]));
+ for(const part of h.services){
+   const svc=byId.get(part.target),rows=part.records;
+   const first=src.ports[rows[0].index],w=workers.get(first.from);
+   let token=btn(panel,'',()=>listEdges(rows,src.file+' → '+svc.file),'evidence');
+   const heading=el(token,'strong',svc.file);el(heading,'span',rows.length+' 条  ›');
+   el(token,'small',(rows.length>1?'首条 · ':'')+(w?.name||'工作者待查'));
+   el(token,'small','→ '+first.module+' · '+first.symbol,'api');
+ }
+ btn(panel,'查看此组件的全部 Windows 调用',()=>listEdges(h.records,src.file+' · Windows'));
+ const pin=h.pin;
+ if(pin){
+   const w=drawer.offsetWidth,limit=innerWidth-w-12;
+   const x=pin.x<innerWidth*.5?Math.min(limit,Math.max(pin.x+28,h.a.x+h.a.r+85)):Math.max(12,Math.min(pin.x-28,h.a.x-h.a.r-85)-w);
+   const y=Math.max(12,Math.min(innerHeight-drawer.offsetHeight-12,Math.max(72,pin.y-drawer.offsetHeight*.38)));
+   drawer.style.cssText='left:'+x+'px;top:'+y+'px;right:auto'
+ }
+}
+window.addEventListener('resize',()=>{if($('drawer').classList.contains('local'))closeDrawer()});
 function note(text){clearTimeout(noticeTimer);$('notice').textContent=text;$('notice').hidden=false;noticeTimer=setTimeout(()=>$('notice').hidden=true,4500)}
 const stage=Universe($('sky'),{
  colors,names,blur:closeDrawer,
- click(h){if(h.s)openSphere(h.s);else listEdges(h.records,h.b?h.a.s.file+' 与 '+h.b.s.file:'悬空接点')},
+ click(h){if(h.skyShell)winList();else if(h.sky)localSky(h);else if(h.s)openSphere(h.s);else listEdges(h.records,h.b?h.a.s.file+' 与 '+h.b.s.file:'悬空接点')},
  state(z,s,p){$('zoom').textContent=z+'%';$('rotate').setAttribute('aria-pressed',s);$('pan').setAttribute('aria-pressed',p)},
  tip(h,x,y){
   const t=$('tip');t.hidden=!h;if(!h)return;
-  t.textContent=serviceSet.has(h.s)?'Windows · '+h.s.file+'\n'+h.s.name+' · '+h.edges.length+' 个调用方\n'+lookup.get(h.s.id).length+' 条记录 · 点击查看接口':h.s?[h.s.file,h.s.name,h.s.placeholder?'仅有清单，等待球包':h.s.workers.length+' 位工作者 · '+h.edges.length+' 个接点 · '+lookup.get(h.s.id).length+' 条记录'].filter(Boolean).join('\n'):
+  t.textContent=h.skyShell?'Windows 天球 · 点击查看服务':h.sky?h.a.s.file+' → Windows\n'+h.services.map(g=>byId.get(g.target).file).join(' · ')+'\n'+h.records.length+' 条记录 · 点击展开':serviceSet.has(h.s)?'Windows · '+h.s.file+'\n'+h.s.name+' · '+h.edges.length+' 个调用方\n'+lookup.get(h.s.id).length+' 条记录 · 点击查看接口':h.s?[h.s.file,h.s.name,h.s.placeholder?'仅有清单，等待球包':h.s.workers.length+' 位工作者 · '+h.edges.length+' 个接点 · '+lookup.get(h.s.id).length+' 条记录'].filter(Boolean).join('\n'):
     (h.reverse?h.a.s.file+' ↔ '+h.b.s.file:edgeTitle(h.records[0]))+'\n'+names[h.type]+' · '+h.records.length+' 条记录'+(h.reverse?' · 正向 '+h.forward+' / 反向 '+h.reverse:'')+' · 点击查看';
   t.style.left=Math.max(5,Math.min(innerWidth-t.offsetWidth-8,x+14))+'px';
   t.style.top=Math.max(5,Math.min(innerHeight-t.offsetHeight-8,y+17))+'px'
@@ -39,7 +81,8 @@ function enter(){
  closeDrawer();$('empty').hidden=!!balls.length;
  $('count').textContent=list.length.toLocaleString('en-US')+' 个组件';
  $('stats').replaceChildren();
- const groups=Spheres.connections(all,result);
+ $('dome').setAttribute('aria-pressed',skyMode);$('separate').setAttribute('aria-pressed',!skyMode);
+ const raw=Spheres.connections(all,result),groups=skyMode?Spheres.skyConnections(raw):raw;
  btn($('stats'),groups.length+' 组连线',()=>groupList(groups)).style.setProperty('--tone','#83f2e1');
  for(let key in names){
    let rows=stats[key]||[];
@@ -47,18 +90,18 @@ function enter(){
    const b=btn($('stats'),names[key]+' '+rows.length,()=>key==='win'?winList():listEdges(rows,names[key]));
    b.style.setProperty('--tone',colors[key])
  }
- stage.load(all,groups,serviceSet)
+ stage.load(skyMode?balls:all,groups,serviceSet,skyMode)
 }
 function winList(){
  const rows=records.filter(r=>r.status==='win');
- show('Windows 服务 · '+services.length+' 个');
- el(panel,'p','黄绿色连线标出 Windows 接口和桌面框架。服务球汇总调用记录，不计入已调查的组件数。');
+ show((skyMode?'Windows 天球':'Windows 服务')+' · '+services.length+' 项');
+ el(panel,'p',skyMode?'每个有 Windows 依赖的组件伸出一根黄绿色触手。点触手查看该组件的服务与接口，点下方的「高亮」查看哪些组件依赖某项服务。':'黄绿色连线标出 Windows 接口和桌面框架。服务球汇总调用记录，不计入已调查的组件数。');
  for(const s of services){
    const records=lookup.get(s.id),count=new Set(records.map(r=>r.source)).size;
    const row=el(panel,'div','','item'),b=btn(row,'',()=>serviceInfo(s));
    el(b,'strong',s.file).style.color=colors.win;
    el(b,'small',s.name+' · '+count+' 个组件 · '+records.length+' 条');
-   btn(row,'定位',()=>{stage.locate(s.id);closeDrawer()})
+   btn(row,skyMode&&serviceSet.has(s)?'高亮':'定位',()=>locateObject(s))
  }
  btn(panel,'查看全部 '+rows.length+' 条 Win 记录',()=>listEdges(rows,'Windows 服务'))
 }
@@ -85,11 +128,11 @@ function serviceInfo(s){
 }
 function groupList(groups){
  show('组件连线 · '+groups.length+' 组');
- el(panel,'p','两个组件之间只画一根线。悬空接点按目标组件分组，组件未知时保留工作者名称。');
+ el(panel,'p',skyMode?'有 Windows 依赖的组件各用一根主线接入天球。点对应行可查看具体服务。其他连线按对端组件分组。':'两个组件之间只画一根线。悬空接点按目标组件分组，组件未知时保留工作者名称。');
  pageRows(panel,groups,(row,g)=>{
    const a=byId.get(g.source),b=byId.get(g.target);
-   let label=b?a.file+(g.reverse?' ↔ ':' → ')+b.file:edgeTitle(g.records[0]);
-   let entry=btn(row,'',()=>listEdges(g.records,label));
+   let label=g.sky?a.file+' → Windows · '+g.services.length+' 项服务':b?a.file+(g.reverse?' ↔ ':' → ')+b.file:edgeTitle(g.records[0]);
+   let entry=btn(row,'',()=>g.sky?localSky(g):listEdges(g.records,label));
    el(entry,'strong',label);el(entry,'small',g.records.length+' 条记录 · '+(g.reverse?'正向 '+g.forward+' · 反向 '+g.reverse:names[g.type]));
    btn(row,'查看球体',()=>openSphere(a))
  })
@@ -118,7 +161,7 @@ function searchList(){
    pageRows(out,rows,(row,s)=>{
      let b=btn(row,'',()=>info(s));el(b,'strong',s.file);
      el(b,'small',serviceSet.has(s)?'Win 服务 · '+s.name:[s.name,s.placeholder?'等待球包':s.workers.length+' 位工作者',lookup.get(s.id).length+' 根相关外线'].filter(Boolean).join(' · '));
-     btn(row,'定位',()=>{stage.locate(s.id);closeDrawer()})
+     btn(row,skyMode&&serviceSet.has(s)?'高亮':'定位',()=>locateObject(s))
    })
  };input.oninput();input.focus()
 }
@@ -135,7 +178,7 @@ function listEdges(rows=records,title='接线表'){
    pageRows(out,selected,(row,r)=>{
     let b=btn(row,'',()=>edge(r));el(b,'strong',edgeTitle(r));
     let p=byId.get(r.source).ports[r.index];
-    el(b,'small',r.status==='win'?p.module+' · '+p.symbol:p.symbol||p.label||'目标未明');
+    el(b,'small',r.status==='win'?(byId.get(r.source).workers.find(w=>w.id===p.from)?.name||'工作者待查')+' → '+p.module+' · '+p.symbol:p.symbol||p.label||'目标未明');
     const status=btn(row,names[r.status],()=>edge(r),'badge');status.style.setProperty('--tone',colors[r.status])
    })
  };
@@ -230,12 +273,12 @@ $('more').onclick=()=>{
  btn(panel,'导出接线报告 · JSON',()=>download({schema:'connections/1',space:'components',connections:records.map(r=>({...r,fromFile:byId.get(r.source).file,toFile:byId.get(r.target)?.file||'',port:byId.get(r.source).ports[r.index]}))},'接线报告.json'));
  el(panel,'h3','如何读图');
  el(panel,'p','实线代表身份吻合，紫色虚线代表名称候选。箭头从调用方指向目标。悬空端点保留待区分、待接入和缺口。');
- el(panel,'p','两个组件共享一根主线，双向调用显示两个箭头。黄绿色连线通往 Windows 服务球，点服务球可按调用方核对原始接口。每个对端共用一个球壳接点，点开可查全部记录。橙色是缺口，蓝色是待接入。使用搜索定位可突出相关连线。接线表保留完整记录。');
+ el(panel,'p','两个组件共享一根主线，双向调用显示两个箭头。「虚假之天」将 Windows 依赖汇入外壳，点黄绿色接点可看服务、接口和工作者。「服务球」会单独展示每项服务。每个对端共用一个球壳接点，点开可查全部记录。橙色是缺口，蓝色是待接入。使用搜索定位可突出相关连线。接线表保留完整记录。');
  el(panel,'p','拖动旋转，Shift 加拖动平移，滚轮缩放。按 / 搜索，按 Esc 返回。');
 };
 $('close').onclick=closeDrawer;$('audit').onclick=()=>listEdges();
 $('lookup').onclick=$('count').onclick=searchList;
-$('home').onclick=stage.home;$('pan').onclick=stage.pan;$('rotate').onclick=stage.spin;
+$('home').onclick=()=>{closeDrawer();stage.home()};$('pan').onclick=stage.pan;$('rotate').onclick=stage.spin;
 $('minus').onclick=()=>stage.zoom(.8);$('plus').onclick=()=>stage.zoom(1.25);$('zoom').onclick=stage.resetZoom;
 $('full').onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{note('当前预览不支持全屏')}};
 window.onkeydown=e=>{

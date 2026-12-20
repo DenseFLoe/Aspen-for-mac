@@ -48,10 +48,141 @@ function texture(){
  let W,H,D,bg,cy,cx,rx,ry,unit,scale=1,yaw=0,pitch=0,px=0,py=0,spin=false,pan=false;
  let nodes=[],edges=[],visible=[],segments=[],hover=null,focus=null,drag,dirty=true,hidden=false;
  const colors=callbacks.colors,ix=new Map();
+ // 天球与组件使用同一个三维坐标系。地表坐标固定在单位球上，随观察角度一起转动。
+ const skyTitle=document.getElementById('skyTitle');
+ let dome=true,activeSky=null,markedService=null,capHits=[];
+ const mesh=[],meridians=[],particles=[];
+ const globe=(u,v)=>[cos(v)*cos(u),sin(v),cos(v)*sin(u)];
+ for(let row=0;row<=16;row++){
+   const v=-PI/2+row*PI/16;
+   for(let j=0;j<32;j++){
+     const u=(j+.5*(row%2))*TAU/32;
+     const p=globe(u,v);
+     if(row!==16)for(let dir of [-1,1])mesh.push([p,globe(u+dir*PI/32,v+PI/16)]);
+     if(row&&row<16)mesh.push([p,globe(u+TAU/32,v)])
+   }
+ }
+ for(let i=0;i<10;i++){
+   const loop=[];
+   for(let j=0;j<=128;j++){
+     const t=TAU*j/128;
+     if(i<5)loop.push(globe(i*PI/5+.38,t));
+     else loop.push(globe(t,(i-7)*.5))
+   }
+   meridians.push(loop)
+ }
+ for(let i=0;i<1200;i++){
+   const p=globe(random()*TAU,Math.asin(2*random()-1));
+   particles.push([p,.35+random()*.9])
+ }
+ function dimensions(){
+   cx=W/2;
+   if(dome){
+    const top=H<=490?87:W<760?114:127,bottom=H-(H<=490?68:W<760?101:118);
+    cy=(top+bottom)/2;ry=max(70,(bottom-top)/2);
+    rx=min(W*.448,ry*1.92);ry=min(ry,rx*1.24);unit=min(ry,rx*.87)
+   }else{
+    cy=H*.5-6;rx=W*.418;ry=max(75,(H-(H<=490?132:220))*.48);unit=min(rx*.84,ry)
+   }
+ }
+ function arrangeDome(){
+   const n=nodes.length;
+   // 五个外圈位置留给有系统依赖的组件，内部关系仍由数据决定。
+   const perimeter=[[-.51,-.45,.08],[.5,-.46,-.1],[-.74,.01,.12],[.52,.45,-.09],[-.52,.45,.15],[.74,.01,-.11],[0,-.53,.29],[0,.53,-.27],[-.25,0,.41],[.25,0,-.4]];
+   const ordered=[...nodes].sort((a,b)=>Number(b.edges.some(e=>e.sky))-Number(a.edges.some(e=>e.sky)));
+   ordered.forEach((a,i)=>{
+     let v;
+     if(n===10)v=perimeter[i];
+     else if(n===1)v=[-.22,.02,.18];
+     else if(n<=9){const t=TAU*i/n-2.6;v=[.63*cos(t),.58*sin(t),.16*cos(3*t)]}
+     else{
+       const [x,y,z]=position(i,n);
+       v=[x*.82,y*.8,z*.88];
+       if(!i)v=[.04,-.02,.25]
+     }
+     a.xyz=v;
+     const len=hypot(...v)||1;
+     a.surface=v.map(x=>x/len)
+   })
+ }
+ function atmosphere(){
+   const x=cx+px,y=cy+py,w=rx*scale,h=ry*scale;
+   skyTitle.hidden=y-h<(W<760?102:115)||y-h>H-75||x<62||x>W-62;
+   skyTitle.style.left=x+'px';skyTitle.style.top=(y-h)+'px';
+   g.save();g.translate(x,y);g.scale(w,h);
+   const veil=g.createRadialGradient(0,0,0,0,0,1.09);
+   for(const [v,c] of [[0,'#081b400a'],[.52,'#0b36552b'],[.79,'#0e536848'],[.88,'#14857b53'],[.906,'#378e9659'],[.918,'#7dedd844'],[.95,'#34ceb215'],[1,'#26bdc400']])veil.addColorStop(v,c);
+   circle(g,0,0,1.09,veil);g.restore();
+   // 稀疏经纬线与三角网给出透明球壳的远面和近面。
+   g.save();g.globalCompositeOperation='lighter';
+   g.lineWidth=.65;g.strokeStyle='#65cdbf';
+   g.beginPath();
+   for(const loop of meridians){
+     const a=project(...loop[0]);g.moveTo(a.x,a.y);
+     for(let k=1;k<loop.length;k++){const b=project(...loop[k]);g.lineTo(b.x,b.y)}
+   }
+   g.globalAlpha=.125;g.stroke();
+   const bands=[new Path2D(),new Path2D(),new Path2D()];
+   for(let [p,q] of mesh){
+     const a=project(...p),b=project(...q),d=abs((a.d+b.d)*.5);
+     const path=bands[d<.26?2:d<.55?1:0];path.moveTo(a.x,a.y);path.lineTo(b.x,b.y)
+   }
+   g.strokeStyle='#61dcca';bands.forEach((path,i)=>{g.globalAlpha=[.04,.105,.205][i];g.stroke(path)});
+   g.fillStyle='#95fae5';
+   for(let [p,r] of particles){
+     const a=project(...p);g.globalAlpha=.08+.55*pow(1-abs(a.d),2);g.fillRect(a.x,a.y,r,r)
+   }
+   for(let [f,l,alpha,col] of [[1.018,.65,.35,'#76d4b6'],[1,7,.1,'#50e1c3'],[1,2,.44,'#68f0df'],[1,.85,.8,'#bdffec'],[.986,.6,.4,'#78decd']]){
+     g.lineWidth=l;g.globalAlpha=alpha;g.strokeStyle=col;g.beginPath();g.ellipse(x,y,w*f,h*f,0,0,TAU);g.stroke()
+   }
+   for(let i=0;i<144;i++){
+     const t=TAU*i/144+.08*yaw,u=cos(t),v=sin(t),k=i%6===0?5:2;
+     line(x+w*u,y+h*v,x+(w+k)*u,y+(h+k)*v,'#9bffdd',1,i%6===0?.66:.27)
+   }
+   g.restore()
+ }
+ function skyLink(e,time,hot,alpha,compact){
+   const a=e.a,p=project(...a.surface);
+   let dx=p.x-a.x,dy=p.y-a.y,L=hypot(dx,dy);
+   // 接近端视角时保留接点，避免因投影重叠而完全失去交互。
+   if(L<a.r+11){
+     const k=Math.atan2(dy,dx);
+     dx=cos(k)*(a.r+12);dy=sin(k)*(a.r+12);
+     p.x=a.x+dx;p.y=a.y+dy;L=hypot(dx,dy)
+   }
+   const u=a.x+a.r*dx/L,v=a.y+a.r*dy/L,x=p.x,y=p.y;
+   const col=colors.win;
+   e.pin={x,y};capHits.push({x,y,e,rad:compact&&!hot?3:11});
+   segments.push({u,v,x,y,e});
+   if(!compact||hot)line(u,v,x,y,col,hot?11:7,alpha*.14);
+   line(u,v,x,y,col,hot?2.7:compact?.62:1.75,alpha);
+   g.save();g.globalAlpha=alpha;
+   if(!compact||hot){
+     let t=(time*.00028+e.i*.23)%1;
+     let tx=mix(u,x,t),ty=mix(v,y,t);glow(g,tx,ty,10,col);
+     circle(g,tx,ty,2,'#faffcc');glow(g,x,y,hot?32:22,col,1);
+     circle(g,x,y,hot?12:8.5,null,col+'77',1);
+     circle(g,x,y,hot?7:5,'#0a2826',col,1.7);circle(g,x,y,2.5,col);
+     if(hot){
+       // 沿接点所在的纬圈点亮一小段，而非把前方接点的光晕移到最外缘。
+       const w=rx*scale,h=ry*scale,t0=Math.atan2((y-cy-py)/h,(x-cx-px)/w);
+       const ring=max(.13,sqrt(max(0,1-p.d*p.d)));
+       const spread=min(.68,(.06+e.services.length*.034)/ring);
+       const ox=x-w*ring*cos(t0),oy=y-h*ring*sin(t0);
+       g.strokeStyle=col;g.lineWidth=2.2;g.beginPath();
+       g.ellipse(ox,oy,w*ring,h*ring,0,t0-spread,t0+spread);g.stroke();
+       for(let j=0;j<e.services.length;j++){
+         const t=t0+spread*(2*(j+.5)/e.services.length-1);
+         circle(g,ox+(w*ring+11)*cos(t),oy+(h*ring+11)*sin(t),3,col)
+       }
+     }
+   }else circle(g,x,y,1.45,col);
+   g.restore()
+ }
  function resize(){
    W=innerWidth;H=innerHeight;D=min(2,devicePixelRatio||1);
    canvas.width=W*D;canvas.height=H*D;g.setTransform(D,0,0,D,0,0);
-   cx=W/2;cy=H*.5-6;rx=W*.418;ry=max(75,(H-(H<=490?132:220))*.48);unit=min(rx*.84,ry);
+   dimensions();
    bg=layer(canvas.width,canvas.height);let c=bg.getContext('2d');c.scale(D,D);
    c.fillStyle='#030814';c.fillRect(0,0,W,H);
    for(let [x,y,k,col] of [[.5,.5,.72,'#0c2e48'],[.21,.34,.37,'#083457'],[.78,.66,.44,'#231f54']])
@@ -75,8 +206,8 @@ function texture(){
    if(n>200){t=(i%4)*PI/2+r*4.8+.24*sin(i*87.4)+.26*cos(i*21.3);z*=.23;}
    return [r*cos(t),r*sin(t),z]
  }
- function load(spheres,connections,serviceSet=new Set()){
-   ix.clear();hover=null;
+ function load(spheres,connections,serviceSet=new Set(),asSky=true){
+   dome=asSky;dimensions();skyTitle.hidden=!dome;ix.clear();hover=null;capHits=[];
    let n=spheres.length;
    nodes=spheres.map((s,i)=>{
     const node={s,i,win:serviceSet.has(s),xyz:position(i,n),edges:[],tone:s.placeholder?10:i%10};
@@ -89,9 +220,10 @@ function texture(){
      a.edges.push(line);if(b)b.edges.push(line);
      return line
    });
-   if(serviceSet.size)arrangeServices();
+   if(dome)arrangeDome();else if(serviceSet.size)arrangeServices();
    for(let a of nodes){
-     const pending=a.edges.filter(e=>!e.b);
+     a.hasSky=a.edges.some(e=>e.sky);
+     const pending=a.edges.filter(e=>!e.b&&!e.sky);
      pending.forEach((e,i)=>{e.slot=i;e.total=pending.length});
    }
    home()
@@ -131,18 +263,18 @@ function texture(){
    g.restore()
  }
  function home(){
-   yaw=pitch=px=py=0;scale=1;focus=null;spin=pan=false;dirty=true;state()
+   yaw=pitch=px=py=0;scale=1;focus=activeSky=markedService=null;spin=pan=false;dirty=true;state()
  }
  function state(){callbacks.state(Math.round(scale*100),spin,pan)}
  function project(x,y,z){
-   const a=x*cs+z*ss,b=z*cs-x*ss,d=y*sp+b*cp,k=scale*4/(4-d);
+   const a=x*cs+z*ss,b=z*cs-x*ss,d=y*sp+b*cp,k=dome?scale:scale*4/(4-d);
    return {x:cx+px+rx*a*k,y:cy+py+ry*(y*cp-b*sp)*k,d,k}
  }
  let cs,ss,cp,sp;
  function locate(id){
    const a=ix.get(id);if(!a)return;
    home();focus=a;scale=clip(sqrt(nodes.length)*.47,1.24,45);
-   const [x,y,z]=a.xyz,k=scale*4/(4-z);px=-rx*x*k;py=-ry*y*k;state()
+   const [x,y,z]=a.xyz,k=dome?scale:scale*4/(4-z);px=-rx*x*k;py=-ry*y*k;state()
  }
  function line(x,y,u,v,col,w,opacity,dash=[]){
    g.globalAlpha=opacity;g.strokeStyle=col;g.lineWidth=w;g.beginPath();
@@ -162,12 +294,13 @@ function texture(){
  }
  function render(time){
    cs=cos(yaw);ss=sin(yaw);cp=cos(pitch);sp=sin(pitch);
-   g.globalAlpha=1;g.drawImage(bg,0,0,W,H);grid();
-   let n=nodes.length,lit=hover?.s?hover:focus;
+   g.globalAlpha=1;g.drawImage(bg,0,0,W,H);if(dome)atmosphere();else grid();
+   let n=nodes.length,lit=hover?.s?hover:hover?.sky?hover.a:activeSky?.a||focus;
    let neighbors=new Set();
    if(lit)for(let e of lit.edges){neighbors.add(e.a);neighbors.add(e.b)}
    let baseR=n<11?min(unit*.126,rx*.096):n<=18?min(unit*.116,rx*.085):unit*.58/sqrt(n);
-   visible=[];segments=[];
+   if(dome)baseR=min(baseR,unit*.094,rx*.068);
+   visible=[];segments=[];capHits=[];
    for(let a of nodes){
      Object.assign(a,project(...a.xyz));
      let r=baseR;
@@ -182,12 +315,19 @@ function texture(){
    const compact=n>200,marks=[];
    for(let e of edges){
      let {a,b,type}=e,hot=hover===e||lit&&(lit===a||lit===b);
+     if(e.sky){
+       const relevant=markedService&&e.services.some(s=>s.target===markedService);
+       if(a.in||scale>1)skyLink(e,time,hot||relevant,hot||relevant?1:lit||markedService ? .17 : compact ? .26 : .98,compact);
+       continue
+     }
      if(!a.in&&!b?.in)continue;
      const col=colors[type];
      let x=b?.x,y=b?.y;
      if(!b){
        // 各端点采用不同的纵深。下方预留组件名区域。
-       const t=1.5*PI+4.25*((e.slot+.5)/e.total-.5)+.16*sin(yaw);
+       const outward=dome&&a.hasSky;
+       let t=(outward?Math.atan2(-a.xyz[1],-a.xyz[0]):1.5*PI)+(outward?4.8:4.25)*((e.slot+.5)/e.total-.5)+.16*sin(yaw);
+       if(dome&&a.xyz[1]>.32&&outward)t=Math.atan2(-a.xyz[1],-a.xyz[0])+3.95*((e.slot+.5)/e.total-.5);
        let vx=cos(t),vy=sin(t),vz=.5*sin(t*3+e.i);
        const tx=vx*cs+vz*ss,ty=vy*cp-(vz*cs-vx*ss)*sp;
        const f=max(a.r+5,a.r*(1.74+.43*((e.i*7)%13)/13))/max(.001,hypot(tx,ty));
@@ -198,7 +338,7 @@ function texture(){
      dx/=L;dy/=L;
      let u=a.x+a.r*dx,v=a.y+a.r*dy;
      x-=dx*(b?.r||0);y-=dy*(b?.r||0);
-     let alpha=hot?1:lit?.14:type==='win'?n>150?.24:.93:compact?.12:n>40?.33:.76;
+     let alpha=hot?1:(lit||markedService)?.14:type==='win'?n>150?.24:.93:compact?.12:n>40?.33:.76;
      if(!compact||hot)line(u,v,x,y,col,hot?9:5,alpha*.09);
      line(u,v,x,y,col,hot?2.4:compact?.6:type==='win'?1.85:1.35,alpha,type==='verified'||type==='win'?[]:[5,5]);
      segments.push({u,v,x,y,e});
@@ -219,7 +359,9 @@ function texture(){
    }
    for(let a of visible){
     let {x,y,r,tone}=a,hot=a===lit||hover?.a===a||hover?.b===a;
-    g.globalAlpha=lit&&!hot&&!neighbors.has(a)?.4:1;
+    const emphasized=markedService&&a.edges.some(e=>e.sky&&e.services.some(s=>s.target===markedService));
+    g.globalAlpha=emphasized?1:markedService||lit&&!hot&&!neighbors.has(a)?.36:1;
+    if(emphasized)circle(g,x,y,r+4,null,colors.win,1.75);
     if(a.win)drawService(x,y,r);else g.drawImage(r<10?dots[tone]:skins[tone],x-r*1.25,y-r*1.25,r*2.5,r*2.5);
     if(hot)circle(g,x,y,r+5,null,a.win?colors.win:'#9bfff4',1.4);
    }
@@ -231,6 +373,7 @@ function texture(){
    const boxes=[],top=H<490?70:W<760?89:101,bottom=H-(H<490?50:86);
    function put(x,y,w,h,draw){
      x=clip(x,w/2+4,W-w/2-4);y=clip(y,top+h/2,bottom-h/2);
+     if(capHits.some(p=>abs(p.x-x)<w/2+9&&abs(p.y-y)<h/2+9))return false;
      if(boxes.some(b=>abs(b.x-x)<(w+b.w)/2+3&&abs(b.y-y)<(h+b.h)/2+2))return false;
      if(items.length<110&&items.some(p=>hypot(max(abs(p.x-x)-w/2,0),max(abs(p.y-y)-h/2,0))<p.r+1))return false;
      boxes.push({x,y,w,h});
@@ -249,6 +392,18 @@ function texture(){
      }
      let w=clip(g.measureText(name).width+12,44,limit),h=sub?41:22;
      let opts=[[x,y+r+h/2+5],[x,y-r-h/2-5],[x+r+w/2+5,y],[x-r-w/2-5,y]];
+     if(dome&&nodes.length<=24){
+       const cost=([u,v])=>{
+         let n=0;
+         for(const s of segments){
+           const dx=s.x-s.u,dy=s.y-s.v;
+           const t=clip(((u-s.u)*dx+(v-s.v)*dy)/(dx*dx+dy*dy||1));
+           if(abs(s.u+dx*t-u)<w/2+3&&abs(s.v+dy*t-v)<h/2+3)n+=s.e.sky?8:1
+         }
+         return n
+       };
+       opts.sort((a,b)=>cost(a)-cost(b))
+     }
      for(let [u,v] of opts)if(put(u,v,w,h,(u,v,w)=>{
        g.font=font;g.fillStyle=a.win?colors.win:s.placeholder?'#92a3ba':'#f0f7ff';g.fillText(name,u,v-(sub?8:0),w-9);
        if(sub){g.font='12px "Microsoft YaHei",sans-serif';g.fillStyle='#aac6dc';g.fillText(s.name,u,v+10,w-8)}
@@ -261,6 +416,7 @@ function texture(){
    }
  }
  function hit(x,y){
+  for(const p of capHits)if(hypot(x-p.x,y-p.y)<p.rad)return p.e;
   for(let i=visible.length-1;i>=0;i--){
     let a=visible[i];if(hypot(x-a.x,y-a.y)<max(5,a.r+2))return a
   }
@@ -270,6 +426,7 @@ function texture(){
     let d=hypot(x-s.u-t*dx,y-s.v-t*dy);
     if(d<dist){dist=d;found=s.e}
   }
+  if(!found&&dome&&abs(hypot((x-cx-px)/(rx*scale),(y-cy-py)/(ry*scale))-1)*min(rx,ry)*scale<6)return {skyShell:true};
   return found
  }
  function zoom(k,x=cx,y=cy){
@@ -287,6 +444,7 @@ function texture(){
      let dx=x-drag.x,dy=y-drag.y;
      if(hypot(dx,dy)>4)drag.moved=true;
      if(!drag.moved)return;
+     if(activeSky)callbacks.blur();
      if(drag.pan){px=drag.px+dx;py=drag.py+dy}
      else{yaw=drag.yaw+dx*.008/Math.sqrt(scale);pitch=drag.pitch-dy*.008/Math.sqrt(scale)}
    }else{
@@ -297,13 +455,13 @@ function texture(){
  canvas.onpointerup=e=>{
    if(drag&&!drag.moved){
     let h=hit(e.clientX,e.clientY);
-    if(h)callbacks.click(h);else{focus=null;callbacks.blur()}
+    if(h)callbacks.click(h);else{focus=null;markedService=null;callbacks.blur()}
    }
    drag=null;dirty=true
  };
  canvas.onpointercancel=()=>drag=null;
  canvas.onpointerleave=()=>{hover=null;callbacks.tip(null);dirty=true};
- canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clip(e.deltaY,-250,250)*.00145),e.clientX,e.clientY);hover=null;callbacks.tip(null) };
+ canvas.onwheel=e=>{e.preventDefault();if(activeSky)callbacks.blur();zoom(Math.exp(-clip(e.deltaY,-250,250)*.00145),e.clientX,e.clientY);hover=null;callbacks.tip(null) };
  let prev=0;
  function tick(time){
    requestAnimationFrame(tick);
@@ -314,5 +472,5 @@ function texture(){
    }
  }
  resize();window.addEventListener('resize',resize);requestAnimationFrame(tick);
- return {home,load,locate,zoom,resetZoom(){zoom(1/scale)},spin(){spin=!spin;state()},pan(){pan=!pan;state()},pause(flag){hidden=flag;dirty=true}}
+ return {home,load,locate,zoom,selectSky(e){activeSky=e;markedService=null;dirty=true},highlightService(id){home();markedService=id;dirty=true},resetZoom(){zoom(1/scale)},spin(){spin=!spin;state()},pan(){pan=!pan;state()},pause(flag){hidden=flag;dirty=true}}
 }
