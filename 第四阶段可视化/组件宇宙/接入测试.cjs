@@ -81,3 +81,18 @@ const lookupService=new Map(api.services.map(s=>[s.id,s.category]));
 assert.deepEqual(api.records.map(r=>lookupService.get(r.target)||r.status),['memory','windows','registry','files','missing','missing','missing','gap','missing']);
 assert.equal(sample.ports[0].status,undefined);
 console.log('4 个 Win 服务球、10 组服务连线、总量守恒、通用接口排除、指定目标及缺口保护通过。');
+const domeGroups=Spheres.skyConnections(serviceLines);
+const trunks=domeGroups.filter(g=>g.sky);
+assert.equal(domeGroups.length,65);
+assert.equal(trunks.length,5);
+assert.equal(new Set(trunks.map(x=>x.source)).size,5);
+assert.equal(trunks.reduce((n,g)=>n+g.records.length,0),943);
+assert.equal(trunks.reduce((n,g)=>n+g.services.length,0),10);
+assert.deepEqual(new Set(domeGroups.flatMap(g=>g.records)),new Set(graph.records));
+assert.deepEqual(Spheres.skyConnections(pairs),pairs);
+assert.equal(serviceLines.length,70);
+for(const g of trunks){
+ assert(g.services.every(e=>e.source===g.source&&e.type==='win'));
+ assert(g.records.every(r=>r.source===g.source&&g.services.some(e=>e.target===r.target)));
+}
+console.log('天球 5 个接点覆盖 10 组服务连接，943 条记录的目标与原文均未改变。');

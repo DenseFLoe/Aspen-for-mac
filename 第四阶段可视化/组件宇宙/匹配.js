@@ -260,7 +260,23 @@
     const services=Object.keys(serviceTypes).filter(k=>nodes.has(k)).map(k=>nodes.get(k));
     return {services,records,all:[...balls,...services]};
   }
-  const API = Object.freeze({parse,validate,match,connections,perspective,windows});
+  // 只折叠显示层。每条记录仍然指向自己的服务，原始数据和组件透视保持不变。
+  function skyConnections(groups){
+    const result=[], sky=new Map();
+    for(const g of groups){
+      if(g.type!=='win'){result.push(g);continue}
+      if(!sky.has(g.source)){
+        const trunk={source:g.source,target:null,sky:true,type:'win',services:[],records:[],forward:0,reverse:0};
+        sky.set(g.source,trunk);result.push(trunk);
+      }
+      const trunk=sky.get(g.source);
+      trunk.services.push(g);
+      for(const r of g.records)trunk.records.push(r);
+      trunk.forward+=g.records.length;
+    }
+    return result;
+  }
+  const API = Object.freeze({parse,validate,match,connections,perspective,windows,skyConnections});
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Spheres = API;
 })(globalThis);
