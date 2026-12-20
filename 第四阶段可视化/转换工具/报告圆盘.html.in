@@ -33,13 +33,21 @@ summary{cursor:pointer;color:#c6d8e9}details{border-top:1px solid #253846;paddin
 #map .route:is(:hover,:focus,.selected) .track{stroke-width:3}
 #map .box:is(:hover,:focus,.selected) rect{stroke:#72ebd7;fill:#10323b}
 #map .dot{stroke-width:4;stroke-linecap:round;stroke-dasharray:.4 104;animation:travel 3.2s linear infinite;pointer-events:none}
+@keyframes hop{0%{opacity:0;stroke-dashoffset:0}2%{opacity:1}27%{opacity:1;stroke-dashoffset:-100}28%,100%{opacity:0;stroke-dashoffset:-100}}
 @keyframes travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
 #map.pause .dot{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){#map .dot{animation-play-state:paused}#map.play .dot{animation-play-state:running}}
 #boundary,#peers,#tools,#quick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 #boundary:empty,#quick:empty{display:none}
 #peers button{border-style:dashed;color:#a9d9ff;text-align:left}
-#direction{font-size:13px;color:#9cd4ff;margin:6px 0}
+#direction,#filePaths p{font-size:14px;color:#d9ebff;margin:7px 0 10px;line-height:1.6}
+#direction{font-weight:600;font-size:15px}
+#filePaths p,#direction{background:#12243a;padding:9px 10px;border-radius:8px}
+#filePaths b,#direction b{color:#ffd092;font-weight:600}
+#trail{color:#ffd092;font-size:14px}
+#pathNote{color:#bdd4e7}
+#map .selected circle{stroke-width:2.6}
+#map .box.fade{opacity:.22}
 #incoming,#stats,#foot{font-size:12px;color:#a7bed2;margin:8px 0}
 #sceneTitle,#title{font-size:17px;color:#86ecdc}
 #intro,#targetText{margin:12px 0;border-left:2px solid #f3b771;padding-left:12px}
@@ -51,7 +59,7 @@ summary{cursor:pointer;color:#c6d8e9}details{border-top:1px solid #253846;paddin
 </style>
 <main>
 <article>
-<header><div><em>第 4 阶段　/　自动初稿</em>　<strong>交互全景</strong></div>
+<header><div><em>第 4 阶段　/　自动初稿</em>　<strong id="trail">交互全景</strong></div>
 <div><button id="reset">显示全部连线</button> <button id="pause">暂停动画</button></div></header>
 <div id="stage">
 <svg id="map" role="group" aria-label="组件与外部的输入、输出和调用关系" xmlns="http://www.w3.org/2000/svg">
@@ -67,13 +75,14 @@ summary{cursor:pointer;color:#c6d8e9}details{border-top:1px solid #253846;paddin
 </article>
 <aside id="side">
 <div id="summaryBox"><h1 id="title"></h1><div id="stats"></div>
-<div id="overview"><div id="intro"></div><div class="hint">点连线或球看调用细节。点圆盘空白处恢复全景。</div></div>
+<div id="overview"><div id="filePaths"></div><div id="intro"></div><div class="hint">点连线或球看调用细节。点圆盘空白处恢复全景。</div></div>
 <div id="detail" hidden>
-<h2 id="sceneTitle"></h2><div id="direction"></div><div id="quick"></div>
+<h2 id="sceneTitle"></h2><div id="direction" aria-live="polite"></div><p id="pathNote"></p>
+<details id="technical"><summary>查看调用细节</summary><div id="quick"></div>
 <label id="functionPicker">代表函数<select id="fn"></select></label>
 <label id="callPicker">调用位置<select id="call"></select></label>
 <section id="info" aria-live="polite"></section>
-<div id="targetText"></div><div id="foot"></div>
+<div id="targetText"></div><div id="foot"></div></details>
 </div></div>
 <div id="boundary"></div>
 <div id="incoming"></div>
@@ -153,7 +162,8 @@ function activate(p,name,fn){
 }
 function arrow(p,start,end,color,dash=false,curve=0){
  const [x,y]=start,[u,w]=end,dx=Math.sign(u-x),dy=Math.sign(w-y);
- const d=dx?'M'+x+' '+y+' C'+(x+dx*85)+' '+(y+curve)+' '+(u-dx*85)+' '+(w+curve)+' '+u+' '+w :
+ const bend=Math.min(85,Math.abs(u-x)/3);
+ const d=dx?'M'+x+' '+y+' C'+(x+dx*bend)+' '+(y+curve)+' '+(u-dx*bend)+' '+(w+curve)+' '+u+' '+w :
    'M'+x+' '+y+' L'+u+' '+w;
  const line={d,stroke:color,'stroke-width':2,fill:'none',class:'track'};
  if(dash)line['stroke-dasharray']='6 5';
@@ -162,7 +172,8 @@ function arrow(p,start,end,color,dash=false,curve=0){
  svg(p,'polygon',{points:tri.map(q=>q.join(',')).join(' '),fill:color});
  const dot=svg(p,'path',{d,stroke:color,fill:'none',pathLength:100,class:'dot'});
  dot.style.animationDelay=(-(x+y)%29/10)+'s';
- svg(p,'path',{d,stroke:'transparent','stroke-width':20,fill:'none'})
+ svg(p,'path',{d,stroke:'transparent','stroke-width':20,fill:'none'});
+ return dot
 }
 function plan(){
  const rows=[],seen=new Set();
@@ -171,7 +182,13 @@ function plan(){
   for(const edge of [row.left,row.right].filter(Boolean)){
    const hit=positions.get(edge.at);
    if(!hit||edge.reply&&hit.a.flow!=='return')throw Error('交互依据不符 '+edge.at);
-   if(!edge.file)seen.add(hit.g)
+   if(edge.file){
+    const path=positions.get(edge.pathAt);
+    if(edge.via!=='file'||hit.g.id!==edge.via||!['input','output'].includes(edge.direction)
+      ||!edge.operations?.includes(edge.at)||!edge.operations.every(at=>positions.get(at)?.g===hit.g)
+      ||path?.g.id!=='forms')throw Error('文件或路径的中间服务缺少依据 '+edge.at);
+   }
+   seen.add(hit.g)
   }
   rows.push(row)
  }
@@ -194,11 +211,54 @@ function plan(){
  return rows
 }
 const rows=plan();
+// 一个文件交互只画一条经过服务的路径。文件、服务、步骤和两段连线共用选中状态。
+function drawTransfer(spec,g,index,side,y){
+ const read=spec.direction==='input',dir=side==='left'?-1:1;
+ const fileX=500+dir*452,viaX=500+dir*334,boxX=500+dir*136;
+ const color=read?blue:mint;
+ const p=svg(get('routes'),'g',{class:'route'});
+ const edge={p,g,index,spec,title:g.name,side};
+ routes.push(edge);
+ const title=transferName(edge);
+ activate(p,title,()=>switchGroup(g,spec.at,index));
+ svg(p,'title',{},title);
+ svg(p,'rect',{x:Math.min(fileX,boxX)-1,y:y-45,width:Math.abs(boxX-fileX)+2,height:88,fill:'transparent'});
+ const filePort=[fileX-dir*25,y],outerPort=[viaX+dir*25,y];
+ const callX=viaX-dir*Math.sqrt(625-144);
+ function segment(a,b,tint,order){
+  const dot=arrow(p,a,b,tint);
+  dot.style.animationName='hop';
+  dot.style.animationDelay=(order*.9)+'s'
+ }
+ if(read){
+  segment([boxX,y-12],[callX,y-12],gold,0);
+  segment(filePort,outerPort,blue,1);
+  segment([callX,y+12],[boxX,y+12],blue,2);
+  label(p,(viaX+boxX)/2,y-22,spec.request,'edgeLabel',gold);
+  label(p,(viaX+boxX)/2,y+34,spec.label,'edgeLabel',blue)
+ }else{
+  segment([boxX,y],[viaX-dir*25,y],mint,0);
+  segment(outerPort,filePort,mint,1);
+  label(p,(viaX+boxX)/2,y-11,spec.request,'edgeLabel',mint)
+ }
+ label(p,(fileX+viaX)/2,y-11,read?'读':'写','edgeLabel',color);
+ svg(p,'circle',{cx:fileX,cy:y,r:25,fill:'#123b42',stroke:mint,'stroke-width':1.6});
+ label(p,fileX,y+6,read?'入':'出','action',mint);
+ label(p,fileX,y-34,spec.file,'caption','#89e5d5');
+ svg(p,'circle',{cx:viaX,cy:y,r:25,fill:'url(#amber)',stroke:gold,'stroke-width':1.6});
+ label(p,viaX,y-34,g.name,'caption','#ffcf89');
+ label(p,viaX,y+43,'System.IO','note','#ffcf89')
+}
+function transferName(edge){
+ const {spec,g}=edge;
+ return (spec.direction==='input'?[spec.file,g.name,'转换器']:['转换器',g.name,spec.file]).join(' → ')
+}
 function drawEdge(row,index,side,y){
  const spec=row[side],hit=positions.get(spec.at),g=hit?.g;
- const input=spec.incoming||spec.direction==='input',output=spec.direction==='output';
- const title=spec.file||spec.incoming?.name||spec.misc?.name||g.name;
- const pending=!!g&&isPending(g),service=!!g&&!spec.file&&!peers.includes(g);
+ if(spec.file)return drawTransfer(spec,g,index,side,y);
+ const input=spec.incoming;
+ const title=spec.incoming?.name||spec.misc?.name||g.name;
+ const pending=!!g&&isPending(g),service=!!g&&!peers.includes(g);
  const p=svg(get('routes'),'g',{class:'route'}),dir=side==='left'?-1:1;
  const cx=500+dir*415,x=500+dir*136,mid=500+dir*263;
  const pair=!!spec.reply,off=pair?12:0,end=cx-dir*Math.sqrt(25*25-off*off);
@@ -207,7 +267,7 @@ function drawEdge(row,index,side,y){
  activate(p,title+' · '+spec.label,tap);
  svg(p,'title',{},title+' · '+spec.label+(spec.reply?' / '+spec.reply:''));
  svg(p,'rect',{x:Math.min(cx,x)-6,y:y-34,width:Math.abs(cx-x)+12,height:68,fill:'transparent'});
- const color=input?blue:output?mint:gold;
+ const color=input?blue:gold;
  const from=[x,y-off],to=[end,y-off];
  arrow(p,input?to:from,input?from:to,color,pending,pair?-6:0);
  label(p,mid,y-off-11,spec.label,'edgeLabel',color);
@@ -215,19 +275,20 @@ function drawEdge(row,index,side,y){
   arrow(p,[end,y+off],[x,y+off],mint,pending,6);
   label(p,mid,y+off+23,spec.reply,'edgeLabel',mint)
  }
- const circle={cx,cy:y,r:25,fill:pending?'#14283c':service?'url(#amber)':spec.file?'#123b42':'url(#teal)',stroke:pending?blue:service?'#ffbc68':mint,'stroke-width':1.6};
+ const circle={cx,cy:y,r:25,fill:pending?'#14283c':service?'url(#amber)':'url(#teal)',stroke:pending?blue:service?'#ffbc68':mint,'stroke-width':1.6};
  if(pending)circle['stroke-dasharray']='5 4';
  if(spec.misc){circle.fill='#263950';circle.stroke='#9cb2cb'}
  svg(p,'circle',circle);
  if(spec.misc)label(p,cx,y+4,'···','action',blue);
- if(pending||spec.file)label(p,cx,y+6,pending?'?':input?'入':'出','action',pending?blue:mint);
+ if(pending)label(p,cx,y+6,'?','action',blue);
  label(p,cx,y-34,short(title,16),'caption',service?'#ffd195':pending?'#a7cfff':'#89e5d5')
 }
+function routesWithFiles(){return rows.some(r=>r.left?.file||r.right?.file)}
 function draw(){
  const h=Math.max(710,rows.length*108+62),cy=h/2;
  map.setAttribute('viewBox','0 0 1000 '+h);
  if(h>780){map.style.minHeight=h*.85+'px';get('stage').style.alignItems='flex-start'}
- svg(get('ring'),'ellipse',{cx:500,cy,rx:342,ry:cy-10,fill:'#102034',stroke:'#388d88','stroke-width':1.6});
+ svg(get('ring'),'ellipse',{cx:500,cy,rx:routesWithFiles()?300:342,ry:cy-10,fill:'#102034',stroke:'#388d88','stroke-width':1.6});
  const gap=108,start=cy-gap*(rows.length-1)/2;
  rows.forEach((row,i)=>{
   const y=start+i*gap;
@@ -258,10 +319,11 @@ let rowIndex=-1;
 function showPanel(){
  get('overview').hidden=true;get('detail').hidden=false;
  get('side').scrollTop=0;
- if(matchMedia('(max-width:900px)').matches)get('side').scrollIntoView({block:'start'})
+ get('technical').open=false;
+ get('pathNote').textContent='';
 }
 function overview(){
- selected=null;rowIndex=-1;
+ selected=null;rowIndex=-1;set('trail','交互全景');
  get('overview').hidden=false;get('detail').hidden=true;
  for(const [b] of controls)b.setAttribute('aria-pressed','false');
  for(const b of get('boundary').children)b.setAttribute('aria-pressed','false');
@@ -294,13 +356,25 @@ if(v.overview?.length&&remaining.length){
 function render(){
  const a=points[+calls.value],f=selected?null:v.functions[+menu.value];
  const g=positions.get(a?.at)?.g||selected;
- const same=a&&routes.find(e=>e.spec.at===a.at);
- const active=same||routes.find(e=>e.g===g&&e.index===rowIndex)||routes.find(e=>e.g===g);
+ const same=a&&routes.find(e=>e.spec.at===a.at||e.spec.operations?.includes(a.at));
+ const active=same||routes.find(e=>e.g===g&&!e.spec.file&&e.index===rowIndex)||routes.find(e=>e.g===g&&!e.spec.file);
  rowIndex=active?.index??-1;
  light(rowIndex,g);
  const peer=g&&peers.includes(g),info=get('info'),text=get('targetText');
- set('sceneTitle',a?.adapt?a.caller:(f?.name||g?.name||'调用明细'));
- set('direction',a?.internal?'组件内部':a?data.name+' → '+(g?.name||a.owner)+(peer?'　·　'+identity(g):''):'当前函数没有调用样例');
+ const transfer=active?.spec.file;
+ const reading=active?.spec.direction==='input';
+ const service=g?.name||a?.owner;
+ const source=positions.get(active?.spec.pathAt)?.g;
+ const title=transfer?(reading?'读入文件':'输出文件'):(service||f?.name||'调用明细');
+ set('sceneTitle',title);
+ set('trail',transfer?transferName(active):a?.internal?'组件内部':service?'通过 '+short(service,32):'交互全景');
+ if(transfer){
+  pathText(get('direction'),active);
+  set('pathNote',(reading?source.name+' 取得文件路径。':source.name+' 可另选输出目录。')+'实际读写交给 '+service+'（System.IO）。')
+ }else{
+  set('direction',a?.internal?'组件内部':a?data.name+' → '+service:'当前函数没有调用样例');
+  get('pathNote').textContent=peer?identity(g):g?.id==='forms'&&v.overview?.length?'窗口负责选择文件或目录。读写内容由文件与数据流服务完成。':a?.task||f?.meaning||''
+ }
  for(const id of ['quick','boundary'])for(const b of get(id).children)b.setAttribute('aria-pressed',String(b.dataset.at===a?.at));
  info.replaceChildren();text.replaceChildren();
  if(a){
@@ -332,9 +406,15 @@ function switchGroup(service,at,index=-1){
 }
 get('reset').onclick=overview;get('ring').onclick=overview;
 map.onclick=e=>{if(e.target===map)overview()};
-field(get('intro'),v.overview?.length?'从输入到输出':'外部交互',v.overview?.length?
- '读入 .bspf 模型，转换后写出 .bkp 备份。打开结果由系统按文件关联处理。':'图中按调用目标分组。没有证据连接的步骤不表示执行顺序。');
-if(v.overview?.length)field(get('intro'),'移植到 Mac 时优先核对','文件选择、覆盖和写入，辅助库的查找与调用，窗口和鼠标指针。两个同名辅助库的版本尚未确认。');
+function pathText(el,edge){
+ const {spec,g}=edge,read=spec.direction==='input';
+ el.replaceChildren(node('span',(read?spec.file:'转换器')+' → '),node('b',g.name),node('span',' → '+(read?'转换器':spec.file)))
+}
+for(const edge of routes.filter(r=>r.spec.file)){
+ const p=node('p','');pathText(p,edge);get('filePaths').append(p)
+}
+if(routesWithFiles())field(get('intro'),'选择路径 · 窗体控件','窗口让用户选择源文件，也可另选输出目录。文件内容由 System.IO 读写。');
+else field(get('intro'),'外部交互','图中按调用目标分组。没有证据连接的步骤不表示执行顺序。');
 for(const g of groups){
  const i=peers.indexOf(g),b=node('button',g.name+' · '+g.count+(i<0?'':' 处 · '+identity(g)));
  if(i>=0&&!isPending(g))b.style.borderStyle='solid';
