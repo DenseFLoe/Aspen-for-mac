@@ -60,6 +60,7 @@ def classify(base,service,rows,calls,answers):
     win=defaultdict(list)
     peers=defaultdict(list)
     other=defaultdict(Counter)
+    other_refs=defaultdict(list)
     targets={x['name'] for x in base['links']}
     keys=[r['行键'] for r in rows]
     check(len(set(keys))==len(keys),'外部调用行键重复')
@@ -73,6 +74,7 @@ def classify(base,service,rows,calls,answers):
         sid=service(owner,api)
         if not sid and owner not in targets:
             other[owner][api]+=1
+            other_refs[owner].append(dict(at=at,task=answers.get(at,{}).get('调用目的',''),caller=r['方法'],target=api))
             continue
         bucket=win[sid] if sid else peers[owner]
         if at in curated:
@@ -92,39 +94,141 @@ def classify(base,service,rows,calls,answers):
     check(not curated,'有摘要未对应到底表记录')
     check({k:len(v) for k,v in win.items()}=={w['id']:w['count'] for w in base['windows']},'服务汇总不一致')
     check({k:len(v) for k,v in peers.items()}=={w['name']:w['count'] for w in base['links']},'组件汇总不一致')
-    rest=[dict(name=k or '声明方未定',count=sum(v.values()),targets=sorted(v.items())) for k,v in sorted(other.items())]
+    rest=[dict(name=k or '声明方未定',count=sum(v.values()),targets=sorted(v.items()),records=other_refs[k]) for k,v in sorted(other.items())]
     check(sum(x['count'] for x in base['windows']+base['links']+rest)==len(rows),'外部调用未完整分组')
     for group in list(win.values())+list(peers.values()):
         group.sort(key=lambda x:'adapt' not in x)
     return win,[dict(**l,samples=peers[l['name']]) for l in base['links']],rest
 
-def overview(base):
-    """确有依据的业务步骤按冻结版本编排。其他组件由模板按交互分组，不推断执行顺序。"""
-    if (base['sha256'],base['reportSha256'])!=(CONVERTER,REPORT):return []
-    examples=converter_examples()
-    def link(n,label,reply=''):
-        at=f'A001-{n:06d}'
-        check(not reply or examples[at]['flow']=='return','返回线缺少依据 '+at)
-        return dict(at=at,label=label,reply=reply)
-    def transfer(name,direction,label,request,operations,path):
-        keys=[f'A001-{n:06d}' for n in operations]
-        path_at=f'A001-{path:06d}'
-        check(all(examples[k]['service']=='file' for k in keys),'文件流向缺少读写依据')
-        check(examples[path_at]['service']=='forms','路径来源不符')
-        return dict(at=keys[0],via='file',file=name,direction=direction,label=label,
-                    request=request,operations=keys,pathAt=path_at)
-    return [
-        dict(title='准备辅助库',note='查询位置并请求加载',left=link(6664,'查安装配置','安装目录'),
-             right=link(6714,'加载 attpsr.dll','句柄未检查')),
-        dict(title='界面与文件选择',note='选择源文件，可另选输出目录',left=link(6802,'显示选择窗口','确认后取得路径'),
-             right=link(271,'设置启动界面')),
-        dict(title='读取模型',note='接收源文件内容',after='next',
-             left=transfer('.bspf','input','模型内容','按路径读取',[8592,8602],6802)),
-        dict(title='转换模型数据',note='按条件查询填料信息',left=link(58516,'按代码查询','状态与写回参数'),
-             right=link(12212,'切换等待指针'),after='next'),
-        dict(title='写出备份',note='交出目标路径与备份数据',after='next',
-             right=transfer('.bkp','output','写入备份','路径和内容',[19816,19796,10288,10304,12620],7148)),
-        dict(title='打开结果（可选）',note='实际接收程序待确认',right=link(7642,'按文件关联打开','返回值未使用'),after='optional')]
+def converter_story():
+    """已核对的步骤只绑定该原件和冻结版本；支线引用调用行，不伪装成附加主步骤。"""
+    def key(n):return f'A001-{n:06d}'
+    def edge(n,group,name,icon,action,reply='',reply_at=None,**kw):
+        return dict(at=key(n),group=group,name=name,icon=icon,action=action,reply=reply,
+                    replyAt=key(reply_at or n) if reply else '',**kw)
+    def row(title,note,chain,extra,refs,**kw):
+        return dict(title=title,note=note,chain=chain,extra=extra,refs=[key(n) for n in refs],**kw)
+    return dict(ordered=True,heading='模型文件转换',subtitle='.bspf → .bkp',
+        title='从原模型到备份',chain='原模型 .bspf → 系统读取 → 转换器 → 系统写入 → 备份 .bkp',
+        extra='第 4 步已保存文件，第 5 步可跳过。点击一步看它用到了谁，再点一次返回全景。',
+        steps=[
+        row('选择文件','拿到文件位置','用户选择 → 文件选择窗口 → 转换器取得路径',
+            '窗口只交回位置。取消后跳过读取所选路径，也可以另选保存目录。',
+            [6782,6802,7136,7148,271],left=edge(6782,'forms','选择窗口','window','弹出窗口','返回路径',6802),
+            hint='可另选保存位置'),
+        row('读取文件','取得原模型内容','源文件 .bspf → 系统读文件 → 转换器',
+            '转换器给出路径，读文件服务把内容交回来。',[8592,8602],
+            left=edge(8602,'file','读文件','read','内容',file='.bspf',direction='input',pathAt=key(6802))),
+        row('转换模型','按需查询填料','查安装位置（注册表）→ 请求加载 attpsr.dll → 按代码查询',
+            '按条件查询填料类型、厂商、材质或规格。等待时切换鼠标指针，之后恢复。',
+            [6664,6714,58516,58544,58668,58704,12212,20384],
+            left=edge(58516,'attpsr.dll','attpsr.dll','lib','按代码查','查询结果'),
+            right=edge(12212,'cursor','鼠标指针','mouse','等待与恢复')),
+        row('保存备份','生成新格式文件','转换器 → 系统写文件 → 备份 .bkp',
+            '把目标路径和内容交给写文件服务。若目标已存在，先询问是否覆盖。',
+            [8550,10288,10304,19796,19816,12620],
+            right=edge(19816,'file','写文件','write','内容',file='.bkp',direction='output',pathAt=key(7148))),
+        row('打开结果','可选，已保存','备份路径 → Windows 文件关联 → 对应程序',
+            '备份已经保存。实际接收程序取决于系统设置，尚未确认。',[7642],
+            optional=True,right=edge(7642,'process','系统打开','open','可选'))])
+
+def overview(base,services,peers,remaining,report='',functions=()):
+    """仅使用报告明确引用的行来关联业务标题。其余操作分组并列，不把表的行号当成执行时序。"""
+    if (base['sha256'],base['reportSha256'])==(CONVERTER,REPORT):
+        story=converter_story()
+        for r in remaining:r.pop('records',None)
+    else:
+        story=from_report(base,services,peers,remaining,report,functions)
+    check_story(story,services,peers,remaining)
+    return story
+
+def from_report(base,services,peers,remaining,report,functions):
+    import re
+    roles={'cursor':'切换指针','forms':'使用窗口','wpf':'显示界面','registry':'访问注册表',
+           'process':'使用进程服务','library':'管理辅助库','file':'处理文件或数据流',
+           'com':'交换对象数据','text':'处理文字','window':'管理窗口','resource':'读取资源',
+           'sync':'协调线程','clock':'获取时间','error':'查询系统错误'}
+    headings={}
+    body=re.search(r'(?ms)^## 自身行为与关键路径[^\n]*\n(.*?)(?=^## |\Z)',report)
+    for para in re.split(r'\n(?=\S)',body[1] if body else ''):
+        match=re.match(r'(?:\d+[.、)]\s*)?(?:\*\*([^*\n]{2,24})\*\*|###\s+(.{2,24})$|\|\s*([^|\n]{2,20})\s*\|)',para)
+        if not match:continue
+        name=next(v for v in match.groups() if v).strip('。 ：:。*，、\t')
+        if not name or len(name)>13 or not re.search('[一-鿿]',name):continue
+        for at in re.findall(r'A\d{3}-\d{6,}(?!\d)',para):headings.setdefault(at,name)
+    verb=r'^(获取|设置|读取|查找|查询|检查|比较|判断|写入|写回|保存|处理|构造|创建|建立|分配|初始化|连接|打开|关闭|更新|显示|清空|清理|转换|注册|调用|装入|加载|切换|提交|恢复|计算|解析|生成|复制|释放|绑定|验证|选择|转发|配置|返回|触发|添加|删除|请求|执行|检测|构建|刷新|读|写|取)'
+    def compact(s):
+        for part in re.split(r'[，。；：（(]| · ',s):
+            part=part.strip()
+            if 3<=len(part)<=13 and re.search(verb,part) and not re.search(r'[#<>\\]|A\d{3}-|::|[的和及与为或把至按向到在给用]$',part):
+                return part
+        return ''
+    actions={f['函数键']:compact(f['作用']) for f in functions}
+    rank={name:i for i,name in enumerate(dict.fromkeys(headings.values()))}
+    def describe(records):
+        # 引用精确行的报告小标题优先，其次才是本次调用的调查说明。
+        for a in records:
+            if a['at'] in headings:return headings[a['at']],a
+        for a in records:
+            title=compact(a['task'])
+            if title:return title,a
+        for a in records:
+            if actions.get(a['caller']):return actions[a['caller']],a
+        return '',records[0]
+    steps=[]
+    # 一个目标只占一个代表位置，其他调用全部留在按目标组织的明细中。
+    for group in peers+services:
+        sid=group.get('id')
+        title,a=describe(group['samples'])
+        title=title or roles.get(sid) or ('调用其他组件' if not sid else '使用'+group['name'])
+        name=group['name']
+        reply='返回结果' if a['flow']=='return' else ''
+        side='right' if sid else 'left'
+        edge=dict(at=a['at'],group=sid or name,name=name,action='调用',reply=reply,
+                  replyAt=a['at'] if reply else '',icon=({'forms':'window','wpf':'window','cursor':'mouse'}.get(sid,'system') if sid else 'lib'))
+        steps.append(dict(title=title,note='系统服务' if sid else '组件调用',refs=[a['at']],
+                          chain=base['name']+' → '+name,extra='共 '+str(group['count'])+' 处调用。可展开查看位置和参数。',
+                          **{side:edge}))
+    for other in remaining:
+        title,a=describe(other.pop('records'))
+        other['example']=a
+        steps.append(dict(title=title or '调用外部接口',note='归属待核对',chain=base['name']+' → '+other['name'],
+                          extra='已记录外部调用，具体组件或服务待核对。',refs=[],
+                          right=dict(misc=other['name'],name=other['name'],action='调用',icon='unknown')))
+    if not steps:
+        for f in functions:
+            title=compact(f['作用'])
+            if not title or any(x['title']==title for x in steps):continue
+            steps.append(dict(title=title,note='内部操作',refs=[],chain=f['函数名'],extra='调查位置 '+f['入口行']))
+            if len(steps)>=5:break
+    if not steps:steps=[dict(title='查看调查记录',note='未识别到外部调用',chain=base['name'],extra='请核对原报告。',refs=[])]
+    steps.sort(key=lambda s:rank.get(s['title'],len(rank)))
+    return dict(ordered=False,heading='组件交互',subtitle=base['name'],title='按调查记录分组',
+                chain='点击一项查看相关接口，再点一次返回全景。',extra='编号用于定位，报告未确认这些操作的先后顺序。',steps=steps)
+
+def check_story(story,services,peers,remaining):
+    records={a['at']:(g.get('id') or g['name'],a) for g in peers+services for a in g['samples']}
+    seen=set()
+    for step in story['steps']:
+        for at in step['refs']:
+            check(at in records,'缺少步骤依据 '+at)
+            seen.add(records[at][0])
+        for edge in (step.get('left'),step.get('right')):
+            if not edge:continue
+            if 'misc' in edge:
+                check(any(r['name']==edge['misc'] for r in remaining),'外部声明方不符')
+                continue
+            at=edge['at']
+            check(at in step['refs'] and records[at][0]==edge['group'],'步骤目标不匹配 '+at)
+            if edge.get('reply'):
+                k=edge['replyAt']
+                check(k in step['refs'] and records[k][0]==edge['group'] and records[k][1]['flow']=='return','返回线缺少依据 '+k)
+            if edge.get('file'):
+                check(edge['group']=='file' and records[edge['pathAt']][0]=='forms','读写服务或路径依据不符')
+                check(edge['direction'] in ('input','output'),'文件方向缺失')
+                check((edge['direction']=='input' and records[at][1]['target'].endswith('::ReadLine')) or
+                      (edge['direction']=='output' and records[at][1]['target'].endswith('::WriteLine')),'文件读写方向不符')
+    check(seen=={g.get('id') or g['name'] for g in peers+services},'步骤缺少组件或系统服务')
 
 def boundary(base):
     if (base['sha256'],base['reportSha256'])!=(CONVERTER,REPORT):return []

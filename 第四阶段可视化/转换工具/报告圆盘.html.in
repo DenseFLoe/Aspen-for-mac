@@ -2,435 +2,324 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>第四阶段 · 组件全景</title>
+<title>第四阶段 · 组件圆盘</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#e1edf9;background:#08121e;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+:root{color-scheme:dark}body{margin:0;color:#edf6ff;background:#081422;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1000px;margin:auto}
+@media (min-width:720px){#disc .atlas button{min-height:clamp(84px,12vh,108px)}#disc .atlas .mainstep:before{height:calc(clamp(84px,12vh,108px) - 52px)}}
+details{margin:12px 18px;color:#b8ccde}summary{cursor:pointer;color:#87c7ff}details p{margin:6px 0}details b{color:#ffd196;font-weight:500}
+
+
+#disc{--bg:light-dark(#f6f9fc,#081422);--ink:light-dark(#14283b,#edf6ff);--soft:light-dark(#445c71,#afc5da);--rim:light-dark(#c5d6df,#284257);--chip:light-dark(#fff,#102438);--green:light-dark(#096e63,#70e4ce);--blue:light-dark(#2367a2,#87c7ff);--amber:light-dark(#955009,#ffc580);--violet:light-dark(#6f51ac,#c1adff);color:var(--ink);background:var(--bg);font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif;container-type:inline-size;border-radius:16px;overflow:hidden;text-align:left}
+#disc *{box-sizing:border-box}
+#disc header{padding:15px 18px 12px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;border-bottom:1px solid var(--rim)}
+#disc h2{font-family:inherit;font-size:17px;line-height:1.4;font-weight:600;margin:0}
+#disc .filehead{font:500 13px/1.5 ui-monospace,monospace;color:var(--green)}
+#disc .atlas{position:relative;isolation:isolate;padding:16px 10px;display:grid;gap:0}
+#disc .atlas:before{content:"";position:absolute;z-index:-1;inset:6px 19%;border:1px solid color-mix(in srgb,var(--green) 47%,transparent);border-radius:50%;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--green) 7%,var(--bg)),color-mix(in srgb,var(--blue) 4%,var(--bg)))}
+#disc button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;text-align:center;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 30% minmax(0,1fr);align-items:center;position:relative;min-height:clamp(85px,12cqw,110px);width:100%;cursor:pointer;outline-offset:-2px}
+#disc .mainstep{grid-column:2;grid-row:1;display:flex;align-items:center;text-align:left;gap:10px;justify-content:flex-start;position:relative;border-radius:11px;background:var(--chip);border:1px solid color-mix(in srgb,var(--blue) 55%,var(--rim));padding:9px 10px;min-height:58px}
+#disc .mainstep strong{font-size:clamp(15px,2.3cqw,19px);line-height:1.35;font-weight:600;display:block;color:var(--ink)}
+#disc small{display:block;font-size:12px;color:var(--soft);margin-top:2px}
+#disc .num{border-radius:50%;width:25px;height:25px;display:grid;place-items:center;background:color-mix(in srgb,var(--green) 14%,var(--chip));color:var(--green);font:600 13px/1 system-ui;flex-shrink:0}
+#disc .mainstep:before{content:"";position:absolute;bottom:100%;left:50%;height:calc(clamp(85px,12cqw,110px) - 50px);border-left:2px solid var(--green);z-index:-1}
+#disc .mainstep:after{content:"";position:absolute;top:-6px;left:calc(50% - 4px);border:5px solid transparent;border-top:7px solid var(--green)}
+#disc button:first-child .mainstep:before,#disc button:first-child .mainstep:after{display:none}
+#disc button.optional .mainstep:before,#disc button.optional .mainstep{border-style:dashed}
+#disc button:is(:hover,:focus-visible,[aria-pressed=true]) .mainstep{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--chip))}
+#disc button[aria-pressed=true] .mainstep{box-shadow:0 0 0 2px var(--green)}
+#disc .left,#disc .right{grid-row:1;display:flex;align-items:center;min-width:0}
+#disc .left{grid-column:1}
+#disc .right{grid-column:3}
+#disc .node{color:var(--amber);min-width:64px;display:grid;justify-items:center;gap:3px;font-size:13px;font-weight:500;position:relative}
+#disc .node svg{box-sizing:content-box;display:block;width:20px;height:20px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;padding:7px;border:1px solid currentColor;border-radius:50%;background:color-mix(in srgb,currentColor 10%,var(--bg))}
+#disc .node span{position:absolute;top:calc(100% + 3px);white-space:nowrap;line-height:17px;background:var(--bg);border-radius:5px;padding:0 2px}
+#disc .file{color:var(--green);min-width:49px}
+#disc .file svg{border-radius:8px}
+#disc .lib{color:var(--violet);min-width:90px}
+#disc .unresolved svg{border-style:dashed}
+#disc .line{flex:1;position:relative;height:2px;min-width:14px;background:currentColor;color:var(--blue)}
+#disc .line:after{content:"";position:absolute;right:-1px;top:-4px;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid currentColor}
+#disc .line:before{content:"";position:absolute;top:-2px;left:0;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 5px currentColor;animation:flow 2.6s linear infinite}
+#disc .line i{font-style:normal;font-size:12px;white-space:nowrap;position:absolute;bottom:6px;left:50%;transform:translateX(-50%);background:var(--bg);border-radius:5px;padding:0 3px}
+#disc .line.back{color:var(--amber)}
+#disc .line.back:after{right:auto;left:-1px;transform:rotate(180deg)}
+#disc .line.back:before{animation-direction:reverse}
+#disc .line.out{color:var(--green)}
+#disc .line.ask{color:var(--amber)}
+#disc .pair{flex:1;display:grid;gap:18px}
+#disc .pair .line:last-child i{top:6px;bottom:auto}
+#disc .pair .line:last-child:before,#disc .node+.line.later:before{animation-delay:1.3s}
+#disc .aux{color:var(--soft);font-size:12px;justify-content:center;gap:5px;flex-wrap:wrap;padding:0 5px}
+#disc .aside{border-top:1px solid var(--rim);padding:12px 18px 16px;display:grid;gap:6px;min-height:85px;background:color-mix(in srgb,var(--chip) 57%,var(--bg))}
+#disc .aside b{font-weight:600;color:var(--green)}
+#disc .aside div{color:var(--soft);font-size:13px}
+#disc .aside .chain{color:var(--ink);font-size:14px}
+#disc .aside .chain:empty{display:none}
+#disc .legend{display:flex;gap:13px;flex-wrap:wrap;align-items:center;color:var(--soft);font-size:12px;padding:0 16px 11px}
+#disc .legend span:before{content:"";display:inline-block;width:8px;height:8px;vertical-align:1px;margin-right:5px;border-radius:50%;background:var(--amber)}
+#disc .legend span:nth-child(2):before{background:var(--violet)}
+#disc .legend span:nth-child(3):before{background:var(--green);border-radius:2px}
+#disc .legend .toggle{display:block;margin-left:auto;width:auto;min-height:30px;padding:3px 8px;background:var(--chip);border-radius:7px;border:1px solid var(--rim);font-size:12px}
+#disc[data-paused=true] .line:before{animation-play-state:paused}
+@keyframes flow{0%{left:0;opacity:0}12%,88%{opacity:1}100%{left:calc(100% - 6px);opacity:0}}
+@container (max-width:660px){
+#disc button{grid-template-columns:1fr 32% 1fr}
+#disc .atlas{padding-inline:6px}
+#disc .node{min-width:52px;font-size:12px}
+#disc .lib{min-width:73px}
+#disc .file{min-width:43px}
+#disc .mainstep{padding:7px;gap:7px}
+#disc .mainstep small{font-size:11px}
+#disc .line i{font-size:11px;padding:0 1px}
+}
+@container (max-width:560px){
+#disc .atlas:before{display:none}
+#disc .atlas{padding:5px 8px}
+#disc button{grid-template-columns:44% 56%;min-height:93px}
+#disc .mainstep{grid-column:1;padding:7px 5px;gap:5px}
+#disc .mainstep strong{font-size:14px}
+#disc .mainstep small{display:none}
+#disc .num{width:19px;height:19px;font-size:11px}
+#disc .mainstep:before{height:36px}
+#disc .left{grid-column:2;flex-direction:row-reverse}
+#disc .left .line:after{right:auto;left:0;transform:rotate(180deg)}
+#disc .left .line:before{animation-direction:reverse}
+#disc .left .line.back:after{left:auto;right:0;transform:none}
+#disc .left .line.back:before{animation-direction:normal}
+#disc .aux,#disc .mouse{display:none}
+#disc .left .line i,#disc .right .line i{font-size:11px}
+#disc .line.short i{display:none}
+#disc .legend{gap:8px;padding:8px}
+#disc .node svg{width:17px;height:17px;padding:6px}
+#disc header{padding:12px}
+#disc .aside{padding:12px}
+}
+
 [hidden]{display:none!important}
-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(294px,26vw,410px);height:100dvh;min-height:520px}
-article{display:flex;flex-direction:column;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 45%,#102236,#07111e 72%)}
-aside{overflow:auto;padding:18px;background:#0c1826;border-left:1px solid #253b50;scrollbar-color:#345069 transparent;scrollbar-width:thin}
-header,footer{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:12px 18px}
-header{justify-content:space-between;padding-bottom:4px}footer{color:#a6bed3;font-size:12px;padding-top:4px}
-h1,h2,p{margin:0;font-weight:500}h1{font-size:17px}h2{font-size:14px;margin:13px 0 6px}
-em{color:#74e1cf;font-size:12px;font-style:normal}small,.hint{font-size:12px;color:#9fb6ca}
-p{margin:4px 0 10px;color:#c8d9e8;font-size:13px;font-weight:400}
-button,select{font:inherit;color:inherit;border:1px solid #32485e;background:#112336;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px}
-button:hover,button[aria-pressed=true]{color:#83efdd;border-color:#51bba9;background:#153a3b}
-select{width:100%;font-size:13px;text-overflow:ellipsis;margin:4px 0 10px}
-summary{cursor:pointer;color:#c6d8e9}details{border-top:1px solid #253846;padding:12px 0 0;margin:12px 0 0}
-#stage{min-height:0;flex:1;display:flex;align-items:center;overflow:auto}
-#map{display:block;width:100%;height:100%;flex:none;font-family:inherit}
-#map text{text-anchor:middle;pointer-events:none;fill:#deedfc;font-size:16px}
-#map .action{font-size:18px;font-weight:600}
-#map .note{font-size:14px;fill:#acc4d8}
-#map .caption{pointer-events:auto;font-weight:500;paint-order:stroke;stroke:#0a1624;stroke-width:5;stroke-linejoin:round}
-#extra{display:flex;flex-wrap:wrap;gap:6px;padding:4px 18px 8px;align-items:center;color:#96abc0;font-size:12px}
-#extra:empty{display:none}#extra button{padding:3px 8px;color:#c1d2e6;background:#0d1c2d}
-#map .edgeLabel{font-size:15px;paint-order:stroke;stroke:#0a1624;stroke-width:5;stroke-linejoin:round}
-#map .route,#map .box{transition:opacity .18s;cursor:pointer;outline:none}
-#map .fade{opacity:.34}
-#map .route:is(:hover,:focus),#map .box:is(:hover,:focus){opacity:1}
-#map .route:is(:hover,:focus,.selected) .track{stroke-width:3}
-#map .box:is(:hover,:focus,.selected) rect{stroke:#72ebd7;fill:#10323b}
-#map .dot{stroke-width:4;stroke-linecap:round;stroke-dasharray:.4 104;animation:travel 3.2s linear infinite;pointer-events:none}
-@keyframes hop{0%{opacity:0;stroke-dashoffset:0}2%{opacity:1}27%{opacity:1;stroke-dashoffset:-100}28%,100%{opacity:0;stroke-dashoffset:-100}}
-@keyframes travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
-#map.pause .dot{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){#map .dot{animation-play-state:paused}#map.play .dot{animation-play-state:running}}
-#boundary,#peers,#tools,#quick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-#boundary:empty,#quick:empty{display:none}
-#peers button{border-style:dashed;color:#a9d9ff;text-align:left}
-#direction,#filePaths p{font-size:14px;color:#d9ebff;margin:7px 0 10px;line-height:1.6}
-#direction{font-weight:600;font-size:15px}
-#filePaths p,#direction{background:#12243a;padding:9px 10px;border-radius:8px}
-#filePaths b,#direction b{color:#ffd092;font-weight:600}
-#trail{color:#ffd092;font-size:14px}
-#pathNote{color:#bdd4e7}
-#map .selected circle{stroke-width:2.6}
-#map .box.fade{opacity:.22}
-#incoming,#stats,#foot{font-size:12px;color:#a7bed2;margin:8px 0}
-#sceneTitle,#title{font-size:17px;color:#86ecdc}
-#intro,#targetText{margin:12px 0;border-left:2px solid #f3b771;padding-left:12px}
-#reset{color:#86ecdc;border-color:#347669}#inside{margin-top:14px}
-#summaryBox{border-bottom:1px solid #253846;padding-bottom:8px;margin-bottom:12px}
-#info p{margin-bottom:5px}#targetText p{margin-bottom:0}
-#otherTitle{font-size:13px}
-@media(max-width:900px){main{display:block;height:auto}aside{border:0;border-top:1px solid #273949}#stage{display:block}#map{height:auto;min-width:710px}header,footer{padding:10px 12px;gap:6px 10px}aside{padding:14px}}
+body{overflow-wrap:anywhere}
+#disc[data-ordered=false] .mainstep:before,#disc[data-ordered=false] .mainstep:after{display:none}
+#disc .line{margin-inline:0}
+#disc .node{width:36px;min-width:36px;flex:none;margin-inline:23px 0}
+#disc .right .node{margin-inline:0 23px}
+#disc .node.file{margin-inline:9px 0}
+#disc .right .node.file{margin-inline:0 9px}
+#disc .node.via{margin:0}
+#disc .node span{max-width:112px;overflow:hidden;text-overflow:ellipsis}
+#disc .node.unknown{color:var(--soft)}
+#disc .line.reverse:after{right:auto;left:-1px;transform:rotate(180deg)}
+#disc .line.reverse:before{animation-direction:reverse}
+#disc .incoming{color:var(--soft);padding:6px 18px 0;font-size:13px}
+#disc .legend .toggle{margin-left:auto}
+#disc .aside{scroll-margin:12px}
+#disc .aside .chain{font-weight:500}
+#disc .aside .uncertain{color:var(--violet)}
+#disc .legend span:nth-child(4):before{background:transparent;border:1px dashed var(--violet)}
+#disc .node.lib{min-width:36px;margin-left:37px}
+#disc .node.lib span{max-width:108px}
+#disc .node.unknown{margin-right:38px}
+#disc .filehead{overflow-wrap:anywhere}
+#disc .atlas .node span{z-index:1}
+#disc .atlas .left .pair,#disc .atlas .right .pair{min-width:0}
+#disc .node+.line.short,#disc .line.short:first-of-type{flex:.9}
+#disc .legend span{line-height:20px}
+#disc .legend span:first-child:before{background:var(--amber)}
+details{padding:9px 0;border-bottom:1px solid #26374b;margin-block:0;overflow-wrap:anywhere}
+summary{padding:5px 0}
+select{color:#e4f0fc;background:#102438;border:1px solid #355069;padding:7px;border-radius:7px;max-width:100%;min-width:0;width:100%;font:inherit}
+.pickers{display:grid;grid-template-columns:minmax(110px,1fr) minmax(130px,2fr);gap:10px;margin:10px 0}
+#evidence p,#attribution p{margin:8px 0}#evidence b,#attribution b{margin-right:8px}
+#evidence p{color:#deebfc}
+#facts,#audit,#methods{padding-bottom:10px}
+@container (max-width:660px){
+ #disc .node{margin-left:18px}
+ #disc .node.lib{margin-left:27px}
+ #disc .right .node{margin-right:18px}
+ #disc .node span{max-width:88px}
+ #disc .node.via{margin:0}
+}
+@container (max-width:560px){
+ #disc .node,#disc .left .node,#disc .right .node{margin-inline:0 18px;min-width:31px;width:31px}
+ #disc .left .node.lib,#disc .right .node.unknown{margin-right:28px}
+ #disc .atlas .node.via{margin:0}
+ #disc .atlas .node.file{margin:0 7px 0 0}
+ #disc .node span{max-width:85px;font-size:11px}
+ #disc .atlas button.dual{min-height:166px;grid-template-rows:1fr 1fr}
+ #disc .dual .mainstep{grid-row:1 / 3}
+ #disc .dual .right{display:flex;grid-column:2;grid-row:2}
+ #disc .dual .mainstep:before,#disc .dual+button .mainstep:before{height:78px}
+ #disc .left .line.back:before{animation-direction:normal}
+ #disc .atlas .line.later i{white-space:nowrap}
+ #disc .atlas .line.short{flex:.65}
+ #disc .aside{min-height:100px}
+}
+@media(max-width:560px){.pickers{grid-template-columns:1fr}details{margin-inline:12px}}
 </style>
-<main>
-<article>
-<header><div><em>第 4 阶段　/　自动初稿</em>　<strong id="trail">交互全景</strong></div>
-<div><button id="reset">显示全部连线</button> <button id="pause">暂停动画</button></div></header>
-<div id="stage">
-<svg id="map" role="group" aria-label="组件与外部的输入、输出和调用关系" xmlns="http://www.w3.org/2000/svg">
-<defs>
-<radialGradient id="amber" cx=".32" cy=".23" r=".8"><stop stop-color="#fff6dc"/><stop offset=".43" stop-color="#ffb853"/><stop offset="1" stop-color="#ab4814"/></radialGradient>
-<radialGradient id="teal" cx=".32" cy=".23" r=".8"><stop stop-color="#defff9"/><stop offset=".43" stop-color="#45c4b9"/><stop offset="1" stop-color="#115462"/></radialGradient>
-</defs>
-<g id="ring"></g><g id="trunk"></g><g id="routes"></g><g id="steps"></g>
-</svg>
-</div>
-<div id="extra"></div>
-<footer><span style="color:#8bbfff">→ 输入 / 步骤</span><span style="color:#ffbe6b">→ 发起调用</span><span style="color:#65e1c8">→ 返回 / 输出</span><span>虚线球 · 版本待核对或待接入</span></footer>
-</article>
-<aside id="side">
-<div id="summaryBox"><h1 id="title"></h1><div id="stats"></div>
-<div id="overview"><div id="filePaths"></div><div id="intro"></div><div class="hint">点连线或球看调用细节。点圆盘空白处恢复全景。</div></div>
-<div id="detail" hidden>
-<h2 id="sceneTitle"></h2><div id="direction" aria-live="polite"></div><p id="pathNote"></p>
-<details id="technical"><summary>查看调用细节</summary><div id="quick"></div>
-<label id="functionPicker">代表函数<select id="fn"></select></label>
-<label id="callPicker">调用位置<select id="call"></select></label>
-<section id="info" aria-live="polite"></section>
-<div id="targetText"></div><div id="foot"></div></details>
-</div></div>
-<div id="boundary"></div>
-<div id="incoming"></div>
-<h2 id="peerTitle"></h2><div id="peers"></div>
-<h2>Windows 和系统框架</h2><div id="tools"></div>
-<details id="others"><summary id="otherTitle"></summary><p>这些调用能确定声明方，尚未归入上方的组件或服务。</p></details>
-<div id="inside"></div>
-<details><summary>原报告关注的问题</summary><p id="summary"></p></details>
-<details><summary>关键行为与外部依赖</summary><p id="behavior"></p><p id="external"></p><div id="pending"></div></details>
-<details><summary>移植线索与待核对事项</summary><p id="advice"></p><p id="gaps"></p></details>
-<details><summary>身份与证据</summary><div id="proof"></div></details>
-</aside>
-</main>
 <script type="application/json" id="aspen-component">@@COMPONENT@@</script>
+<main>
+<section id="disc" lang="zh-CN" aria-label="组件交互">
+<header><h2 id="heading"></h2><span class="filehead" id="subtitle"></span></header>
+<div id="incoming" class="incoming" hidden></div>
+<div id="atlas" class="atlas" role="group" aria-label="主要操作"></div>
+<div class="legend"><span>系统服务</span><span>其他组件</span><span>文件</span><span id="pending" hidden>版本待核对或待接入</span><button id="pause" class="toggle" type="button">暂停动画</button></div>
+<div class="aside" id="detail" aria-live="polite"><b id="stepTitle"></b><div id="chain" class="chain"></div><div id="extra"></div><div class="uncertain" id="uncertain" hidden></div></div>
+</section>
+<details id="technical"><summary>查看系统接口和辅助库</summary><div id="facts"></div>
+<div class="pickers"><select id="group" aria-label="查看调用目标"></select><select id="call" aria-label="查看调用位置"></select></div>
+<div id="evidence"></div><div id="otherCalls"></div></details>
+<details><summary>移植到 Mac 时需要核对什么</summary><div id="mac"></div></details>
+<details><summary>调查依据与组件身份</summary><div id="audit"></div><div id="attribution"></div>
+<div id="methods"><select id="fn" aria-label="代表函数"></select><div id="meaning"></div></div></details>
+</main>
 <script>
 'use strict';
 const get=id=>document.getElementById(id),data=JSON.parse(get('aspen-component').textContent),v=data.view;
-const set=(id,value)=>get(id).textContent=value||'此处未提取到内容，需核对原报告。';
-function node(tag,content){const el=document.createElement(tag);el.textContent=content;return el}
-function field(parent,key,val){parent.append(node('em',key),node('p',val||'待查'))}
-document.title=data.name+' · 第四阶段';
-set('title',v.overview?.length?'批处理模型转备份文件':v.title);set('stats',v.externalCount+' 处外部调用　·　'+v.peers.length+' 组组件　·　'+v.services.length+' 组系统服务');
-for(const k of ['summary','behavior','external','gaps','advice'])set(k,v[k]);
-for(const l of data.links)field(get('pending'),l.name,l.count+' 处 · '+(l.sha256?'已登记目标指纹':'仅有名称，暂不连线'));
-for(const [k,t] of [['原件 SHA-256',data.sha256],['冻结成果指纹',data.reportSha256],['调查报告指纹',v.documentSha256]])field(get('proof'),k,t);
-const peers=v.peers||[],remaining=v.remaining||[];
+const story=v.overview,root=get('disc'),atlas=get('atlas'),steps=story.steps,buttons=[];
 const ctx=JSON.parse(get('aspen-neighbours')?.textContent||'null');
-const countOther=remaining.reduce((n,r)=>n+r.count,0);
-const incoming=ctx?.incoming||[];
-set('incoming',!ctx?'独立页面未接入总图，无法核对调用方。':
- incoming.length?'谁调用我　'+incoming.map(r=>r.name+' · '+r.count+' 处（'+r.sha256.slice(0,10)+'…）').join('，'):'当前总图未确认有其他组件调用我。');
-if(ctx?.pending.length)get('incoming').append(node('div','仅名称相符，待核对　'+ctx.pending.map(r=>r.name).join('、')));
-set('peerTitle','调用其他组件 · '+peers.length+' 组');
-if(!peers.length)get('peers').append(node('small','未识别到名册中的调用目标。'));
-set('otherTitle','其他外部接口 · '+countOther+' 处');
-for(const r of remaining){
- const d=node('details','');d.append(node('summary',r.name+' · '+r.count+' 处'));
- if(r.targets)for(const [name,n] of r.targets)d.append(node('p',name+' × '+n));
- else d.append(node('p','公开版仅列声明方和数量。'));
- get('others').append(d)
+const groups=[...v.peers,...v.services],positions=new Map(),icons={"fileIn":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 2h9l5 5v15H5ZM14 2v6h5M8 13h8m-8 4h6\"/></svg>","read":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 18v3h18v-3M12 3v12m-5-5 5 5 5-5\"/></svg>","lib":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10\"/></svg>","mouse":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m4 2 16 11-7 1 4 7-4 1-4-7-5 5Z\"/></svg>","write":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 18v3h18v-3M12 16V3m-5 5 5-5 5 5\"/></svg>","fileOut":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 2h9l5 5v15H5ZM14 2v6h5m-10 7 2 2 5-6\"/></svg>","open":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5H4v15h15v-8m-9 2L21 3m-8 0h8v8\"/></svg>","window":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"M2 9H22M6 6.5h1M9 6.5h1M7 13h10m-10 3h5\"/></svg>","system":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"M2 9H22M6 6.5h1M9 6.5h1M7 13h10m-10 3h5\"/></svg>","unknown":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10\"/></svg>"};
+const node=(tag,cls='',text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el};
+function field(parent,title,value){
+ if(!value)return;
+ const p=node('p');p.append(node('b','',title),node('span','',value));parent.append(p)
 }
-get('others').hidden=!remaining.length;
-const groups=[...peers,...v.services];
-function identity(group){
- const i=peers.indexOf(group);
+function identity(g){
+ const i=v.peers.indexOf(g);
  if(i<0)return '';
  const link=data.links[i];
- if(!link.sha256)return (link.candidates>1?link.candidates+' 个同名版本，':'')+'目标指纹待确认';
- return ctx?.outgoing.includes(link.sha256)?'已连接 '+link.sha256.slice(0,10)+'…':'已知指纹，等待目标接入'
+ if(!link.sha256)return (link.candidates>1?link.candidates+' 个同名版本，':'')+'实际版本待确认';
+ return ctx?.outgoing.includes(link.sha256)?'已按完整指纹连接':'指纹已确认，等待目标接入'
 }
-function isPending(group){
- const i=peers.indexOf(group);
- return i>=0&&!ctx?.outgoing.includes(data.links[i].sha256)
+function pending(g){return v.peers.includes(g)&&!ctx?.outgoing.includes(data.links[v.peers.indexOf(g)].sha256)}
+for(const g of groups)for(const a of g.samples){
+ if(positions.has(a.at))throw Error('调用位置重复');
+ positions.set(a.at,{a,g})
 }
-const menu=get('fn'),calls=get('call');
-for(const [i,f] of v.functions.entries())menu.add(new Option(f.name+' · '+f.count+' 处',String(i)));
-let selected=null,points=[];
-const short=(s,n)=>s&&s.length>n?s.slice(0,n)+'…':s;
-const map=get('map'),routes=[],boxes=[];
-const positions=new Map();
-for(const g of groups)for(const a of g.samples)positions.set(a.at,{g,a});
-const blue='#8ebfff',gold='#ffbc68',mint='#63e2c8';
-function svg(parent,tag,attrs={},content){
- const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
- for(const [k,val] of Object.entries(attrs))el.setAttribute(k,val);
- if(content!=null)el.textContent=content;
- parent.append(el);return el
+document.title=data.name+' · 组件交互';
+get('heading').textContent=story.heading;get('subtitle').textContent=story.subtitle;
+root.dataset.ordered=String(story.ordered);
+get('pending').hidden=!v.peers.some(pending);
+const sources=ctx?.incoming||[],candidates=ctx?.pending||[];
+if(sources.length||candidates.length){
+ get('incoming').hidden=false;
+ for(const r of sources)get('incoming').append(node('div','',r.name+' → '+data.name+' · '+r.count+' 处'));
+ for(const r of candidates)get('incoming').append(node('div','',r.name+' 提到同名组件，未确认调用本版本'))
 }
-function label(p,x,y,value,cls,color){
- const t=svg(p,'text',{x,y,class:cls},value);if(color)t.style.fill=color;
- const width=cls==='caption'?158:cls==='edgeLabel'?222:248;
- if(t.getComputedTextLength?.()>width){t.setAttribute('lengthAdjust','spacingAndGlyphs');t.setAttribute('textLength',width)}
+function symbol(kind,title,cls=''){
+ const el=node('span','node '+cls);
+ el.dataset.icon=kind;el.title=title;
+ // 仅使用模板内的图标常量。报告和文件名一律通过 textContent 放入页面。
+ el.innerHTML=Object.hasOwn(icons,kind)?icons[kind]:icons.system;
+ el.append(node('span','',title));return el
 }
-function activate(p,name,fn){
- p.setAttribute('tabindex','0');p.setAttribute('role','button');p.setAttribute('aria-label',name);
- p.onclick=fn;p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}}
+function line(cls,caption,flow){
+ const el=node('span','line '+cls);el.dataset.flow=flow;
+ if(caption)el.append(node('i','',caption));return el
 }
-function arrow(p,start,end,color,dash=false,curve=0){
- const [x,y]=start,[u,w]=end,dx=Math.sign(u-x),dy=Math.sign(w-y);
- const bend=Math.min(85,Math.abs(u-x)/3);
- const d=dx?'M'+x+' '+y+' C'+(x+dx*bend)+' '+(y+curve)+' '+(u-dx*bend)+' '+(w+curve)+' '+u+' '+w :
-   'M'+x+' '+y+' L'+u+' '+w;
- const line={d,stroke:color,'stroke-width':2,fill:'none',class:'track'};
- if(dash)line['stroke-dasharray']='6 5';
- svg(p,'path',line);
- const tri=dx?[[u,w],[u-dx*10,w-4.5],[u-dx*10,w+4.5]]:[[u,w],[u-4.5,w-dy*9],[u+4.5,w-dy*9]];
- svg(p,'polygon',{points:tri.map(q=>q.join(',')).join(' '),fill:color});
- const dot=svg(p,'path',{d,stroke:color,fill:'none',pathLength:100,class:'dot'});
- dot.style.animationDelay=(-(x+y)%29/10)+'s';
- svg(p,'path',{d,stroke:'transparent','stroke-width':20,fill:'none'});
- return dot
-}
-function plan(){
- const rows=[],seen=new Set();
- for(const entry of incoming)rows.push({title:'接收外部调用',note:entry.count+' 处已连接',left:{incoming:entry,label:'调用本组件'}});
- for(const row of v.overview||[]){
-  for(const edge of [row.left,row.right].filter(Boolean)){
-   const hit=positions.get(edge.at);
-   if(!hit||edge.reply&&hit.a.flow!=='return')throw Error('交互依据不符 '+edge.at);
-   if(edge.file){
-    const path=positions.get(edge.pathAt);
-    if(edge.via!=='file'||hit.g.id!==edge.via||!['input','output'].includes(edge.direction)
-      ||!edge.operations?.includes(edge.at)||!edge.operations.every(at=>positions.get(at)?.g===hit.g)
-      ||path?.g.id!=='forms')throw Error('文件或路径的中间服务缺少依据 '+edge.at);
-   }
-   seen.add(hit.g)
-  }
-  rows.push(row)
+function branch(spec,side){
+ const el=node('span',side+(spec.icon==='mouse'?' mouse':''));
+ const rec=positions.get(spec.at),g=rec?.g;
+ if(!spec.misc&&(!g||(g.id||g.name)!==spec.group))throw Error('调用依据与分组不一致');
+ el.dataset.at=spec.at||'';el.dataset.target=spec.group||spec.misc;
+ if(spec.file){
+  const read=spec.direction==='input';
+  if(g.id!=='file'||positions.get(spec.pathAt)?.g.id!=='forms'||(read?'left':'right')!==side)throw Error('文件读写路径不符');
+  const file=symbol(read?'fileIn':'fileOut',spec.file,'file'),via=symbol(spec.icon,spec.name,'via');
+  if(read)el.append(file,line('short','','file-service'),via,line('later',spec.action,'service-component'));
+  else el.append(line('out',spec.action,'component-service'),via,line('out later short','','service-file'),file);
+  return el
  }
- // 未提供步骤依据时按交互分组；不从表内次序推测执行先后。
- const rest=groups.filter(g=>!seen.has(g));
- if(!v.overview?.length)rest.push(...remaining);
- for(let i=0;i<rest.length;){
-  const pair=rest.length>6?rest.slice(i,i+2):[rest[i]];
-  i+=pair.length;
-  const row={title:pair.length===2?'外部接口':(peers.includes(pair[0])?'调用其他组件':'使用系统服务'),note:pair.reduce((n,g)=>n+g.count,0)+' 处静态调用'};
-  pair.forEach((g,k)=>{
-   const a=g.samples?.[0],key=pair.length>1?(k?'right':'left'):(peers.includes(g)?'left':'right');
-   row[key]=a?{at:a.at,label:short(a.target.split('::').pop(),19),reply:a.flow==='return'?'返回结果':''}:
-    {misc:g,label:'未归类 · '+g.count+' 处'};
-  if(pair.length===1)row.title=short(g.name,15)
-  });
-  rows.push(row)
+ const target=symbol(spec.icon,spec.name,spec.misc?'unknown':g.id?'':'lib'+(pending(g)?' unresolved':''));
+ const request=line(side==='left'?'back':'ask',spec.action,'component-target');
+ let path=request;
+ if(spec.reply){
+  const back=positions.get(spec.replyAt);
+  if(back?.g!==g||back.a.flow!=='return')throw Error('未确认返回方向');
+  path=node('span','pair');path.append(request,line(side==='left'?'':'reverse',spec.reply,'target-component'))
  }
- if(!rows.length)rows.push({title:'尚无已归组的调用',note:'查看其他外部接口'});
- return rows
+ if(side==='left')el.append(target,path);else el.append(path,target);
+ return el
 }
-const rows=plan();
-// 一个文件交互只画一条经过服务的路径。文件、服务、步骤和两段连线共用选中状态。
-function drawTransfer(spec,g,index,side,y){
- const read=spec.direction==='input',dir=side==='left'?-1:1;
- const fileX=500+dir*452,viaX=500+dir*334,boxX=500+dir*136;
- const color=read?blue:mint;
- const p=svg(get('routes'),'g',{class:'route'});
- const edge={p,g,index,spec,title:g.name,side};
- routes.push(edge);
- const title=transferName(edge);
- activate(p,title,()=>switchGroup(g,spec.at,index));
- svg(p,'title',{},title);
- svg(p,'rect',{x:Math.min(fileX,boxX)-1,y:y-45,width:Math.abs(boxX-fileX)+2,height:88,fill:'transparent'});
- const filePort=[fileX-dir*25,y],outerPort=[viaX+dir*25,y];
- const callX=viaX-dir*Math.sqrt(625-144);
- function segment(a,b,tint,order){
-  const dot=arrow(p,a,b,tint);
-  dot.style.animationName='hop';
-  dot.style.animationDelay=(order*.9)+'s'
- }
- if(read){
-  segment([boxX,y-12],[callX,y-12],gold,0);
-  segment(filePort,outerPort,blue,1);
-  segment([callX,y+12],[boxX,y+12],blue,2);
-  label(p,(viaX+boxX)/2,y-22,spec.request,'edgeLabel',gold);
-  label(p,(viaX+boxX)/2,y+34,spec.label,'edgeLabel',blue)
- }else{
-  segment([boxX,y],[viaX-dir*25,y],mint,0);
-  segment(outerPort,filePort,mint,1);
-  label(p,(viaX+boxX)/2,y-11,spec.request,'edgeLabel',mint)
- }
- label(p,(fileX+viaX)/2,y-11,read?'读':'写','edgeLabel',color);
- svg(p,'circle',{cx:fileX,cy:y,r:25,fill:'#123b42',stroke:mint,'stroke-width':1.6});
- label(p,fileX,y+6,read?'入':'出','action',mint);
- label(p,fileX,y-34,spec.file,'caption','#89e5d5');
- svg(p,'circle',{cx:viaX,cy:y,r:25,fill:'url(#amber)',stroke:gold,'stroke-width':1.6});
- label(p,viaX,y-34,g.name,'caption','#ffcf89');
- label(p,viaX,y+43,'System.IO','note','#ffcf89')
+let pick=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+for(const [i,s] of steps.entries()){
+ const b=node('button',(s.optional?'optional ':'')+(s.left&&s.right?'dual':''));
+ b.type='button';b.dataset.pick=String(i+1);b.setAttribute('aria-controls','detail');
+ const main=node('span','mainstep'),words=node('span');
+ words.append(node('strong','',s.title),node('small','',s.note));
+ main.append(node('span','num',String(i+1)),words);b.append(main);
+ for(const side of ['left','right'])if(s[side])b.append(branch(s[side],side));
+ if(s.hint)b.append(node('span','right aux',s.hint));
+ b.onclick=()=>{pick=pick===i+1?0:i+1;render()};
+ buttons.push(b);atlas.append(b)
 }
-function transferName(edge){
- const {spec,g}=edge;
- return (spec.direction==='input'?[spec.file,g.name,'转换器']:['转换器',g.name,spec.file]).join(' → ')
-}
-function drawEdge(row,index,side,y){
- const spec=row[side],hit=positions.get(spec.at),g=hit?.g;
- if(spec.file)return drawTransfer(spec,g,index,side,y);
- const input=spec.incoming;
- const title=spec.incoming?.name||spec.misc?.name||g.name;
- const pending=!!g&&isPending(g),service=!!g&&!peers.includes(g);
- const p=svg(get('routes'),'g',{class:'route'}),dir=side==='left'?-1:1;
- const cx=500+dir*415,x=500+dir*136,mid=500+dir*263;
- const pair=!!spec.reply,off=pair?12:0,end=cx-dir*Math.sqrt(25*25-off*off);
- const edge={p,g,index,spec,title,side};routes.push(edge);
- const tap=()=>spec.incoming?showCaller(spec.incoming,index):spec.misc?showOther(spec.misc,index):switchGroup(g,spec.at,index);
- activate(p,title+' · '+spec.label,tap);
- svg(p,'title',{},title+' · '+spec.label+(spec.reply?' / '+spec.reply:''));
- svg(p,'rect',{x:Math.min(cx,x)-6,y:y-34,width:Math.abs(cx-x)+12,height:68,fill:'transparent'});
- const color=input?blue:gold;
- const from=[x,y-off],to=[end,y-off];
- arrow(p,input?to:from,input?from:to,color,pending,pair?-6:0);
- label(p,mid,y-off-11,spec.label,'edgeLabel',color);
- if(pair){
-  arrow(p,[end,y+off],[x,y+off],mint,pending,6);
-  label(p,mid,y+off+23,spec.reply,'edgeLabel',mint)
- }
- const circle={cx,cy:y,r:25,fill:pending?'#14283c':service?'url(#amber)':'url(#teal)',stroke:pending?blue:service?'#ffbc68':mint,'stroke-width':1.6};
- if(pending)circle['stroke-dasharray']='5 4';
- if(spec.misc){circle.fill='#263950';circle.stroke='#9cb2cb'}
- svg(p,'circle',circle);
- if(spec.misc)label(p,cx,y+4,'···','action',blue);
- if(pending)label(p,cx,y+6,'?','action',blue);
- label(p,cx,y-34,short(title,16),'caption',service?'#ffd195':pending?'#a7cfff':'#89e5d5')
-}
-function routesWithFiles(){return rows.some(r=>r.left?.file||r.right?.file)}
-function draw(){
- const h=Math.max(710,rows.length*108+62),cy=h/2;
- map.setAttribute('viewBox','0 0 1000 '+h);
- if(h>780){map.style.minHeight=h*.85+'px';get('stage').style.alignItems='flex-start'}
- svg(get('ring'),'ellipse',{cx:500,cy,rx:routesWithFiles()?300:342,ry:cy-10,fill:'#102034',stroke:'#388d88','stroke-width':1.6});
- const gap=108,start=cy-gap*(rows.length-1)/2;
- rows.forEach((row,i)=>{
-  const y=start+i*gap;
-  if(row.after)arrow(get('trunk'),[500,y-gap+33],[500,y-33],blue,row.after==='optional');
-  for(const side of ['left','right'])if(row[side])drawEdge(row,i,side,y);
-  const p=svg(get('steps'),'g',{class:'box'});boxes.push(p);
-  svg(p,'rect',{x:364,y:y-33,width:272,height:66,rx:10,fill:'#102338',stroke:'#619bd1','stroke-width':1.3});
-  label(p,500,y-4,row.title,'action');label(p,500,y+19,row.note,'note');
-  const link=routes.find(r=>r.index===i);
-  if(link)activate(p,row.title,()=>link.p.onclick())
- })
-}
-function light(index,group){
- for(const edge of routes){
-  const focus=index===edge.index&&(!group||edge.g===group);
-  edge.p.setAttribute('class','route'+(focus?' selected':index>=0&&index!==edge.index?' fade':''))
- }
- boxes.forEach((p,i)=>p.setAttribute('class','box'+(i===index?' selected':index>=0?' fade':'')))
-}
-let paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function motion(){
- map.setAttribute('class',paused?'pause':'play');set('pause',paused?'继续动画':'暂停动画')
+ get('pause').textContent=paused?'继续动画':'暂停动画';root.dataset.paused=String(paused)
 }
 get('pause').onclick=()=>{paused=!paused;motion()};
-draw();motion();
-const controls=[];
-let rowIndex=-1;
-function showPanel(){
- get('overview').hidden=true;get('detail').hidden=false;
- get('side').scrollTop=0;
- get('technical').open=false;
- get('pathNote').textContent='';
+const menu=get('group'),calls=get('call');
+function record(){
+ const g=groups[+menu.value],a=g?.samples[+calls.value],panel=get('evidence');
+ panel.replaceChildren();if(!a)return;
+ field(panel,'调用方向',data.name+' → '+a.owner+' → '+a.target);
+ field(panel,'输入',a.inputs);field(panel,'操作',a.task);field(panel,'返回与影响',a.result);
+ field(panel,'调用位置',a.at+' · '+a.caller);field(panel,'核对状态',a.confidence);
+ field(panel,'可查看',g.samples.length+' / '+g.count+' 处。统计为静态位置数，实际运行次数未知。');
+ if(!g.id)field(panel,'目标版本',identity(g))
 }
-function overview(){
- selected=null;rowIndex=-1;set('trail','交互全景');
- get('overview').hidden=false;get('detail').hidden=true;
- for(const [b] of controls)b.setAttribute('aria-pressed','false');
- for(const b of get('boundary').children)b.setAttribute('aria-pressed','false');
- light(-1);get('side').scrollTop=0
+function selectTarget(at){
+ calls.replaceChildren();
+ const g=groups[+menu.value];if(!g)return;
+ for(const [i,a] of g.samples.entries())calls.add(new Option(a.at+' · '+(a.adapt?a.caller:a.target),String(i)));
+ calls.value=String(Math.max(0,g.samples.findIndex(a=>a.at===at)));record()
 }
-function showCaller(entry,index){
- overview();showPanel();light(index);
- get('callPicker').hidden=true;get('functionPicker').hidden=true;
- get('quick').replaceChildren();get('info').replaceChildren();get('targetText').replaceChildren();
- set('sceneTitle','来自 '+entry.name);set('direction',entry.name+' → '+data.name);
- field(get('info'),'调用方原件指纹',entry.sha256);
- set('foot',entry.count+' 处已连接。参数和返回情况见调用方记录。')
-}
-function showOther(r,index=-1){
- overview();showPanel();light(index);
- get('callPicker').hidden=true;get('functionPicker').hidden=true;
- get('quick').replaceChildren();get('info').replaceChildren();get('targetText').replaceChildren();
- set('sceneTitle',r.name+' · '+r.count+' 处');
- set('direction',data.name+' → '+r.name);
- field(get('info'),'未归类的外部调用','已记录声明方，未据此认定具体的组件版本或系统服务。');
- for(const [name,n] of r.targets||[])get('info').append(node('p',name+' × '+n));
- set('foot',r.targets?'数字为静态调用位置数。':'公开版仅列声明方和数量。')
-}
-if(v.overview?.length&&remaining.length){
- get('extra').append(node('span','其他外部调用 →'));
- for(const r of remaining){
-  const b=node('button',r.name+' · '+r.count);b.onclick=()=>showOther(r);get('extra').append(b)
+function showRecords(step){
+ const refs=step?.refs||[],linked=[...new Set(refs.map(at=>positions.get(at).g))];
+ const chosen=step?linked:groups;
+ const facts=get('facts'),mac=get('mac');facts.replaceChildren();mac.replaceChildren();
+ field(facts,'当前范围',step?step.title+' · 下方可查全部调用':'全部操作');
+ for(const g of chosen){
+  const hits=refs.map(at=>positions.get(at)).filter(r=>r.g===g).map(r=>r.a);
+  field(facts,g.name,hits.length?hits.map(a=>a.caller+' · '+a.at).join('，'):g.count+' 处'+(g.id?'':' · '+identity(g)));
+  const tips=[...new Set(hits.map(a=>a.adapt).filter(Boolean))];
+  field(mac,g.name,tips.join(' ')||g.summary||'核对目标版本、参数和写回内容。')
  }
+ field(mac,'核对建议',v.advice);field(mac,'尚未确认',v.gaps);
+ get('evidence').replaceChildren();
+ menu.hidden=calls.hidden=!chosen.length;
+ const other=v.remaining.find(r=>r.name===step?.right?.misc);
+ if(other?.example)field(facts,other.name,other.example.at+' · '+other.example.target+' · '+other.example.task);
+ if(!chosen.length||!get('technical').open)return;
+ menu.value=String(groups.indexOf(chosen[0]));selectTarget(refs[0])
+}
+for(const [i,g] of groups.entries())menu.add(new Option(g.name+' · '+g.count+' 处',String(i)));
+menu.onchange=()=>selectTarget();calls.onchange=record;
+get('technical').ontoggle=()=>{if(get('technical').open)showRecords(steps[pick-1])};
+for(const r of v.remaining){
+ const block=node('details');block.append(node('summary','',r.name+' · '+r.count+' 处未归类调用'));
+ for(const [name,count] of r.targets||[])block.append(node('p','',name+' × '+count));
+ if(!r.targets)block.append(node('p','','公开版只显示声明方和数量。'));
+ get('otherCalls').append(block)
 }
 function render(){
- const a=points[+calls.value],f=selected?null:v.functions[+menu.value];
- const g=positions.get(a?.at)?.g||selected;
- const same=a&&routes.find(e=>e.spec.at===a.at||e.spec.operations?.includes(a.at));
- const active=same||routes.find(e=>e.g===g&&!e.spec.file&&e.index===rowIndex)||routes.find(e=>e.g===g&&!e.spec.file);
- rowIndex=active?.index??-1;
- light(rowIndex,g);
- const peer=g&&peers.includes(g),info=get('info'),text=get('targetText');
- const transfer=active?.spec.file;
- const reading=active?.spec.direction==='input';
- const service=g?.name||a?.owner;
- const source=positions.get(active?.spec.pathAt)?.g;
- const title=transfer?(reading?'读入文件':'输出文件'):(service||f?.name||'调用明细');
- set('sceneTitle',title);
- set('trail',transfer?transferName(active):a?.internal?'组件内部':service?'通过 '+short(service,32):'交互全景');
- if(transfer){
-  pathText(get('direction'),active);
-  set('pathNote',(reading?source.name+' 取得文件路径。':source.name+' 可另选输出目录。')+'实际读写交给 '+service+'（System.IO）。')
- }else{
-  set('direction',a?.internal?'组件内部':a?data.name+' → '+service:'当前函数没有调用样例');
-  get('pathNote').textContent=peer?identity(g):g?.id==='forms'&&v.overview?.length?'窗口负责选择文件或目录。读写内容由文件与数据流服务完成。':a?.task||f?.meaning||''
- }
- for(const id of ['quick','boundary'])for(const b of get(id).children)b.setAttribute('aria-pressed',String(b.dataset.at===a?.at));
- info.replaceChildren();text.replaceChildren();
- if(a){
-  field(info,'输入与来源',a.inputs);field(info,'发起的操作',a.task);
-  field(info,a.flow==='effect'?'产生的变化':'返回与影响',a.result);
-  field(info,'调用目标 · '+(a.confidence||'待核对'),a.owner+' → '+a.target)
- }else if(f){field(info,'函数作用',f.meaning);field(info,'输入输出及单位',f.io)}
- if(g)field(text,'Mac 适配线索',a?.adapt||g.summary||'核对目标版本、参数、返回值和写回行为。');
- set('foot',selected?selected.name+' · 共 '+selected.count+' 处静态调用，当前可查看 '+points.length+' 处。图中连线按功能合并。':'内部函数只展示部分样例。')
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===pick)));
+ const step=steps[pick-1],s=step||story;
+ get('stepTitle').textContent=step?pick+' · '+s.title:s.title;
+ get('chain').textContent=s.chain;get('extra').textContent=s.extra;
+ const peers=[...new Set((step?.refs||[]).map(at=>positions.get(at).g).filter(g=>!g.id))];
+ get('uncertain').hidden=!peers.length;
+ get('uncertain').textContent=peers.map(g=>g.name+' · '+identity(g)).join('　');
+ showRecords(step)
 }
-function switchGroup(service,at,index=-1){
- selected=service;rowIndex=index;showPanel();get('callPicker').hidden=false;
- for(const [b,group] of controls)b.setAttribute('aria-pressed',String(group===service));
- menu.disabled=!!service||!v.functions.length;
- get('functionPicker').hidden=!!service||!v.functions.length;
- points=(service||v.functions[+menu.value])?.samples||[];
- calls.replaceChildren();calls.disabled=!points.length;
- get('quick').replaceChildren();
- for(const [i,a] of points.entries()){
-  calls.add(new Option(a.at+' · '+a.target,String(i)));
-  if(a.adapt&&points.length>1){
-   const b=node('button',a.caller);b.dataset.at=a.at;
-   b.onclick=()=>{calls.value=String(i);render()};get('quick').append(b)
-  }
- }
- if(!points.length)calls.add(new Option('无调用样例',''));
- if(at)calls.value=String(points.findIndex(p=>p.at===at));
- render()
-}
-get('reset').onclick=overview;get('ring').onclick=overview;
-map.onclick=e=>{if(e.target===map)overview()};
-function pathText(el,edge){
- const {spec,g}=edge,read=spec.direction==='input';
- el.replaceChildren(node('span',(read?spec.file:'转换器')+' → '),node('b',g.name),node('span',' → '+(read?'转换器':spec.file)))
-}
-for(const edge of routes.filter(r=>r.spec.file)){
- const p=node('p','');pathText(p,edge);get('filePaths').append(p)
-}
-if(routesWithFiles())field(get('intro'),'选择路径 · 窗体控件','窗口让用户选择源文件，也可另选输出目录。文件内容由 System.IO 读写。');
-else field(get('intro'),'外部交互','图中按调用目标分组。没有证据连接的步骤不表示执行顺序。');
-for(const g of groups){
- const i=peers.indexOf(g),b=node('button',g.name+' · '+g.count+(i<0?'':' 处 · '+identity(g)));
- if(i>=0&&!isPending(g))b.style.borderStyle='solid';
- b.onclick=()=>switchGroup(g);controls.push([b,g]);get(i<0?'tools':'peers').append(b)
-}
-if(v.functions.length){
- const b=node('button','查看内部函数');b.onclick=()=>switchGroup(null);
- controls.push([b,null]);get('inside').append(b)
-}
-for(const x of v.boundary||[]){
- const g=groups.find(group=>group.samples.some(a=>a.at===x.at));
- if(!g)continue;
- const b=node('button',x.label);b.dataset.at=x.at;b.onclick=()=>switchGroup(g,x.at);get('boundary').append(b)
-}
-menu.onchange=()=>switchGroup(null);calls.onchange=render;
-overview();
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&parent!==window)parent.postMessage('aspen-close','*')})
+for(const [k,t] of [['原件',data.name],['原件 SHA-256',data.sha256],['冻结成果指纹',data.reportSha256],['调查报告指纹',v.documentSha256],['外部调用',v.externalCount+' 处']])field(get('audit'),k,t);
+for(const [k,t] of [['调查问题',v.summary],['关键行为',v.behavior],['外部依赖',v.external]])field(get('audit'),k,t);
+for(const r of sources)field(get('attribution'),'已确认调用方',r.name+' · '+r.sha256);
+for(const r of data.links)field(get('attribution'),r.name,r.sha256||'目标指纹待确认');
+const fn=get('fn');get('methods').hidden=!v.functions.length;
+for(const [i,f] of v.functions.entries())fn.add(new Option(f.name,String(i)));
+fn.onchange=()=>{
+ const f=v.functions[+fn.value],area=get('meaning');area.replaceChildren();
+ if(f){field(area,'函数作用',f.meaning);field(area,'输入输出',f.io)}
+};
+fn.onchange();motion();render();
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&parent!==window)parent.postMessage('aspen-close','*')});
 </script>
 </html>
