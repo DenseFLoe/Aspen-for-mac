@@ -92,6 +92,11 @@ dialog::backdrop{background:#000a}dialog h3{margin:18px 0 4px}dialog .actions{ma
 #viewer .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid #203645;background:#0a1320}
 #viewerTitle{font-weight:500;font-size:16px;color:#8cebd8}#viewerName{margin-left:10px}
 #viewer .bar div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#discVersions{display:flex;gap:3px;padding:3px;background:#07121f;border:1px solid #2c4459;border-radius:10px}
+#discVersions button{background:transparent;border:1px solid transparent;color:#afc5d8;padding:6px 12px}
+#discVersions button[aria-pressed=true]{background:#153a3b;border-color:#45bca9;color:#84efda}
+#discVersions button:hover{color:white}
+@media(max-width:850px){#viewer .bar{flex-wrap:wrap}#discVersions{order:5;margin:auto;flex-basis:100%;justify-content:center}#discVersions button{flex:1}}
 #viewer .bar button{white-space:nowrap}#microPage{border:0;width:100%;height:100%}
 @media(prefers-reduced-motion:no-preference){#viewer:not([hidden]){animation:reveal .44s cubic-bezier(.2,.74,.23,1)}@keyframes reveal{from{transform:scale(.14);opacity:0;clip-path:circle(12%)}to{transform:scale(1);opacity:1;clip-path:circle(150%)}}}
 @media(max-width:780px){#viewerName,#viewerSave{display:none}#viewer .bar{padding:9px;gap:6px}#viewer button{padding:6px 8px}#viewerTitle{font-size:14px}#packages{max-height:115px}}
@@ -130,7 +135,7 @@ dialog::backdrop{background:#000a}dialog h3{margin:18px 0 4px}dialog .actions{ma
 <footer><span><i class="dot c"></i><span id="status"></span></span><span>拖动旋转　·　滚轮缩放　·　单击查看关联</span></footer>
 </div>
 <section id="viewer" hidden>
-<div class="bar"><button id="viewerExit">‹　收起圆盘</button><div><strong id="viewerTitle"></strong><small id="viewerName"></small></div><button id="viewerDetail">组件详情</button><button id="viewerSave">导出 HTML</button></div>
+<div class="bar"><button id="viewerExit">‹　收起圆盘</button><div><strong id="viewerTitle"></strong><small id="viewerName"></small></div><nav id="discVersions" aria-label="圆盘版本" hidden><button id="viewHand">手工版</button><button id="viewAuto">自动版</button></nav><button id="viewerDetail">组件详情</button><button id="viewerSave">导出 HTML</button></div>
 <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" id="microPage" title="组件圆盘"></iframe>
 </section>
 <dialog id="help"><div class="row"><h2>组件如何进入空间</h2><button id="close">关闭</button></div>
@@ -220,6 +225,17 @@ function validate(raw){
  return v
 }
 for(const pack of db.installed){const item=validate(pack);real.set(item.sha256,item);example.set(item.sha256,item)}
+const autoDiscs=new Map();
+for(const html of db.autoDiscs||[]){
+ const item=validate({...parsePage(html),html}),base=real.get(item.sha256);
+ assert(base?.view?.kind==='tower-port-v1'&&item.view.kind==='investigation/v1'&&
+  base.reportSha256===item.reportSha256&&sameData(base.windows,item.windows)&&sameData(base.links,item.links)&&
+  !autoDiscs.has(item.sha256),'对比圆盘与原件不一致');
+ autoDiscs.set(item.sha256,item)
+}
+function alternateFor(item){
+ return item===real.get(item.sha256)?autoDiscs.get(item.sha256):null
+}
 async function loadFiles(files){
  if(!files.length)return;
  try{
@@ -585,12 +601,19 @@ function neighbours(id){
 }
 const lens=(()=>{
  const panel=by('viewer'),frame=by('microPage');
- let current=null;
+ let current=null,displayed=null;
  function finish(){
-  panel.hidden=true;frame.removeAttribute('srcdoc');current=null;dirty=true;canvas.focus({preventScroll:true})
+  panel.hidden=true;frame.removeAttribute('srcdoc');current=null;displayed=null;dirty=true;canvas.focus({preventScroll:true})
  }
- function show(id){
-  const item=active.get(id);if(!hasDisc(item))return;
+ function show(id,version='hand'){
+  const base=active.get(id);if(!hasDisc(base))return;
+  const alternate=alternateFor(base);
+  const item=version==='auto'&&alternate?alternate:base;
+  if(item===displayed)return;
+  displayed=item;
+  by('discVersions').hidden=!alternate;
+  by('viewHand').setAttribute('aria-pressed',String(item===base));
+  by('viewAuto').setAttribute('aria-pressed',String(item===alternate));
   stopSpin();by('tip').hidden=true;hover=null;current=id;
   const p=screen.find(v=>v.n.id===id),r=canvas.getBoundingClientRect();
   panel.style.transformOrigin=p?(p.X+r.left)+'px '+(p.Y+r.top)+'px':'center';
@@ -603,9 +626,11 @@ const lens=(()=>{
   frame.srcdoc='<!doctype html>'+meta+context+item.html.replace(/^\s*<!doctype html>/i,'');
   panel.hidden=false;by('viewerExit').focus({preventScroll:true});
  }
+ by('viewHand').onclick=()=>show(current);
+ by('viewAuto').onclick=()=>show(current,'auto');
  by('viewerExit').onclick=finish;
  by('viewerDetail').onclick=()=>{let id=current;finish();choose(id)};
- by('viewerSave').onclick=()=>{let item=active.get(current);if(item)download(templateName(item).slice(0,-5)+'.html',item.html,true)};
+ by('viewerSave').onclick=()=>{const item=displayed;if(item)download(templateName(item).slice(0,-5)+(item===autoDiscs.get(current)?'-auto':'')+'.html',item.html,true)};
  window.addEventListener('message',e=>{if(!panel.hidden&&e.source===frame.contentWindow&&e.data==='aspen-close')finish()});
  return {show,hide:finish,finish,get open(){return !panel.hidden}}
 })();
@@ -616,7 +641,7 @@ function shortcuts(){
  for(const item of choices){
   const b=button('',()=>lens.show(item.sha256),'packOpen');
   const line=el('span','',item.view.title||item.name);
-  line.append(el('small','',item.view.draft?'自动初稿 · '+item.name:item.name));
+  line.append(el('small','',alternateFor(item)?'手工版 / 自动版':item.view.draft?'自动初稿 · '+item.name:item.name));
   b.append(el('i',''),line,el('span','arrow','展开 ›'));b.title=item.name;
   tray.append(b)
  }
@@ -624,8 +649,8 @@ function shortcuts(){
 
 resize();refresh();requestAnimationFrame(tick);
 function openLinkedDisc(){
- const key=/^#component=([0-9a-f]{64})$/.exec(window.location?.hash||'')?.[1];
- if(key&&hasDisc(active.get(key)))lens.show(key)
+ const link=/^#component=([0-9a-f]{64})(?:&view=(auto|hand))?$/.exec(window.location?.hash||'');
+ if(link&&hasDisc(active.get(link[1])))lens.show(link[1],link[2])
 }
 openLinkedDisc();
 window.addEventListener('hashchange',openLinkedDisc);

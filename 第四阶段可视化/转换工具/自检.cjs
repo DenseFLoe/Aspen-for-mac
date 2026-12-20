@@ -75,6 +75,30 @@ const html=fs.readFileSync(require('node:path').join(__dirname,'..',process.argv
 const {run,elements}=scene(html,'host');
 const entries=run('db.installed');
 assert.equal(run('real.size'),entries.length);
+if(process.argv.includes('--公开')){
+ assert.equal(run('autoDiscs.size'),1);
+ const variant=run('[...autoDiscs.values()][0]');
+ const primary=entries.find(item=>item.sha256===variant.sha256);
+ assert.equal(primary.view.kind,'tower-port-v1');
+ assert.equal(variant.view.overview.ordered,false);
+ assert.equal(variant.view.externalCount,1115);
+ assert.equal(variant.links[0].sha256,undefined);
+ assert.equal([...variant.view.services,...variant.view.peers].flatMap(g=>g.samples).length,99);
+ run("window.location={hash:'#component='+[...autoDiscs.keys()][0]+'&view=auto'};openLinkedDisc()");
+ const shows=item=>assert(elements.microPage.srcdoc.endsWith(item.html.replace(/^<!doctype html>/i,'')));
+ shows(variant);
+ assert(!elements.discVersions.hidden);
+ assert.equal(elements.viewAuto['aria-pressed'],'true');
+ const child=scene(elements.microPage.srcdoc,variant.name);
+ assert.equal(child.elements.atlas.children.length,7);
+ testConnections(child);
+ elements.viewHand.click();shows(primary);
+ assert.equal(elements.viewHand['aria-pressed'],'true');
+ elements.viewAuto.click();shows(variant);
+ run("window.location.hash=window.location.hash.split('&')[0];openLinkedDisc()");
+ shows(primary);
+ run('lens.finish()');
+}
 if(entries.length){
  run("window.location={hash:'#component='+db.installed[0].name};openLinkedDisc()");
  assert(!run('lens.open'));
@@ -88,6 +112,7 @@ for(const entry of entries){
  assert(run('hasDisc(real.get('+id+'))'));
  run('lens.show('+id+')');
  assert.equal(elements.viewer.hidden,false);
+ if(process.argv.includes('--公开'))assert.equal(elements.discVersions.hidden,!run('autoDiscs.has('+id+')'));
  assert(elements.microPage.srcdoc.endsWith(entry.html.replace(/^<!doctype html>/i,'')));
  const child=scene(elements.microPage.srcdoc,entry.name);
  if(entry.view.kind==='tower-port-v1'){
