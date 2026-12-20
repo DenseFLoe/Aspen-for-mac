@@ -62,7 +62,10 @@ function note(text){clearTimeout(noticeTimer);$('notice').textContent=text;$('no
 const stage=Universe($('sky'),{
  colors,names,blur:closeDrawer,
  click(h){if(h.skyShell)winList();else if(h.sky)localSky(h);else if(h.s)openSphere(h.s);else listEdges(h.records,h.b?h.a.s.file+' 与 '+h.b.s.file:'悬空接点')},
- state(z,s,p){$('zoom').textContent=z+'%';$('rotate').setAttribute('aria-pressed',s);$('pan').setAttribute('aria-pressed',p)},
+ state(z,s,p,scale,lo,hi){
+  const bar=$('range'),v=Math.log(scale/lo)/Math.log(hi/lo);
+  bar.value=Math.round(v*1000);bar.style.setProperty('--amount',v*100+'%');bar.setAttribute('aria-valuetext',z+'%');
+  $('zoom').textContent=z>=10000?+(z/100).toFixed(1)+'×':z+'%';$('rotate').setAttribute('aria-pressed',s);$('pan').setAttribute('aria-pressed',p)},
  tip(h,x,y){
   const t=$('tip');t.hidden=!h;if(!h)return;
   t.textContent=h.skyShell?'Windows 天球 · 点击查看服务':h.sky?h.a.s.file+' → Windows\n'+h.services.map(g=>byId.get(g.target).file).join(' · ')+'\n'+h.records.length+' 条记录 · 点击展开':serviceSet.has(h.s)?'Windows · '+h.s.file+'\n'+h.s.name+' · '+h.edges.length+' 个调用方\n'+lookup.get(h.s.id).length+' 条记录 · 点击查看接口':h.s?[h.s.file,h.s.name,h.s.placeholder?'仅有清单，等待球包':h.s.workers.length+' 位工作者 · '+h.edges.length+' 个接点 · '+lookup.get(h.s.id).length+' 条记录'].filter(Boolean).join('\n'):
@@ -274,11 +277,12 @@ $('more').onclick=()=>{
  el(panel,'h3','如何读图');
  el(panel,'p','实线代表身份吻合，紫色虚线代表名称候选。箭头从调用方指向目标。悬空端点保留待区分、待接入和缺口。');
  el(panel,'p','两个组件共享一根主线，双向调用显示两个箭头。「虚假之天」将 Windows 依赖汇入外壳，点黄绿色接点可看服务、接口和工作者。「服务球」会单独展示每项服务。每个对端共用一个球壳接点，点开可查全部记录。橙色是缺口，蓝色是待接入。使用搜索定位可突出相关连线。接线表保留完整记录。');
- el(panel,'p','拖动旋转，Shift 加拖动平移，滚轮缩放。按 / 搜索，按 Esc 返回。');
+ el(panel,'p','拖动旋转，Shift 加拖动平移。滚轮对准组件拉近，或拖动底部滑条从 4% 缩放到 1000 倍，点读数回到 100%。按 / 搜索，按 Esc 返回。远景显示全部星点。出现「连线抽样」时，画面按类别抽取约 1,600 组主线。悬停或定位组件可展开相关连线，接线表始终保留全部记录。');
 };
 $('close').onclick=closeDrawer;$('audit').onclick=()=>listEdges();
 $('lookup').onclick=$('count').onclick=searchList;
 $('home').onclick=()=>{closeDrawer();stage.home()};$('pan').onclick=stage.pan;$('rotate').onclick=stage.spin;
+$('range').oninput=e=>{closeDrawer();stage.setZoom(Number(e.target.value)/1000)};
 $('minus').onclick=()=>stage.zoom(.8);$('plus').onclick=()=>stage.zoom(1.25);$('zoom').onclick=stage.resetZoom;
 $('full').onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{note('当前预览不支持全屏')}};
 window.onkeydown=e=>{
