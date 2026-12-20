@@ -276,7 +276,10 @@ def render(template, sphere):
     need(template.count(MARK) == 1 and '</body>' in template, '球模板缺少数据位或结束标签')
     payload = encode(sphere)
     tag = '<script type="application/json" id="sphere-data">' + payload + '</script>\n'
-    return template.replace(MARK, payload).replace('</body>', tag + '</body>', 1)
+    matcher = (HERE / '匹配.js').read_text('utf-8-sig')
+    need('</script' not in matcher.lower(), '匹配脚本包含意外的结束标签')
+    standalone = template.replace('<script>', '<script>\n' + matcher + '\n</script>\n<script>', 1)
+    return standalone.replace(MARK, payload).replace('</body>', tag + '</body>', 1)
 
 
 def save(path, data):
