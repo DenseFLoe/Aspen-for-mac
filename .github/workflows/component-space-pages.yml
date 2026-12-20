@@ -1,0 +1,46 @@
+name: Aspen component space Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '第四阶段可视化/公开版/index.html'
+      - '.github/workflows/component-space-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: aspen-component-space-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /第四阶段可视化/公开版/index.html
+      - name: Stage only the public page
+        run: |
+          test -s '第四阶段可视化/公开版/index.html'
+          mkdir -p "$RUNNER_TEMP/component-site"
+          cp '第四阶段可视化/公开版/index.html' "$RUNNER_TEMP/component-site/index.html"
+          sha256sum "$RUNNER_TEMP/component-site/index.html"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/component-site
+      - id: deploy
+        uses: actions/deploy-pages@v4
