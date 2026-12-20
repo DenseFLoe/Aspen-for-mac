@@ -114,6 +114,33 @@ def report_view(base,folder,manifest,service,services):
         functions=[function_info(f) for f in selected],services=groups,
         documentSha256=digest(raw))
 
+def target_name(declared,actual):
+    # 程序集声明方可以不带扩展名。名称只校验已给出的指纹，不能据此选定目标。
+    declared,actual=declared.casefold(),actual.casefold()
+    return declared==actual or declared==re.sub(r'\.(dll|exe)$','',actual)
+
+def bind_targets(base,hashes,catalog):
+    links=[dict(a) for a in base['links']]
+    for raw in hashes:
+        h=raw.lower()
+        must(h in catalog and h!=base['sha256'],'请提供已核实的其他组件完整原件指纹')
+        rows=[a for a in links if target_name(a['name'],catalog[h]['name'])]
+        must(len(rows)==1 and not rows[0].get('sha256'),'目标与本件调用不符或版本冲突 '+h)
+        rows[0]['sha256']=h
+    return dict(base,links=links)
+
+def list_links(installed,catalog):
+    ids={c['sha256'] for c in installed}
+    for src in installed:
+        for link in src['links']:
+            h=link.get('sha256')
+            if h:
+                state=('已连接' if h in ids else '待导入')+' '+h
+            else:
+                n=sum(target_name(link['name'],c['name']) for c in catalog.values() if c['sha256']!=src['sha256'])
+                state=f'待确认指纹，{n} 个候选'
+            print(f"{src['name']} → {link['name']} · {link['count']} 处 · {state}")
+
 def check_component(c,catalog,samples,services):
     h=c['sha256']
     must(h in catalog,'原件未在 2A 台账登记 '+str(h))
@@ -136,19 +163,22 @@ def check_component(c,catalog,samples,services):
         must(isinstance(name,str) and name.strip() and len(name)<512,'请填写目标名称')
         target=a.get('sha256')
         if target is not None:
-            must(target!=h and target in catalog and catalog[target]['name']==name,'目标名称或指纹不符')
+            must(target!=h and target in catalog and target_name(name,catalog[target]['name']),'目标名称或指纹不符')
         token=target or 'n:'+name
         must(token not in seen,'目标重复')
         seen.add(token)
         count(a)
+    original=samples[h]
+    def signature(items):return [(x['name'],x['count']) for x in items]
+    must(sorted(signature(c['links']))==sorted(signature(original['links'])),'组件调用与冻结调查不符')
     v=c['view']
     if 'peers' in v:
         if isinstance(v.get('overview'),dict):
             check_story(v['overview'],v['services'],v['peers'],v['remaining'])
-        original=samples[h]
         must(c['windows']==original['windows'],'服务统计与冻结外部调用不符')
-        def signature(items):return [(x['name'],x['count']) for x in items]
-        must(signature(c['links'])==signature(original['links'])==signature(v['peers']),'组件调用与调查不符')
+        must(signature(c['links'])==signature(v['peers']),'圆盘与总图的组件调用不符')
+        for link,peer in zip(c['links'],v['peers']):
+            must(not peer.get('sha256') or peer['sha256']==link.get('sha256'),'圆盘与总图的目标指纹冲突')
         must([(x['id'],x['count']) for x in v['services']]==[(x['id'],x['count']) for x in c['windows']],'服务组不一致')
         seen=set()
         for g in v['peers']+v['services']:
@@ -194,6 +224,7 @@ def main(home,data,frozen,service):
     gen=sub.add_parser('生成',help='读第四阶段调查报告.md、冻结目录或原件完整指纹')
     gen.add_argument('inputs',nargs='*')
     gen.add_argument('--全部',action='store_true')
+    gen.add_argument('--目标指纹',action='append',default=[],help='仅单件生成，指定已核实的被调用组件完整原件 SHA-256，可重复')
     gen.add_argument('--接入',action='store_true')
     gen.add_argument('--更新',action='store_true')
     imp=sub.add_parser('导入',help='接入独立 HTML 或组件包目录')
@@ -205,6 +236,7 @@ def main(home,data,frozen,service):
     pack.add_argument('--更新',action='store_true')
     sub.add_parser('重建')
     sub.add_parser('列表')
+    sub.add_parser('连线',help='只读列出已接入组件的调用方向、位置数和接线状态')
     sub.add_parser('核对交互',help='只读核对当前全部第四阶段冻结调查，不生成文件')
     args=parser.parse_args()
     catalog={v['sha256']:v for v in data['registry']}
@@ -242,11 +274,13 @@ def main(home,data,frozen,service):
                 key=known.get(digest(report.read_bytes()))
                 must(key,'未匹配到当前 2A 第四阶段冻结调查报告，检查是否为旧版或修改件 '+str(report))
                 selected[key]=None
+        must(not args.目标指纹 or (not args.全部 and len(selected)==1),'指定目标指纹时限一件调用方')
         for key in selected:
             if args.全部 and args.接入 and key in entries:
                 print('已接入，批量跳过',samples[key]['name'])
                 continue
-            incoming.append(package(home,samples[key],frozen,service,services))
+            base=bind_targets(samples[key],args.目标指纹,catalog)
+            incoming.append(package(home,base,frozen,service,services))
         if not args.接入:return
     elif args.cmd=='打包':
         for name in args.inputs:
@@ -286,6 +320,9 @@ def main(home,data,frozen,service):
         must(actual==stamp and obj['sha256']==key and v['name']==obj['name'],'接入库指纹不符 '+key)
         installed.append(obj)
         print('接入',obj['name'],key)
+    if args.cmd=='连线':
+        list_links(installed,catalog)
+        return
     if args.cmd=='列表':return
     data['installed']=installed
     html=(TOOLS/'页面模板.html.in').read_text(encoding='utf8')
