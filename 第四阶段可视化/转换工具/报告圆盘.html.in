@@ -2,120 +2,84 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>第四阶段 · 组件圆盘</title>
+<title>第四阶段 · 组件全景</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#e8f2fc;background:#09131f;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
-main{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(315px,31vw)}
-article{display:flex;flex-direction:column;padding:22px 24px;background:radial-gradient(ellipse at 42% 48%,#163044,#091421 72%)}
-aside{background:#0d1927;border-left:1px solid #273949;padding:20px;overflow:auto;scrollbar-color:#345069 transparent;scrollbar-width:thin}
-h1,h2,h3,p{margin:0;font-weight:400}h1{font-size:clamp(16px,2vw,22px);line-height:1.4;margin:5px 0}h2{font-size:16px}small,.hint{font-size:12px;color:#9fb6ca}
-em{color:#76ebd9;font-size:12px;font-style:normal}button,select{font:inherit;color:inherit;border:1px solid #35485c;background:#112336;border-radius:8px;padding:7px 10px;cursor:pointer}
+*{box-sizing:border-box}body{margin:0;color:#e1edf9;background:#08121e;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(294px,26vw,410px);height:100dvh;min-height:520px}
+article{display:flex;flex-direction:column;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 45%,#102236,#07111e 72%)}
+aside{overflow:auto;padding:18px;background:#0c1826;border-left:1px solid #253b50;scrollbar-color:#345069 transparent;scrollbar-width:thin}
+header,footer{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:12px 18px}
+header{justify-content:space-between;padding-bottom:4px}footer{color:#a6bed3;font-size:12px;padding-top:4px}
+h1,h2,p{margin:0;font-weight:500}h1{font-size:17px}h2{font-size:14px;margin:13px 0 6px}
+em{color:#74e1cf;font-size:12px;font-style:normal}small,.hint{font-size:12px;color:#9fb6ca}
+p{margin:4px 0 10px;color:#c8d9e8;font-size:13px;font-weight:400}
+button,select{font:inherit;color:inherit;border:1px solid #32485e;background:#112336;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px}
 button:hover,button[aria-pressed=true]{color:#83efdd;border-color:#51bba9;background:#153a3b}
-select{width:100%;font-size:13px;text-overflow:ellipsis;margin:5px 0 10px}
-summary{cursor:pointer;color:#c6d8e9}details{border-top:1px solid #253846;padding:13px 0 0;margin:14px 0 0}
-p{margin:5px 0 10px;color:#c6d7e5;font-size:13px}b{font-weight:500;color:#edf6fe}
-#chart{position:relative;width:100%;max-width:clamp(550px,94vh,980px);margin:auto;align-self:center;flex:none;container-type:inline-size;isolation:isolate}
-#chart [hidden]{display:none}
-.ring{width:69%;aspect-ratio:1;border-radius:50%;position:relative;background:radial-gradient(circle,#13314896,#143b513d);box-shadow:inset 0 0 0 1.5px #449d97,inset 0 0 45px #287b8524}
-.ring>em{position:absolute;left:25%;width:50%;text-align:center;line-height:1.3;font-size:clamp(11px,1.6cqw,14px);top:7%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.ring>#location{top:auto;bottom:7%;color:#94b4ca}
-.step{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);width:64%;height:16%;display:flex;flex-direction:column;justify-content:center;padding:0 2%;border:1px solid #3d6281;text-align:center;border-radius:12px;background:#102237;line-height:1.36;font-size:clamp(12px,1.85cqw,16px)}
-.step strong{font-size:clamp(11px,1.65cqw,14px);font-weight:500;color:#98caff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
-.step span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.step.call{top:50%;width:74%;border-color:#45978f;background:#0c2b36}
-.step.call strong{color:#79e6d4}
-.step.bottom{top:74%;border-color:#39786f}
-.step.bottom strong{color:#92e0bf}
-#paths{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1;fill:none;stroke-width:2}
-#paths .pulse{stroke-width:3;stroke:#fff;stroke-linecap:round;stroke-dasharray:4 104;stroke-dashoffset:5;animation:travel 4.2s linear infinite}
-#paths #callPulse{animation-delay:.78s}
-#paths #returnPulse{animation-delay:1.63s}
-@keyframes travel{0%{stroke-dashoffset:5}20%,100%{stroke-dashoffset:-101}}
-@media(prefers-reduced-motion:reduce){#paths .pulse{display:none}}
-.tag{position:absolute;z-index:2;font-size:clamp(11px,1.7cqw,14px);line-height:1.25;color:#ffc072;white-space:nowrap;transform:translate(-50%,calc(-100% - 6px))}
-#returnTag{color:#70e2cd;transform:translate(-50%,6px)}
-#target{position:absolute;left:89%;top:50%;transform:translate(-50%,-50%);width:11%;aspect-ratio:1}
-#orb{display:block;border-radius:50%;width:100%;height:100%;background:radial-gradient(circle at 32% 24%,#fff8df,#a8cdff 18%,#608bd0 44%,#153754 80%,#6197be);box-shadow:0 0 30px #4f8fc830}
-#orb.win{background:radial-gradient(circle at 32% 24%,#fff8df,#ffd096 18%,#fa992b 46%,#823211 80%,#ffac41);box-shadow:0 0 30px #ff943829}
-#orb.unknown{background:none;border:2px dashed #9cacc2}
-#targetName{position:absolute;bottom:calc(100% + 10px);width:192%;left:-46%;text-align:center;font-size:clamp(11px,1.9cqw,16px);color:#a8cdff;line-height:1.4}
-#orb.win+#targetName{color:#ffc27e}
-#chart.local .ring{margin:auto}
-article{gap:12px;min-width:0}
-@container (width < 570px){
- .ring{width:72%}.ring>em{top:4%}.ring>#location{bottom:4%}
- .step{width:65%;height:19%;line-height:1.25;border-radius:8px}
- .step.call{width:78%}
- .step span{-webkit-line-clamp:1}.step strong{margin:0}
- #target{width:12%;left:90%}#targetName{width:160%;left:-30%}
-}
-@container (width < 365px){
- .ring>em{display:none}.step{top:24%;width:68%;font-size:11px}
- .step.bottom{top:76%}.step.call{top:50%}
-}
-#targetText{line-height:1.5;font-size:13px;padding:12px;border-left:2px solid #58ceb9;background:#0a1422}
-#targetText p{margin:3px 0}#tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#tools button{font-size:12px}
-code{font:12px/1.55 Consolas;color:#acccde}#proof{padding-top:10px}
-#foot{font-size:12px;color:#95b1ca;margin-top:6px}
-@media(min-width:901px){main{height:100dvh;min-height:610px}article{overflow:auto}}
-@media(max-width:900px){main{display:block}aside{border:0;border-top:1px solid #273949}#chart{max-width:720px}article{padding:18px}}
-@media(max-width:640px){article,aside{padding:13px}}
-#boundary,#peers,#tools,#quick{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}
+select{width:100%;font-size:13px;text-overflow:ellipsis;margin:4px 0 10px}
+summary{cursor:pointer;color:#c6d8e9}details{border-top:1px solid #253846;padding:12px 0 0;margin:12px 0 0}
+#stage{min-height:0;flex:1;display:flex;align-items:center;overflow:auto}
+#map{display:block;width:100%;height:100%;flex:none;font-family:inherit}
+#map text{text-anchor:middle;pointer-events:none;fill:#deedfc;font-size:16px}
+#map .action{font-size:18px;font-weight:600}
+#map .note{font-size:14px;fill:#acc4d8}
+#map .caption{pointer-events:auto;font-weight:500;paint-order:stroke;stroke:#0a1624;stroke-width:5;stroke-linejoin:round}
+#extra{display:flex;flex-wrap:wrap;gap:6px;padding:4px 18px 8px;align-items:center;color:#96abc0;font-size:12px}
+#extra:empty{display:none}#extra button{padding:3px 8px;color:#c1d2e6;background:#0d1c2d}
+#map .edgeLabel{font-size:15px;paint-order:stroke;stroke:#0a1624;stroke-width:5;stroke-linejoin:round}
+#map .route,#map .box{transition:opacity .18s;cursor:pointer;outline:none}
+#map .fade{opacity:.34}
+#map .route:is(:hover,:focus),#map .box:is(:hover,:focus){opacity:1}
+#map .route:is(:hover,:focus,.selected) .track{stroke-width:3}
+#map .box:is(:hover,:focus,.selected) rect{stroke:#72ebd7;fill:#10323b}
+#map .dot{stroke-width:4;stroke-linecap:round;stroke-dasharray:.4 104;animation:travel 3.2s linear infinite;pointer-events:none}
+@keyframes travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+#map.pause .dot{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#map .dot{animation-play-state:paused}#map.play .dot{animation-play-state:running}}
+#boundary,#peers,#tools,#quick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 #boundary:empty,#quick:empty{display:none}
-#boundary button,#peers button,#quick button{font-size:13px;padding:5px 10px}
-#peers button{border-style:dashed;color:#a9d9ff}
-#peers button[aria-pressed=true]{border-color:#8ec5ff;background:#19324d;color:#e2f0ff}
-#quick button{font-size:12px}
-#direction{font-size:13px;color:#9cd4ff;margin:0 0 6px}
-#chart.pending #callPath,#chart.pending #returnPath{stroke-dasharray:6 4}
-#chart.pending #orb{background:#13293d;border:2px dashed #98c8ef;box-shadow:none}
-#chart.pending #orb:after{content:"?";display:grid;place-items:center;height:100%;font-size:clamp(14px,3cqw,26px);color:#a7d3ff}
-#chart.pending #targetName{color:#abd6ff}
-#incoming{font-size:12px;color:#a7bed2;margin-bottom:10px}
-#others summary{font-size:13px}
-aside h2{margin-top:10px;font-size:14px}
-#peers:empty{margin:0}
-#targetText{margin-top:auto}
+#peers button{border-style:dashed;color:#a9d9ff;text-align:left}
+#direction{font-size:13px;color:#9cd4ff;margin:6px 0}
+#incoming,#stats,#foot{font-size:12px;color:#a7bed2;margin:8px 0}
+#sceneTitle,#title{font-size:17px;color:#86ecdc}
+#intro,#targetText{margin:12px 0;border-left:2px solid #f3b771;padding-left:12px}
+#reset{color:#86ecdc;border-color:#347669}#inside{margin-top:14px}
+#summaryBox{border-bottom:1px solid #253846;padding-bottom:8px;margin-bottom:12px}
+#info p{margin-bottom:5px}#targetText p{margin-bottom:0}
+#otherTitle{font-size:13px}
+@media(max-width:900px){main{display:block;height:auto}aside{border:0;border-top:1px solid #273949}#stage{display:block}#map{height:auto;min-width:710px}header,footer{padding:10px 12px;gap:6px 10px}aside{padding:14px}}
 </style>
 <main>
 <article>
-<header><em>第 4 阶段　/　自动初稿</em><h1 id="title"></h1><div id="stats" class="hint"></div><div id="boundary"></div></header>
-<div id="chart" role="group" aria-label="当前调用的输入、调用方向和处理结果">
- <div class="ring">
- <em>组件内部</em>
- <div class="step" id="sourceStep"><strong id="from">输入与来源</strong><span id="input"></span></div>
- <div class="step call" id="callStep"><strong id="method"></strong><span id="purpose"></span></div>
- <div class="step bottom" id="resultStep"><strong id="outcome">返回与影响</strong><span id="result"></span></div>
- <em id="location"></em>
- </div>
- <div id="target"><span id="orb"></span><span id="targetName"></span></div>
- <svg id="paths" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-   <marker id="down" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="9" refY="4.5" orient="auto"><path fill="#96caff" stroke="none" d="M0 0L9 4.5L0 9Z"/></marker>
-   <marker id="out" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto"><path fill="#ffc072" stroke="none" d="M0 0L10 5L0 10Z"/></marker>
-   <marker id="in" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto"><path fill="#65dfc6" stroke="none" d="M0 0L10 5L0 10Z"/></marker>
-  </defs>
-  <path id="feedPath" stroke="#96caff" marker-end="url(#down)"/>
-  <path id="callPath" stroke="#ffc072" marker-end="url(#out)"/>
-  <path id="returnPath" stroke="#65dfc6" marker-end="url(#in)"/>
-  <path id="feedPulse" class="pulse" pathLength="100"/>
-  <path id="callPulse" class="pulse" pathLength="100"/>
-  <path id="returnPulse" class="pulse" pathLength="100"/>
- </svg>
- <span class="tag" id="callTag">调用</span><span class="tag" id="returnTag">返回</span>
+<header><div><em>第 4 阶段　/　自动初稿</em>　<strong>交互全景</strong></div>
+<div><button id="reset">显示全部连线</button> <button id="pause">暂停动画</button></div></header>
+<div id="stage">
+<svg id="map" role="group" aria-label="组件与外部的输入、输出和调用关系" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="amber" cx=".32" cy=".23" r=".8"><stop stop-color="#fff6dc"/><stop offset=".43" stop-color="#ffb853"/><stop offset="1" stop-color="#ab4814"/></radialGradient>
+<radialGradient id="teal" cx=".32" cy=".23" r=".8"><stop stop-color="#defff9"/><stop offset=".43" stop-color="#45c4b9"/><stop offset="1" stop-color="#115462"/></radialGradient>
+</defs>
+<g id="ring"></g><g id="trunk"></g><g id="routes"></g><g id="steps"></g>
+</svg>
 </div>
-<div id="targetText"></div>
-<div id="foot"></div>
+<div id="extra"></div>
+<footer><span style="color:#8bbfff">→ 输入 / 步骤</span><span style="color:#ffbe6b">→ 发起调用</span><span style="color:#65e1c8">→ 返回 / 输出</span><span>虚线球 · 版本待核对或待接入</span></footer>
 </article>
-<aside>
+<aside id="side">
+<div id="summaryBox"><h1 id="title"></h1><div id="stats"></div>
+<div id="overview"><div id="intro"></div><div class="hint">点连线或球看调用细节。点圆盘空白处恢复全景。</div></div>
+<div id="detail" hidden>
+<h2 id="sceneTitle"></h2><div id="direction"></div><div id="quick"></div>
+<label id="functionPicker">代表函数<select id="fn"></select></label>
+<label id="callPicker">调用位置<select id="call"></select></label>
+<section id="info" aria-live="polite"></section>
+<div id="targetText"></div><div id="foot"></div>
+</div></div>
+<div id="boundary"></div>
 <div id="incoming"></div>
 <h2 id="peerTitle"></h2><div id="peers"></div>
 <h2>Windows 和系统框架</h2><div id="tools"></div>
-<h2 id="sceneTitle">选择交互</h2><div id="quick"></div>
-<label id="functionPicker">代表函数<select id="fn"></select></label>
-<label>调用位置<select id="call"></select></label>
-<div id="direction"></div><section id="info" aria-live="polite"></section>
-<details id="others"><summary id="otherTitle"></summary><p>这些接口已记录，尚未分到服务球或组件球。</p></details>
+<details id="others"><summary id="otherTitle"></summary><p>这些调用能确定声明方，尚未归入上方的组件或服务。</p></details>
 <div id="inside"></div>
 <details><summary>原报告关注的问题</summary><p id="summary"></p></details>
 <details><summary>关键行为与外部依赖</summary><p id="behavior"></p><p id="external"></p><div id="pending"></div></details>
@@ -131,7 +95,7 @@ const set=(id,value)=>get(id).textContent=value||'此处未提取到内容，需
 function node(tag,content){const el=document.createElement(tag);el.textContent=content;return el}
 function field(parent,key,val){parent.append(node('em',key),node('p',val||'待查'))}
 document.title=data.name+' · 第四阶段';
-set('title',v.title);set('stats',v.externalCount+' 处外部调用　·　'+v.peers.length+' 组组件　·　'+v.services.length+' 组系统服务　·　静态位置数，不代表运行次数');
+set('title',v.overview?.length?'批处理模型转备份文件':v.title);set('stats',v.externalCount+' 处外部调用　·　'+v.peers.length+' 组组件　·　'+v.services.length+' 组系统服务');
 for(const k of ['summary','behavior','external','gaps','advice'])set(k,v[k]);
 for(const l of data.links)field(get('pending'),l.name,l.count+' 处 · '+(l.sha256?'已登记目标指纹':'仅有名称，暂不连线'));
 for(const [k,t] of [['原件 SHA-256',data.sha256],['冻结成果指纹',data.reportSha256],['调查报告指纹',v.documentSha256]])field(get('proof'),k,t);
@@ -168,90 +132,187 @@ const menu=get('fn'),calls=get('call');
 for(const [i,f] of v.functions.entries())menu.add(new Option(f.name+' · '+f.count+' 处',String(i)));
 let selected=null,points=[];
 const short=(s,n)=>s&&s.length>n?s.slice(0,n)+'…':s;
-// 以步骤框和球的实际边界为准。圆盘只是背景，连线不在圆周截断。
-function route(src,call,end,orb,mode){
- const feed='M'+src.x+' '+src.bottom+' V'+call.top;
- const next='M'+call.x+' '+call.bottom+' V'+end.top;
- const lines={feed,call:'',return:''};
- if(mode==='internal'){lines.return=next;return lines}
- if(mode==='none')return lines;
- lines.call='M'+call.right+' '+call.y+' H'+orb.left;
- lines.sendAt=[(call.right+orb.left)/2,call.y];
- if(mode==='return'){
-  const bend=Math.min(26,(end.y-orb.bottom)*.7,(orb.x-end.right)*.3);
-  lines.return='M'+orb.x+' '+orb.bottom+' V'+(end.y-bend)+' Q'+orb.x+' '+end.y+' '+(orb.x-bend)+' '+end.y+' H'+end.right;
-  lines.receiveAt=[(orb.x+end.right-bend)/2,end.y];
- }else if(mode==='effect')lines.return=next;
- return lines
+const map=get('map'),routes=[],boxes=[];
+const positions=new Map();
+for(const g of groups)for(const a of g.samples)positions.set(a.at,{g,a});
+const blue='#8ebfff',gold='#ffbc68',mint='#63e2c8';
+function svg(parent,tag,attrs={},content){
+ const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,val] of Object.entries(attrs))el.setAttribute(k,val);
+ if(content!=null)el.textContent=content;
+ parent.append(el);return el
 }
-const chart=get('chart');
-function connect(){
- const root=chart.getBoundingClientRect();
- if(!root.width)return;
- function box(id){
-  const r=get(id).getBoundingClientRect(),left=r.left-root.left,top=r.top-root.top;
-  return {left,top,right:left+r.width,bottom:top+r.height,x:left+r.width/2,y:top+r.height/2}
- }
- const lines=route(box('sourceStep'),box('callStep'),box('resultStep'),box('orb'),chart.dataset.mode);
- for(const name of ['feed','call','return']){
-  for(const suffix of ['Path','Pulse']){
-   const path=get(name+suffix);
-   if(lines[name])path.setAttribute('d',lines[name]);else path.removeAttribute('d')
+function label(p,x,y,value,cls,color){
+ const t=svg(p,'text',{x,y,class:cls},value);if(color)t.style.fill=color;
+ const width=cls==='caption'?158:cls==='edgeLabel'?222:248;
+ if(t.getComputedTextLength?.()>width){t.setAttribute('lengthAdjust','spacingAndGlyphs');t.setAttribute('textLength',width)}
+}
+function activate(p,name,fn){
+ p.setAttribute('tabindex','0');p.setAttribute('role','button');p.setAttribute('aria-label',name);
+ p.onclick=fn;p.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}}
+}
+function arrow(p,start,end,color,dash=false,curve=0){
+ const [x,y]=start,[u,w]=end,dx=Math.sign(u-x),dy=Math.sign(w-y);
+ const d=dx?'M'+x+' '+y+' C'+(x+dx*85)+' '+(y+curve)+' '+(u-dx*85)+' '+(w+curve)+' '+u+' '+w :
+   'M'+x+' '+y+' L'+u+' '+w;
+ const line={d,stroke:color,'stroke-width':2,fill:'none',class:'track'};
+ if(dash)line['stroke-dasharray']='6 5';
+ svg(p,'path',line);
+ const tri=dx?[[u,w],[u-dx*10,w-4.5],[u-dx*10,w+4.5]]:[[u,w],[u-4.5,w-dy*9],[u+4.5,w-dy*9]];
+ svg(p,'polygon',{points:tri.map(q=>q.join(',')).join(' '),fill:color});
+ const dot=svg(p,'path',{d,stroke:color,fill:'none',pathLength:100,class:'dot'});
+ dot.style.animationDelay=(-(x+y)%29/10)+'s';
+ svg(p,'path',{d,stroke:'transparent','stroke-width':20,fill:'none'})
+}
+function plan(){
+ const rows=[],seen=new Set();
+ for(const entry of incoming)rows.push({title:'接收外部调用',note:entry.count+' 处已连接',left:{incoming:entry,label:'调用本组件'}});
+ for(const row of v.overview||[]){
+  for(const edge of [row.left,row.right].filter(Boolean)){
+   const hit=positions.get(edge.at);
+   if(!hit||edge.reply&&hit.a.flow!=='return')throw Error('交互依据不符 '+edge.at);
+   if(!edge.file)seen.add(hit.g)
   }
+  rows.push(row)
  }
- for(const [id,at] of [['callTag',lines.sendAt],['returnTag',lines.receiveAt]]){
-  const tag=get(id);tag.hidden=!at;
-  if(at){tag.style.left=at[0]+'px';tag.style.top=at[1]+'px'}
+ // 未提供步骤依据时按交互分组；不从表内次序推测执行先后。
+ const rest=groups.filter(g=>!seen.has(g));
+ if(!v.overview?.length)rest.push(...remaining);
+ for(let i=0;i<rest.length;){
+  const pair=rest.length>6?rest.slice(i,i+2):[rest[i]];
+  i+=pair.length;
+  const row={title:pair.length===2?'外部接口':(peers.includes(pair[0])?'调用其他组件':'使用系统服务'),note:pair.reduce((n,g)=>n+g.count,0)+' 处静态调用'};
+  pair.forEach((g,k)=>{
+   const a=g.samples?.[0],key=pair.length>1?(k?'right':'left'):(peers.includes(g)?'left':'right');
+   row[key]=a?{at:a.at,label:short(a.target.split('::').pop(),19),reply:a.flow==='return'?'返回结果':''}:
+    {misc:g,label:'未归类 · '+g.count+' 处'};
+  if(pair.length===1)row.title=short(g.name,15)
+  });
+  rows.push(row)
  }
+ if(!rows.length)rows.push({title:'尚无已归组的调用',note:'查看其他外部接口'});
+ return rows
 }
-const observer=new ResizeObserver(connect);
-for(const id of ['chart','sourceStep','callStep','resultStep','orb'])observer.observe(get(id));
-function flowMode(a){
- if(!a)return 'none';
- if(a.internal)return 'internal';
- if(a.flow)return a.flow;
- if(!a.result)return 'unknown';
- if(a.noValue||/无返回|无栈返回|无值返回|\bvoid\b/i.test(a.result))return 'effect';
- return 'unknown'
+const rows=plan();
+function drawEdge(row,index,side,y){
+ const spec=row[side],hit=positions.get(spec.at),g=hit?.g;
+ const input=spec.incoming||spec.direction==='input',output=spec.direction==='output';
+ const title=spec.file||spec.incoming?.name||spec.misc?.name||g.name;
+ const pending=!!g&&isPending(g),service=!!g&&!spec.file&&!peers.includes(g);
+ const p=svg(get('routes'),'g',{class:'route'}),dir=side==='left'?-1:1;
+ const cx=500+dir*415,x=500+dir*136,mid=500+dir*263;
+ const pair=!!spec.reply,off=pair?12:0,end=cx-dir*Math.sqrt(25*25-off*off);
+ const edge={p,g,index,spec,title,side};routes.push(edge);
+ const tap=()=>spec.incoming?showCaller(spec.incoming,index):spec.misc?showOther(spec.misc,index):switchGroup(g,spec.at,index);
+ activate(p,title+' · '+spec.label,tap);
+ svg(p,'title',{},title+' · '+spec.label+(spec.reply?' / '+spec.reply:''));
+ svg(p,'rect',{x:Math.min(cx,x)-6,y:y-34,width:Math.abs(cx-x)+12,height:68,fill:'transparent'});
+ const color=input?blue:output?mint:gold;
+ const from=[x,y-off],to=[end,y-off];
+ arrow(p,input?to:from,input?from:to,color,pending,pair?-6:0);
+ label(p,mid,y-off-11,spec.label,'edgeLabel',color);
+ if(pair){
+  arrow(p,[end,y+off],[x,y+off],mint,pending,6);
+  label(p,mid,y+off+23,spec.reply,'edgeLabel',mint)
+ }
+ const circle={cx,cy:y,r:25,fill:pending?'#14283c':service?'url(#amber)':spec.file?'#123b42':'url(#teal)',stroke:pending?blue:service?'#ffbc68':mint,'stroke-width':1.6};
+ if(pending)circle['stroke-dasharray']='5 4';
+ if(spec.misc){circle.fill='#263950';circle.stroke='#9cb2cb'}
+ svg(p,'circle',circle);
+ if(spec.misc)label(p,cx,y+4,'···','action',blue);
+ if(pending||spec.file)label(p,cx,y+6,pending?'?':input?'入':'出','action',pending?blue:mint);
+ label(p,cx,y-34,short(title,16),'caption',service?'#ffd195':pending?'#a7cfff':'#89e5d5')
+}
+function draw(){
+ const h=Math.max(710,rows.length*108+62),cy=h/2;
+ map.setAttribute('viewBox','0 0 1000 '+h);
+ if(h>780){map.style.minHeight=h*.85+'px';get('stage').style.alignItems='flex-start'}
+ svg(get('ring'),'ellipse',{cx:500,cy,rx:342,ry:cy-10,fill:'#102034',stroke:'#388d88','stroke-width':1.6});
+ const gap=108,start=cy-gap*(rows.length-1)/2;
+ rows.forEach((row,i)=>{
+  const y=start+i*gap;
+  if(row.after)arrow(get('trunk'),[500,y-gap+33],[500,y-33],blue,row.after==='optional');
+  for(const side of ['left','right'])if(row[side])drawEdge(row,i,side,y);
+  const p=svg(get('steps'),'g',{class:'box'});boxes.push(p);
+  svg(p,'rect',{x:364,y:y-33,width:272,height:66,rx:10,fill:'#102338',stroke:'#619bd1','stroke-width':1.3});
+  label(p,500,y-4,row.title,'action');label(p,500,y+19,row.note,'note');
+  const link=routes.find(r=>r.index===i);
+  if(link)activate(p,row.title,()=>link.p.onclick())
+ })
+}
+function light(index,group){
+ for(const edge of routes){
+  const focus=index===edge.index&&(!group||edge.g===group);
+  edge.p.setAttribute('class','route'+(focus?' selected':index>=0&&index!==edge.index?' fade':''))
+ }
+ boxes.forEach((p,i)=>p.setAttribute('class','box'+(i===index?' selected':index>=0?' fade':'')))
+}
+let paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function motion(){
+ map.setAttribute('class',paused?'pause':'play');set('pause',paused?'继续动画':'暂停动画')
+}
+get('pause').onclick=()=>{paused=!paused;motion()};
+draw();motion();
+const controls=[];
+let rowIndex=-1;
+function showPanel(){
+ get('overview').hidden=true;get('detail').hidden=false;
+ get('side').scrollTop=0;
+ if(matchMedia('(max-width:900px)').matches)get('side').scrollIntoView({block:'start'})
+}
+function overview(){
+ selected=null;rowIndex=-1;
+ get('overview').hidden=false;get('detail').hidden=true;
+ for(const [b] of controls)b.setAttribute('aria-pressed','false');
+ for(const b of get('boundary').children)b.setAttribute('aria-pressed','false');
+ light(-1);get('side').scrollTop=0
+}
+function showCaller(entry,index){
+ overview();showPanel();light(index);
+ get('callPicker').hidden=true;get('functionPicker').hidden=true;
+ get('quick').replaceChildren();get('info').replaceChildren();get('targetText').replaceChildren();
+ set('sceneTitle','来自 '+entry.name);set('direction',entry.name+' → '+data.name);
+ field(get('info'),'调用方原件指纹',entry.sha256);
+ set('foot',entry.count+' 处已连接。参数和返回情况见调用方记录。')
+}
+function showOther(r,index=-1){
+ overview();showPanel();light(index);
+ get('callPicker').hidden=true;get('functionPicker').hidden=true;
+ get('quick').replaceChildren();get('info').replaceChildren();get('targetText').replaceChildren();
+ set('sceneTitle',r.name+' · '+r.count+' 处');
+ set('direction',data.name+' → '+r.name);
+ field(get('info'),'未归类的外部调用','已记录声明方，未据此认定具体的组件版本或系统服务。');
+ for(const [name,n] of r.targets||[])get('info').append(node('p',name+' × '+n));
+ set('foot',r.targets?'数字为静态调用位置数。':'公开版仅列声明方和数量。')
+}
+if(v.overview?.length&&remaining.length){
+ get('extra').append(node('span','其他外部调用 →'));
+ for(const r of remaining){
+  const b=node('button',r.name+' · '+r.count);b.onclick=()=>showOther(r);get('extra').append(b)
+ }
 }
 function render(){
  const a=points[+calls.value],f=selected?null:v.functions[+menu.value];
- const system=v.services.find(w=>w.id===a?.service),info=get('info');
- const peer=peers.find(g=>g.samples.some(p=>p.at===a?.at));
- const pending=peer&&isPending(peer);
- chart.classList.toggle('pending',!!pending);
- const name=peer?.name||system?.name||a?.owner;
- set('direction',a?.internal?'本件内部':a?data.name+' → '+name+(peer?'　·　'+identity(peer):''):'调用方待核对');
- set('sceneTitle',selected?selected.name+' · '+points.length+' / '+selected.count+' 处可查看':'内部函数');
+ const g=positions.get(a?.at)?.g||selected;
+ const same=a&&routes.find(e=>e.spec.at===a.at);
+ const active=same||routes.find(e=>e.g===g&&e.index===rowIndex)||routes.find(e=>e.g===g);
+ rowIndex=active?.index??-1;
+ light(rowIndex,g);
+ const peer=g&&peers.includes(g),info=get('info'),text=get('targetText');
+ set('sceneTitle',a?.adapt?a.caller:(f?.name||g?.name||'调用明细'));
+ set('direction',a?.internal?'组件内部':a?data.name+' → '+(g?.name||a.owner)+(peer?'　·　'+identity(g):''):'当前函数没有调用样例');
  for(const id of ['quick','boundary'])for(const b of get(id).children)b.setAttribute('aria-pressed',String(b.dataset.at===a?.at));
- const desc=a?.task||f?.meaning||v.summary;
- set('input',a?.inputs||f?.io||'待查');set('purpose',desc);
- set('method',short(f?.name||a?.caller?.split(' ').pop()||'功能摘要',36));
- set('result',a?.result||'未提取到单独的返回说明');set('location',a?.at||f?.at||'调查报告');
- set('targetName',system?.name||short(a?.owner,22)||'目标待查');
- get('orb').className=system?'win':(!a||a.owner==='未定'?'unknown':'');
- const mode=flowMode(a);
- chart.dataset.mode=mode;
- get('target').hidden=mode==='none'||mode==='internal';
- chart.classList.toggle('local',get('target').hidden);
- set('outcome',a?.outcome||({effect:'状态变化 · 无返回值',internal:'内部处理结果',unknown:'影响待核对',none:'待核对'})[mode]||'收到结果后');
- set('foot',pending?'虚线表示已查到接口调用，目标组件版本尚未接入或未确认。':({effect:'此处只更新状态，没有返回值。绿色箭头表示组件内的变化。',internal:'这是组件内部调用，不经过外部服务。',unknown:'返回情况尚未确认，只显示调用方向。',none:'此处缺少调用记录。'})[mode]||'橙色箭头指向被调用方，绿色箭头指向接收结果的步骤。');
- connect();
- const text=get('targetText');text.replaceChildren();
- if(peer)field(text,'Mac 适配线索 · '+peer.name,a.adapt||'核对目标版本、接口参数、返回值与写回行为。');
- else if(system)field(text,'Mac 适配线索 · '+system.name,a.adapt||system.summary);
- else field(text,'功能摘要',short(f?.meaning||v.behavior||v.summary,185));
- info.replaceChildren();
+ info.replaceChildren();text.replaceChildren();
  if(a){
-  field(info,'调用目标 · '+(a.confidence||'待核对'),a.owner+' → '+a.target);
-  field(info,'调用目的',a.task);field(info,'输入与来源',a.inputs);field(info,'返回与影响',a.result);
-  field(info,'原件证据',a.at+'　'+a.caller)
+  field(info,'输入与来源',a.inputs);field(info,'发起的操作',a.task);
+  field(info,a.flow==='effect'?'产生的变化':'返回与影响',a.result);
+  field(info,'调用目标 · '+(a.confidence||'待核对'),a.owner+' → '+a.target)
  }else if(f){field(info,'函数作用',f.meaning);field(info,'输入输出及单位',f.io)}
- else field(info,'待查','本件没有可展示的逐处调用。');
+ if(g)field(text,'Mac 适配线索',a?.adapt||g.summary||'核对目标版本、参数、返回值和写回行为。');
+ set('foot',selected?selected.name+' · 共 '+selected.count+' 处静态调用，当前可查看 '+points.length+' 处。图中连线按功能合并。':'内部函数只展示部分样例。')
 }
-const controls=[];
-function switchGroup(service,at){
- selected=service;
+function switchGroup(service,at,index=-1){
+ selected=service;rowIndex=index;showPanel();get('callPicker').hidden=false;
  for(const [b,group] of controls)b.setAttribute('aria-pressed',String(group===service));
  menu.disabled=!!service||!v.functions.length;
  get('functionPicker').hidden=!!service||!v.functions.length;
@@ -269,6 +330,11 @@ function switchGroup(service,at){
  if(at)calls.value=String(points.findIndex(p=>p.at===at));
  render()
 }
+get('reset').onclick=overview;get('ring').onclick=overview;
+map.onclick=e=>{if(e.target===map)overview()};
+field(get('intro'),v.overview?.length?'从输入到输出':'外部交互',v.overview?.length?
+ '读入 .bspf 模型，转换后写出 .bkp 备份。打开结果由系统按文件关联处理。':'图中按调用目标分组。没有证据连接的步骤不表示执行顺序。');
+if(v.overview?.length)field(get('intro'),'移植到 Mac 时优先核对','文件选择、覆盖和写入，辅助库的查找与调用，窗口和鼠标指针。两个同名辅助库的版本尚未确认。');
 for(const g of groups){
  const i=peers.indexOf(g),b=node('button',g.name+' · '+g.count+(i<0?'':' 处 · '+identity(g)));
  if(i>=0&&!isPending(g))b.style.borderStyle='solid';
@@ -284,7 +350,7 @@ for(const x of v.boundary||[]){
  const b=node('button',x.label);b.dataset.at=x.at;b.onclick=()=>switchGroup(g,x.at);get('boundary').append(b)
 }
 menu.onchange=()=>switchGroup(null);calls.onchange=render;
-switchGroup(groups[0]||null);
+overview();
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&parent!==window)parent.postMessage('aspen-close','*')})
 </script>
 </html>

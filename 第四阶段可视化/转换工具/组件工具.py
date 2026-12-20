@@ -7,7 +7,7 @@ import io
 import json
 import pathlib
 import re
-from 交互 import classify,boundary
+from 交互 import classify,boundary,overview
 
 Path=pathlib.Path
 TOOLS=Path(__file__).resolve().parent
@@ -110,7 +110,7 @@ def report_view(base,folder,manifest,service,services):
         behavior=section(text,'自身行为',500),external=section(text,'调用方',400),
         gaps=section(text,'待查',400),advice=section(text,'处理建议',400),
         totalFunctions=len(functions),calls=len(calls),roles=dict(roles),boundary=boundary(base),
-        externalCount=len(rows),peers=peers,remaining=remaining,
+        externalCount=len(rows),peers=peers,remaining=remaining,overview=overview(base),
         functions=[function_info(f) for f in selected],services=groups,
         documentSha256=digest(raw))
 

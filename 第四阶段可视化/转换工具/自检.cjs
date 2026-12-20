@@ -21,7 +21,7 @@ function scene(html,file){
    const el=elements[m[2]]=new Element(m[1]);el.hidden=/\shidden\b/.test(m[0]);
  }
  for(const m of html.matchAll(/<script[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/script>/g))elements[m[1]].textContent=m[2];
- const document={createDocumentFragment:()=>new Element('fragment'),body:new Element('body'),createElement:n=>new Element(n),getElementById:id=>elements[id]};
+ const document={createElementNS:(ns,n)=>new Element(n),createDocumentFragment:()=>new Element('fragment'),body:new Element('body'),createElement:n=>new Element(n),getElementById:id=>elements[id]};
  const env={requestAnimationFrame:f=>frames.push(f),performance:{now:()=>100},matchMedia:()=>({matches:false}),devicePixelRatio:1,document,addEventListener:cb,ResizeObserver:class{observe(){}},Option:class{constructor(t,v){this.text=t;this.value=v}},setTimeout:cb,clearTimeout:cb};
  env.window=env;env.parent=env;
  const context=vm.createContext(env);
@@ -32,35 +32,45 @@ function scene(html,file){
 }
 function testConnections(child){
  const {elements:e,run}=child;
- // 用两套不同的框、偏移和球半径检查实际写入 SVG 的路径端点。
- for(const k of [1,.5]){
-  for(const [id,x,y,w,h] of [
-   ['chart',0,0,800,560],['sourceStep',100,100,360,90],['callStep',70,235,420,90],
-   ['resultStep',100,370,360,90],['orb',668,236,88,88]
-  ])e[id].getBoundingClientRect=()=>({left:31+x*k,top:83+y*k,width:w*k,height:h*k});
-  for(const b of [...e.peers.children,...e.tools.children]){
-   b.click();
-   for(const item of e.call.children){
-    e.call.value=item.value; e.call.onchange();
-    const mode=e.chart.dataset.mode;
-    assert.equal(e.feedPath.d,'M'+280*k+' '+190*k+' V'+235*k);
-    assert.equal(e.callPath.d,['none','internal'].includes(mode)?undefined:'M'+490*k+' '+280*k+' H'+668*k);
-    if(mode==='return'){
-     assert(e.returnPath.d.startsWith('M'+712*k+' '+324*k+' V'));
-     assert(e.returnPath.d.endsWith(' '+415*k+' H'+460*k));
-    }else if(['effect','internal'].includes(mode))assert.equal(e.returnPath.d,'M'+280*k+' '+325*k+' V'+370*k);
-    else assert.equal(e.returnPath.d,undefined);
-    assert.equal(e.returnTag.hidden,mode!=='return');
-    assert.equal(e.callTag.hidden,e.target.hidden);
-    for(const line of ['feed','call','return'])assert.equal(e[line+'Pulse'].d,e[line+'Path'].d);
-   }
+ assert(e.detail.hidden&&!e.overview.hidden);
+ assert(run("groups.every(g=>routes.some(r=>r.g===g))"));
+ assert(run("routes.every(r=>r.p.class==='route')"));
+ const edges=run('routes');
+ assert.equal(edges.length,e.routes.children.length);
+ for(const edge of edges){
+  const tracks=edge.p.children.filter(el=>el.class==='track');
+  assert.equal(tracks.length,edge.spec.reply?2:1);
+  for(const [i,path] of tracks.entries()){
+   const coords=path.d.match(/-?[\d.]+/g).map(Number);
+   const x=coords[0],y=coords[1],u=coords.at(-2),w=coords.at(-1);
+   const dir=edge.side==='left'?-1:1;
+   const toCenter=i>0||edge.spec.incoming||edge.spec.direction==='input';
+   assert.equal(toCenter?u:x,500+dir*136);
+   const circle=edge.p.children.find(el=>el.tag==='circle');
+   const distance=Math.hypot((toCenter?x:u)-Number(circle.cx),(toCenter?y:w)-Number(circle.cy));
+   assert(Math.abs(distance-25)<.001);
+   assert(edge.p.children.find(el=>el.class==='dot'&&el.d===path.d))
+  }
+  edge.p.click();
+  assert.equal(e.detail.hidden,false);
+  assert.equal(e.routes.children.length,edges.length);
+  assert(edge.p.class.includes('selected'));
+  if(!edge.spec.incoming&&!edge.spec.misc)assert.equal(run("points[+calls.value].at"),edge.spec.at);
+  e.reset.click();
+  assert(e.detail.hidden&&edges.every(r=>r.p.class==='route'))
+ }
+ for(const b of [...e.peers.children,...e.tools.children]){
+  b.click();
+  if(!b.onclick)continue;
+  for(const item of e.call.children){
+   e.call.value=item.value;e.call.onchange();
+   assert(e.info.children.length>0);
+   assert(run("routes.some(r=>r.g===selected&&r.p.class.includes('selected'))"))
   }
  }
- assert.equal(run("flowMode({internal:true,result:'数据'})"),'internal');
- assert.equal(run("flowMode({result:'无栈返回'})"),'effect');
- assert.equal(run("flowMode({result:'确定或取消',flow:'return'})"),'return');
- assert.equal(run("flowMode({result:'有说明但缺乏返回证据'})"),'unknown');
- assert.equal(run("flowMode({result:''})"),'unknown');
+ e.pause.click();assert.equal(e.map.class,'pause');
+ e.pause.click();assert.equal(e.map.class,'play');
+ e.reset.click();
 }
 const html=fs.readFileSync(require('node:path').join(__dirname,'..',process.argv.includes('--公开')?'公开版':'网站','index.html'),'utf8');
 const {run,elements}=scene(html,'host');
@@ -91,18 +101,23 @@ for(const entry of entries){
      assert.equal(entry.links[0].name,'attpsr.dll');
      assert.equal(entry.links[0].sha256,undefined);
      assert.equal(run("nodes.get("+id+").pending.length"),1);
-     assert.equal(e.targetName.textContent,'attpsr.dll');
+     assert.equal(child.run("selected===null&&routes.length===11&&rows.length===6"),true);
+     assert.equal(child.run("routes.filter(r=>r.spec.file).length"),2);
+     assert.equal(child.run("routes.filter(r=>r.g?.id==='file'&&!r.spec.file).length"),2);
+     assert.equal(child.run("groups.every(g=>routes.some(r=>r.g===g))"),true);
+     e.peers.children[0].click();
      assert.equal(child.run('isPending(selected)'),true);
      assert.equal(e.quick.children.length,4);
-     for(const b of e.quick.children){b.click();assert.equal(e.location.textContent,b.dataset.at);assert.equal(e.chart.dataset.mode,'return')}
+     for(const b of e.quick.children){b.click();assert.equal(child.run('points[+calls.value].at'),b.dataset.at);assert.equal(child.run('points[+calls.value].flow'),'return')}
      assert.equal(e.boundary.children.length,3);
-     for(const b of e.boundary.children){b.click();assert.equal(e.location.textContent,b.dataset.at)}
-     assert.equal(e.targetName.textContent,'进程线程');
-     assert.match(e.result.textContent,/未知/);
+     for(const b of e.boundary.children){b.click();assert.equal(child.run('points[+calls.value].at'),b.dataset.at)}
+     assert.equal(child.run('selected.name'),'进程线程');
+     assert.match(child.run('points[+calls.value].result'),/未知/);
     }
    }
-   testConnections(child);
-   assert(child.elements.info.children.length>0);
+   e.reset.click();testConnections(child);
+   child.run("v.overview=[];if(!groups.every(g=>plan().some(r=>[r.left,r.right].some(t=>t&&positions.get(t.at)?.g===g))))throw Error('分组遗漏')");
+   assert(child.run("remaining.every(g=>plan().some(r=>[r.left,r.right].some(t=>t?.misc===g)))"));
  }
  run('lens.finish()');assert(elements.viewer.hidden);
  console.log('OK',entry.name,entry.windows.length,'services',entry.links.length,'references');
