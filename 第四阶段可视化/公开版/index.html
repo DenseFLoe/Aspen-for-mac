@@ -37,7 +37,15 @@ h1,h2,h3,p{margin:0}h1{font-size:23px;margin:3px 0 4px;font-weight:500;letter-sp
 #cam button:hover,#cam button[aria-pressed=true]{color:var(--aqua);background:#19333e}
 #legend{position:absolute;bottom:26px;left:23px;pointer-events:none;gap:16px;font-size:12px;color:#a3b7cd}
 .legend span{display:flex;align-items:center;gap:6px}.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:var(--gold)}.dot.c{background:var(--aqua)}.dot.off{background:#536b82}
-.dash{width:16px;border-top:2px dashed #ccb7ff}
+.dash{width:16px;border-top:2px dashed #cbb0ff}
+.legend .solid{font:600 20px/1 sans-serif;color:var(--aqua)}
+.dot.pending{border:1px solid #cbb0ff;background:none}
+#list .relation .ename{white-space:normal;overflow-wrap:anywhere}
+#list .relation small{font-family:inherit}
+#list .relation .number{font-size:12px}
+#list .relation .pending~.number{color:#cbb0ff}
+@media(max-width:1300px){aside .tabs{padding-inline:8px;gap:2px}aside .tabs button{gap:4px;font-size:13px}}
+@media(max-width:550px){#legend.legend{gap:9px;font-size:10px;left:9px}.legend span{gap:3px}}
 #north{position:absolute;right:22px;top:20px;display:grid;place-items:center;width:52px;height:52px;background:#122033ab;border:1px solid #34465e;border-radius:50%;font:11px Consolas;color:#9bb5cd;pointer-events:none}
 #north i{position:absolute;inset:4px;border-radius:50%;border:1px dashed #395069}#north i:after{content:"";position:absolute;left:calc(50% - 4px);top:-4px;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:8px solid var(--aqua)}
 #tip{position:absolute;z-index:3;background:#0b1725f7;border:1px solid #48637d;box-shadow:0 6px 18px #0003;padding:8px 12px;border-radius:8px;pointer-events:none;max-width:min(330px,85%);overflow-wrap:anywhere;white-space:pre-line;font-size:12px}
@@ -120,13 +128,13 @@ dialog::backdrop{background:#000a}dialog h3{margin:18px 0 4px}dialog .actions{ma
 <button id="plus" title="放大" aria-label="放大"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7"><path d="M3 10h14M10 3v14"/></svg></button>
 <button id="home" title="恢复初始视角" aria-label="恢复初始视角"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M2 8V3h5M13 3h5v5M18 12v5h-5M7 17H2v-5"/><circle cx="10" cy="10" r="3"/></svg></button>
 </div>
-<div id="legend" class="legend"><span><i class="dot"></i>系统与框架服务</span><span><i class="dot c"></i>已导入组件</span><span><i class="dash"></i>悬空连接</span></div>
+<div id="legend" class="legend"><span><i class="dot"></i>系统服务</span><span><i class="dot c"></i>组件</span><span><i class="solid">→</i>组件调用</span><span><i class="dash"></i>待连接</span></div>
 
 <div id="toast" role="status" hidden></div>
 </section>
 <aside>
 
-<nav class="tabs"><button id="services">基础服务 <b></b></button><button id="registry">组件名册 <b></b></button></nav>
+<nav class="tabs"><button id="services">基础服务 <b></b></button><button id="relations">组件调用 <b></b></button><button id="registry">组件名册 <b></b></button></nav>
 <div id="overview"><div id="packages" hidden></div>
 <input id="search" type="search" autocomplete="off" aria-label="搜索服务或组件"><div id="columns" class="row"></div><div id="list"></div></div>
 <div id="detail" hidden></div>
@@ -144,7 +152,7 @@ dialog::backdrop{background:#000a}dialog h3{margin:18px 0 4px}dialog .actions{ma
 <pre id="example"></pre>
 <p><code>windows</code> 的每一项 用底层服务 ID 和调用点数登记。<code>links</code> 的目标有完整原件 SHA-256 时才尝试连接。目标未导入先悬空，之后导入自动补连。只有名称的线索始终悬空，需查清身份后补入指纹。</p>
 <p>包内成员还须保留模板里的外层指纹和成员位置。需要修订已导入的组件时，在详情中移出该件后重新导入。移出只影响当前视图。</p>
-<h3>读图范围</h3>
+<h3>组件之间的箭头</h3><p>青色实线从调用方指向已接入的目标。紫色虚线末端留空，点线或标签查看目标名称、调用位置数和待确认版本。返回值不算反向调用。右侧「组件调用」可查全部关系。</p><h3>读图范围</h3>
 <p>底层是首版功能分组，并非 Windows 全部接口。预览按 2A 冻结的外部调用表中可明确归类的声明方或函数统计。WPF 和窗体代表框架依赖，不能直接等同于系统 API。相似文件名只作为待核对线索。没有匹配到的组件仍可有其他系统依赖。</p>
 <p>球越大，当前连接它的不同原件越多。服务详情的调用点是静态记录数，不代表运行频率或已完成移植的组件数。上层位置仅供浏览，未推断调用层级。</p>
 <div class="actions"><button id="save">导出当前组件</button><button id="dictionary">下载服务字典</button><button id="roster">下载名册</button></div></dialog>
@@ -167,13 +175,25 @@ function stable(x){
 }
 function sameData(a,b){return JSON.stringify(stable(a))===JSON.stringify(stable(b))}
 let preview=false,active=real,tab='services',selection=null,hover=null,historyIds=[],toastTimer;
-const nodes=new Map(),edges=[],loose=[],positions=new Map();
+const nodes=new Map(),edges=[],loose=[],relations=[],positions=new Map();
+const norm=s=>s.toLowerCase().replace(/\.(dll|exe)$/,'');
+const targetName=(declared,actual)=>declared.toLowerCase()===actual.toLowerCase()||declared.toLowerCase()===norm(actual);
+const versions=new Map();
+for(const c of catalog.values()){
+ const key=norm(c.name);
+ if(!versions.has(key))versions.set(key,[]);
+ versions.get(key).push(c)
+}
+const targets=e=>e.sha256?[catalog.get(e.sha256)]:(versions.get(norm(e.name))||[]).filter(c=>c.sha256!==e.src.id&&targetName(e.name,c.name));
+const stateOf=e=>e.dst?'已连接':e.sha256?'待导入':targets(e).length>1?targets(e).length+' 个版本待核对':'待确认指纹';
+let selectedLink=null,hoverLink=null,linkHits=[];
 const num=x=>x.toLocaleString('en-US'),short=h=>h.slice(0,8)+'…'+h.slice(-6);
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function button(label,fn,cls=''){const b=el('button',cls,label);b.onclick=fn;return b}
 function toast(msg){by('toast').textContent=msg;by('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>by('toast').hidden=true,4800)}
 function download(name,obj,html=false){const href=URL.createObjectURL(new Blob([html?obj:JSON.stringify(obj,null,2)],{type:html?'text/html':'application/json'})),a=el('a');a.href=href;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(href),1000)}
 function template(c){return {...c,windows:[],links:[]}}
+function exportItem(c){return c.html?{...parsePage(c.html),html:c.html}:c}
 function templateName(c){return c.name.replace(/[^a-zA-Z0-9._-]/g,'_')+'-'+c.sha256.slice(0,12)+'.json'}
 function assert(ok,why){if(!ok)throw Error(why)}
 function digest(v){assert(typeof v==='string'&&/^[0-9a-f]{64}$/i.test(v),'需要完整的 64 位 SHA-256');return v.toLowerCase()}
@@ -197,7 +217,7 @@ function validate(raw){
    const target=catalog.get(h);if(h)assert(target,'目标指纹未在 2A 名册登记');
    const name=l.name??target?.name;
    assert(typeof name==='string'&&name.trim()&&name.length<512,'需要目标名或已登记指纹');
-   if(target)assert(target.name===name,'目标名称与指纹不符');
+   if(target)assert(targetName(name,target.name),'目标名称与指纹不符');
    return {name,...(h?{sha256:h}:{}),count:count(l.count)}
  });
  unique(v.windows,r=>r.id);unique(v.links,r=>r.sha256||'n:'+r.name);
@@ -212,7 +232,7 @@ function validate(raw){
    }
    for(const [i,l] of v.links.entries()){
     const g=q.peers[i];
-    assert(g.name===l.name&&g.count===l.count&&g.samples.every(a=>!a.service&&a.owner===l.name),'组件调用不匹配');
+    assert(g.name===l.name&&g.count===l.count&&(!g.sha256||g.sha256===l.sha256)&&g.samples.every(a=>!a.service&&a.owner===l.name),'组件调用不匹配');
    }
    assert(all.reduce((n,g)=>n+g.count,0)===q.externalCount,'外部调用数不一致');
   }
@@ -256,7 +276,7 @@ async function loadFiles(files){
  }catch(e){toast('整批未导入 · '+e.message)}
 }
 function rebuild(){
- active=preview?example:real;nodes.clear();edges.length=0;loose.length=0;
+ active=preview?example:real;nodes.clear();edges.length=0;loose.length=0;relations.length=0;linkHits=[];selectedLink=hoverLink=null;
  const layout=[[-1,0],[1,0],[0,0],[-.5,-.866],[.5,-.866],[-.5,.866],[.5,.866]];
  for(let i=0;i<12;i++){let a=i*Math.PI/6;layout.push([2.04*Math.cos(a),2.04*Math.sin(a)])}
  for(const s of win.values()){
@@ -268,18 +288,20 @@ function rebuild(){
    const id=c.sha256;
    nodes.set(id,{...c,id,ins:[],outs:[],pending:[]})
  }
- function connect(src,dst,count){
-  const edge={src,dst,count};src.outs.push(edge);dst.ins.push(edge);edges.push(edge)
+ function connect(edge){
+  edge.src.outs.push(edge);edge.dst.ins.push(edge);edges.push(edge)
  }
  for(const c of entries){
   let n=nodes.get(c.sha256);
-  for(const w of c.windows)connect(n,nodes.get(w.id),w.count);
+  for(const w of c.windows)connect({src:n,dst:nodes.get(w.id),count:w.count});
   for(const l of c.links){
-   let dst=l.sha256&&nodes.get(l.sha256);
-   if(dst)connect(n,dst,l.count);
-   else{const stub={src:n,...l};loose.push(stub);n.pending.push(stub)}
+   const e={...l,src:n,dst:l.sha256?nodes.get(l.sha256):undefined};
+   relations.push(e);
+   if(e.dst)connect(e);
+   else{loose.push(e);n.pending.push(e)}
   }
  }
+ for(const e of relations)if(e.dst)e.reciprocal=e.dst.outs.some(back=>back.dst===e.src);
  const used=[];
  for(const c of entries){
    const n=nodes.get(c.sha256),key=group+n.id;
@@ -311,8 +333,35 @@ function record(name,id,right,sub,kind,fn){
  b.append(el('i','dot '+kind));const e=el('span','ename',name);if(sub)e.append(el('small','',sub));b.append(e,el('span','number '+(right&&right!=='未导入'?'hit':''),String(right)),el('span','arr','›'));
  b.title=name+(catalog.has(id)?' · '+id:'');return b
 }
+function inspectLink(e){
+ selection=e.src.id;selectedLink=e;hover=hoverLink=null;dirty=true;by('tip').hidden=true;
+ by('overview').hidden=true;
+ const box=by('detail');box.hidden=false;box.replaceChildren();box.scrollTop=0;
+ box.append(button('‹　全部组件调用',()=>showTab('relations'),'back'),
+  el('div','sub','组件调用　/　'+stateOf(e)),el('h2','',e.src.name+' → '+e.name),
+  el('p','',num(e.count)+' 处静态调用。'+(e.reciprocal?'另有反向调用，图中分两条线显示。':'返回结果不计作反向调用。')),
+  el('h3','','调用方'),record(e.src.name,e.src.id,'查看',short(e.src.id),'c'));
+ if(hasDisc(e.src))box.append(button('展开调用方圆盘',()=>lens.show(e.src.id),'primary'));
+ box.append(el('h3','',e.sha256?'调用目标':'目标版本待确认'));
+ if(!e.sha256)box.append(el('p','','当前只知道目标名称。即使同名组件已导入，也要确认完整指纹才能接线。'));
+ else if(!e.dst)box.append(el('p','','目标指纹已确认，导入对应组件后自动接线。'));
+ for(const c of targets(e))box.append(record(c.name,c.sha256,active.has(c.sha256)?'已导入':'未导入',short(c.sha256),active.has(c.sha256)?'c':'off'));
+ by('note').textContent='箭头从调用方指向目标。数字表示调用位置数。'
+}
 function list(){
  const q=by('search').value.toLowerCase().trim(),services=tab==='services';
+ if(tab==='relations'){
+  const matches=relations.filter(e=>[e.src.name,e.name,e.src.id,e.sha256].some(s=>s?.toLowerCase().includes(q)));
+  const box=by('list');box.replaceChildren();box.onscroll=null;box.scrollTop=0;
+  by('columns').replaceChildren(el('span','','调用方 → 目标 · '+matches.length),el('span','','调用位置'));
+  for(const e of matches){
+   const b=record(e.src.name+' → '+e.name,e.src.id,num(e.count)+' 处',stateOf(e),e.dst?'c':'pending',()=>inspectLink(e));
+   b.className+=' relation';b.onmouseenter=()=>{hoverLink=e;dirty=true};b.onmouseleave=()=>{hoverLink=null;dirty=true};
+   box.append(b)
+  }
+  if(!matches.length)box.append(el('div','empty','没有匹配的组件调用'));
+  return
+ }
  const lines=services?[...win.values()].map(x=>nodes.get(x.id)).sort((a,b)=>b.ins.length-a.ins.length||a.i-b.i):[...db.registry].sort((a,b)=>Number(active.has(b.sha256))-Number(active.has(a.sha256))||cmp(a,b));
  const filtered=lines.filter(c=>!q||[c.name,c.sha256,c.api,c.id].some(x=>x&&x.toLowerCase().includes(q)));
  by('columns').replaceChildren(el('span','',q?'匹配 '+filtered.length+' 项':services?'服务名称':'按原件指纹去重'),el('span','',services?'关联组件数':'当前视图'));
@@ -334,7 +383,7 @@ function list(){
 function choose(id,push=true){
  if(!id||(!catalog.has(id)&&!win.has(id))){showTab(tab);return}
  if(selection&&selection!==id&&push)historyIds.push(selection);
- selection=id;hover=null;dirty=true;by('tip').hidden=true;
+ selectedLink=hoverLink=null;selection=id;hover=null;dirty=true;by('tip').hidden=true;
  by('overview').hidden=true;let box=by('detail');box.hidden=false;box.replaceChildren();box.scrollTop=0;
  const n=nodes.get(id),c=catalog.get(id),s=win.get(id);
  const add=(t,cl,v)=>{let e=el(t,cl,v);box.append(e);return e};
@@ -354,7 +403,7 @@ function choose(id,push=true){
   add('p','muted','原件 SHA-256');add('code','',id);
   const actions=add('div','actions');
   actions.append(button('复制指纹',async()=>{try{await navigator.clipboard.writeText(id);toast('已复制完整指纹')}catch{toast('请在上方选中并复制指纹')}}),
-   button(n?'导出组件':'下载模板',()=>download(templateName(c),n?active.get(id):template(c))));
+   button(n?'导出组件':'下载模板',()=>download(templateName(c),n?exportItem(active.get(id)):template(c))));
   if(n&&!preview)actions.append(button('从视图移出',()=>{real.delete(id);positions.delete('r'+id);refresh('registry');toast('已移出视图，源文件未改动')}));
   if(c.origins){add('h3','','容器成员');for(let o of c.origins){add('p','',o.member);add('code','',o.outerSha256)}}
   if(!n)add('p','','只登记名称和身份，不分配球的位置。填好模板再导入即可。');
@@ -366,13 +415,11 @@ function choose(id,push=true){
    if(!sv.length)add('p','','暂无明确匹配，仍可能存在间接依赖。');
    for(const e of sv)box.append(record(e.dst.name,e.dst.id,e.count+' 处',null,''));
    add('h3','','已连接组件 · '+(other.length+n.ins.length));
-   for(const e of other)box.append(record(e.dst.name,e.dst.id,'调用 →',short(e.dst.id),'c'));
-   for(const e of n.ins)box.append(record(e.src.name,e.src.id,'来自 ←',short(e.src.id),'c'));
+   for(const e of other)box.append(record(e.dst.name,e.dst.id,'调用 →',e.count+' 处 · '+short(e.dst.id),'c',()=>inspectLink(e)));
+   for(const e of n.ins)box.append(record(e.src.name,e.src.id,'来自 ←',e.count+' 处 · '+short(e.src.id),'c',()=>inspectLink(e)));
    add('h3','','悬空连接 · '+n.pending.length);
    for(const l of n.pending){
-    const p=add('p','',l.name+'　·　'+num(l.count)+' 处');
-    if(l.sha256)p.append(document.createElement('br'),button('待导入 '+short(l.sha256),()=>choose(l.sha256),'link'));
-    else p.append(el('div','muted','仅有名称，缺目标指纹'))
+    box.append(record(l.name,n.id,l.count+' 处',stateOf(l),'pending',()=>inspectLink(l)))
    }
    if(n.reportSha256){add('h3','','调查成果指纹');add('code','',n.reportSha256)}
   }
@@ -381,11 +428,15 @@ function choose(id,push=true){
 }
 function back(){if(historyIds.length)choose(historyIds.pop(),false);else showTab(tab)}
 function showTab(t){
- const different=t!==tab;tab=t;selection=null;hover=null;historyIds=[];dirty=true;
+ const different=t!==tab;tab=t;selectedLink=hoverLink=null;selection=null;hover=null;historyIds=[];dirty=true;
  if(different)by('search').value='';by('overview').hidden=false;by('detail').hidden=true;
- for(let id of ['services','registry'])by(id).setAttribute('aria-pressed',String(id===t));
+ for(let id of ['services','relations','registry'])by(id).setAttribute('aria-pressed',String(id===t));
  const svc=t==='services';by('search').placeholder=svc?'查找服务或接口…':'搜索组件名或 SHA-256…';
  by('note').textContent=svc?'服务球固定在底层。导入组件后，按服务 ID 接入。':'名册包括包内件。同名不同指纹分别保留，未导入的组件不占空间。';
+ if(t==='relations'){
+  by('search').placeholder='搜索调用方或目标…';
+  by('note').textContent='紫色虚线等待接入或确认版本。点选一项可单独看这条线。'
+ }
  list()
 }
 function refresh(t='services'){
@@ -394,8 +445,9 @@ function refresh(t='services'){
  by('demo').textContent=preview?'退出预览':'预览 '+example.size+' 件';
  by('mode').textContent=preview?'调查样例　/　只读预览':'组件空间　/　2A';
  by('title').textContent=active.size?'组件与服务依赖':'Windows 基础服务层';
+ by('relations').querySelector('b').textContent=relations.length;
  by('summary').replaceChildren();
- for(const [label,v] of [['服务',win.size],['组件',active.size],['连线',edges.length],['悬空',loose.length]]){
+ for(const [label,v] of [['服务',win.size],['组件',active.size],['组件调用',relations.length],['待接',loose.length]]){
   let a=el('span','',label+' ');a.append(el('b','',num(v)));by('summary').append(a)
  }
  const linked=[...active.keys()].filter(k=>nodes.get(k).windows.length).length;
@@ -403,7 +455,7 @@ function refresh(t='services'){
  shortcuts();
  by('save').disabled=!active.size;resetCamera()
 }
-by('services').onclick=()=>showTab('services');by('registry').onclick=()=>showTab('registry');
+by('relations').onclick=()=>showTab('relations');by('services').onclick=()=>showTab('services');by('registry').onclick=()=>showTab('registry');
 by('services').querySelector('b').textContent=win.size;by('registry').querySelector('b').textContent=num(catalog.size);
 by('search').oninput=list;
 by('demo').onclick=()=>{preview=!preview;refresh()};
@@ -414,7 +466,7 @@ by('close').onclick=()=>by('help').close();
 by('example').textContent=JSON.stringify({name:'组件原名',sha256:'原件完整指纹',windows:[{id:'cursor',count:3}],links:[{name:'目标组件原名',sha256:'目标完整指纹，未知时省略本字段',count:1}]},null,2);
 by('dictionary').onclick=()=>download('Windows服务字典.json',db.services.map(([id,name,description,api])=>({id,name,description,api})));
 by('roster').onclick=()=>download('2A组件名册.json',{ledgerSha256:db.ledgerSha256,registry:db.registry});
-by('save').onclick=()=>download('组件空间.json',{version:1,components:[...active.values()]});
+by('save').onclick=()=>download('组件空间.json',{version:1,components:[...active.values()].map(exportItem)});
 for(const type of ['dragenter','dragover','drop','dragleave'])window.addEventListener(type,e=>{
  e.preventDefault();by('stage').classList.toggle('drag',type==='dragenter'||type==='dragover');
  if(type==='drop')loadFiles([...e.dataTransfer.files])
@@ -455,9 +507,10 @@ function render(time){
    const x=((i*127.33+97)%997)/997*W,y=((i*i*37.19+11)%743)/743*H;
    disc(x,y,i%5?.7:1.05,'#90adc8',i%4?.15:.32)
  }
- const focus=selection||hover;
+ const highlight=hoverLink||selectedLink;
+ const focus=highlight?.src.id||selection||hover;
  const chosen=nodes.get(focus),bright=new Set([focus]);
- if(chosen){for(const e of chosen.outs)bright.add(e.dst.id);for(const e of chosen.ins)bright.add(e.src.id)}
+ if(highlight){if(highlight.dst)bright.add(highlight.dst.id)}else if(chosen){for(const e of chosen.outs)bright.add(e.dst.id);for(const e of chosen.ins)bright.add(e.src.id)}
  function ring(x,y,z,r,color,a,w=1,fill=false,num=120){
   g.globalAlpha=a;g.beginPath();
   for(let i=0;i<=num;i++){let q=project(x+Math.cos(i*tau/num)*r,y,z+Math.sin(i*tau/num)*r);g.lineTo(q.X,q.Y)}
@@ -487,39 +540,107 @@ function render(time){
    if(sel||n.ins.length)ring(n.x,-.105,n.z,.205,gold,lit?.66:.18,1.2,false,32)
   }
  }
- function curve(e,i){
-  const a=map.get(e.src.id),b=map.get(e.dst.id),on=focus&&(e.src.id===focus||e.dst.id===focus),color=b.n.win?gold:green;
-  const arched=!b.n.win, mx=(a.X+b.X)/2+(i%5-2)*5,my=(a.Y+b.Y)/2-(arched?S*.46:0);
-  g.beginPath();g.moveTo(a.X,a.Y);g.quadraticCurveTo(mx,my,b.X,b.Y);
-  const isolated=active.size<=3&&hasDisc(e.src)&&!chosen;
-  g.strokeStyle=color;g.globalAlpha=on?.88:chosen?.042:isolated?.74:.32;g.lineWidth=on||isolated?1.7:1;g.stroke();
-  if(on||isolated){
-   let t=(time*.00033+i*.143)%1,q=1-t;
-   disc(q*q*a.X+2*t*q*mx+t*t*b.X,q*q*a.Y+2*t*q*my+t*t*b.Y,2.6,color,.95)
+ const avoids=[{x:mini?143:175,y:49,w:mini?286:350,h:98},{x:W-46,y:46,w:80,h:79},{x:W-106,y:H-(W<750?62:44),w:218,h:50},{x:158,y:H-22,w:316,h:42}];
+ const tags=[];
+ linkHits=[];
+ function available(x,y,w,h){
+  if(x<w/2+4||x>W-w/2-4||y<h/2+4||y>H-h/2-4)return false;
+  if(avoids.some(b=>Math.abs(b.x-x)<(b.w+w)/2+3&&Math.abs(b.y-y)<(b.h+h)/2+3))return false;
+  return !arr.some(p=>Math.hypot(Math.max(0,Math.abs(p.X-x)-w/2),Math.max(0,Math.abs(p.Y-y)-h/2))<p.r+5)
+ }
+ function tag(e,x,y,open){
+  const size=mini?11:13;
+  g.font='600 '+size+'px "Segoe UI",sans-serif';
+  let title=open?e.name:num(e.count)+' 处';
+  const max=Math.max(112,Math.min(310,W*.40));
+  if(g.measureText(title).width>max)title='…'+title.split('.').slice(-1)[0];
+  if(title==='…dll'||title==='…exe'||g.measureText(title).width>max)title='…'+e.name.slice(-(mini?13:18));
+  const note=open?num(e.count)+' 处 · '+stateOf(e):'';
+  const w=Math.min(max,Math.max(g.measureText(title).width,g.measureText(note).width))+18,h=open?42:22;
+  const px=clamp(x,w/2+6,W-w/2-6);
+  for(const [cx,cy] of [[px,y-h/2-10],[x-w/2-11,y],[x+w/2+11,y],[px,y+h/2+10]]){
+   if(!available(cx,cy,w,h))continue;
+   const box={x:cx,y:cy,w,h,e,title,note,size};
+   tags.push(box);avoids.push(box);break
   }
  }
- edges.forEach(curve);
- for(const e of loose){
-  const a=map.get(e.src.id),show=focus===a.n.id||active.size===1&&hasDisc(a.n);
-
-  if((!show||a.n.pending.length>20)&&a.n.pending[0]!==e)continue;
-  let index=a.n.pending.indexOf(e),angle=-Math.PI/2+(show?((index%8)-Math.min(7,a.n.pending.length-1)/2)*.37:(parseInt(a.n.id.slice(0,2),16)%8-4)*.12);
-  const d=a.r+(show?36+Math.floor(index/8)*17:16),b={X:a.X+Math.cos(angle)*d,Y:a.Y+Math.sin(angle)*d};
-  g.setLineDash([4,4]);line(a,b,'#ceb8ff',show?.94:chosen?.04:.41,show?1.6:1);g.setLineDash([]);
-  disc(b.X,b.Y,show?2.4:1.4,'#c8adff',show?1:chosen?.1:.54)
+ function arrow(p,dx,dy,color,alpha,size){
+  const angle=Math.atan2(dy,dx);
+  g.globalAlpha=alpha;g.fillStyle=color;g.beginPath();
+  g.moveTo(p.X,p.Y);
+  for(const side of [-.48,.48])g.lineTo(p.X-size*Math.cos(angle+side),p.Y-size*Math.sin(angle+side));
+  g.closePath();g.fill()
  }
+ function route(e,i){
+  const a=map.get(e.src.id),b=map.get(e.dst?.id),open=!b,peer=!b?.n.win;
+  const on=highlight?highlight===e:focus&&(e.src.id===focus||e.dst?.id===focus);
+  const prominent=on||(!chosen&&active.size<=10);
+  const alpha=on?1:chosen?.068:prominent?(peer?.97:.65):peer?.48:.28;
+  const color=open?'#cbb0ff':peer?green:gold;
+  let end=b,mid;
+  if(open){
+   // 端点跟随调用方投影，未接入的目标不占球位。
+   const j=e.src.pending.indexOf(e),n=e.src.pending.length;
+   const side=a.X<W/2?-1:1;
+   const angle=-Math.PI/2+(n===1?side*.79:(j-(n-1)/2)*Math.min(.71,4.8/n));
+   const length=a.r+(prominent?clamp(S*.91,mini?43:57,152):20);
+   end={X:a.X+Math.cos(angle)*length,Y:a.Y+Math.sin(angle)*length};
+   if(prominent&&n===1){
+    // 矮屏为标题留出空间。
+    const dy=clamp(a.Y-157,0,length*.70);
+    const span=Math.sqrt(length*length-dy*dy);
+    end={X:clamp(a.X+side*span,42,W-42),Y:a.Y-dy}
+   }
+   mid={X:(a.X+end.X)/2,Y:(a.Y+end.Y)/2-Math.min(length*.14,Math.abs(a.Y-end.Y)*.32)}
+  }else if(peer){
+   // 控制点和两球一起投影。反向调用另走一条弧线。
+   const u=e.src,v=e.dst;
+   const height=e.reciprocal?(u.id<v.id ? .86 : -.86):.64;
+   mid=project((u.x+v.x)/2,(u.y+v.y)/2+height,(u.z+v.z)/2)
+  }else mid={X:(a.X+b.X)/2+(i%5-2)*5,Y:(a.Y+b.Y)/2};
+  function at(t){
+   const q=1-t;
+   return {X:q*q*a.X+2*t*q*mid.X+t*t*end.X,Y:q*q*a.Y+2*t*q*mid.Y+t*t*end.Y}
+  }
+  g.globalAlpha=alpha;g.lineWidth=peer?(on?3:prominent?2.2:1.2):prominent?1.65:1;
+  g.strokeStyle=color;
+  if(open)g.setLineDash([6,5]);
+  g.beginPath();g.moveTo(a.X,a.Y);g.quadraticCurveTo(mid.X,mid.Y,end.X,end.Y);g.stroke();
+  if(open){
+   g.setLineDash([]);
+   disc(end.X,end.Y,prominent?5:3,'#0c1727',alpha);
+   g.strokeStyle=color;g.globalAlpha=alpha;g.lineWidth=prominent?2:1.2;g.stroke()
+  }
+  if(peer){
+   const points=Array.from({length:25},(_,k)=>at(k/24));
+   const rim=points.findLastIndex(p=>Math.hypot(p.X-end.X,p.Y-end.Y)>(open?9:b.r+3));
+   if(rim>0){
+    const p=points[rim],prev=points[rim-1];
+    arrow(p,p.X-prev.X,p.Y-prev.Y,color,alpha,prominent?10:6)
+   }
+   if(!chosen||on)linkHits.push({e,points});
+   if(prominent&&(open||on||active.size<=5)){
+    const p=open?end:points[12];tag(e,p.X,p.Y,open)
+   }
+  }
+  if(prominent){
+   const p=at((time*.00033+i*.143)%1);
+   disc(p.X,p.Y,peer?2.8:2.3,color,.96)
+  }
+ }
+ edges.forEach(route);loose.forEach(route);
  arr.sort((a,b)=>a.D-b.D);
  for(let p of arr)globe(p,p.r,p.n.win,p.lit,p.sel);
  screen=arr.reverse();labels=[];
  const visible=screen.filter(p=>hasDisc(p.n)||p.sel||p.n.win||p.lit&&(active.size<=10||!!chosen));
- visible.sort((a,b)=>b.sel-a.sel||b.lit-a.lit||Number(b.n.win)-Number(a.n.win)||b.n.ins.length-a.n.ins.length||b.D-a.D);
+ visible.sort((a,b)=>b.sel-a.sel||b.lit-a.lit||Number(hasDisc(b.n))-Number(hasDisc(a.n))||Number(b.n.win)-Number(a.n.win)||b.n.ins.length-a.n.ins.length||b.D-a.D);
  g.textAlign='center';g.textBaseline='middle';
- const avoids=[{x:mini?143:188,y:41,w:mini?286:376,h:92},{x:W-106,y:H-(W<750?62:44),w:218,h:50},{x:142,y:H-19,w:290,h:39}];
  for(const p of visible){
    const {X,Y,n,r,lit,sel}=p;
    if(X<0||X>W||Y<0||Y>H||screen.some(q=>q.D>p.D&&Math.hypot(q.X-X,q.Y-Y)<q.r))continue;
    g.font=(sel?'600 ':'400 ')+(mini?11:13)+'px "Microsoft YaHei",sans-serif';
    let str=hasDisc(n)?n.view.title+'  ›':n.name;
+   if(W<420&&hasDisc(n)&&str.length>9)str=str.slice(0,3)+'…'+str.slice(-4);
    if(!n.win&&str.length>22)str=str.slice(0,8)+'…'+str.slice(-11);
    if(n.win&&n.ins.length)str+=' · '+n.ins.length;
    let w=g.measureText(str).width+12,h=mini?18:21;
@@ -536,35 +657,55 @@ function render(time){
     g.fillStyle=sel?(n.win?'#ffd598':'#9effeb'):n.win?'#e6eaf0':'#b4f5e9';g.globalAlpha=lit?1:.48;g.fillText(str,x,y+.5);break
    }
  }
+ for(const t of tags){
+  const {x,y,w,h,e,title,note,size}=t;
+  const accent=note?'#d8c2ff':'#93fcec';
+  g.globalAlpha=.98;labelBg(x,y,w,h,note?'#1a1b33':'#0a262d',highlight===e?accent:note?'#625080':'#256460');
+  g.font='600 '+size+'px "Segoe UI",sans-serif';g.fillStyle=accent;
+  g.fillText(title,x,y-(note?8:0),w-10);
+  if(note){g.font=(mini?10:11)+'px "Microsoft YaHei",sans-serif';g.fillStyle='#bcb4d4';g.fillText(note,x,y+9,w-10)}
+  labels.push(t)
+ }
  g.globalAlpha=1;by('north').querySelector('i').style.transform='rotate('+yaw+'rad)'
 }
 function tick(time){
  if(lens.open){last=time;requestAnimationFrame(tick);return}
  if(!last)last=time;
- if(spin&&!drag&&!hover){yaw+=Math.min(50,time-last)*.00014;dirty=true}
+ if(spin&&!drag&&!hover&&!hoverLink){yaw+=Math.min(50,time-last)*.00014;dirty=true}
  last=time;
- if(dirty||(selection||hover||active.size<=3&&hasDisc(active.values().next().value))&&time-lastFrame>40){render(time);dirty=false;lastFrame=time}
+ if(dirty||(selection||hover||hoverLink||active.size<=10&&active.size>0)&&time-lastFrame>40){render(time);dirty=false;lastFrame=time}
  requestAnimationFrame(tick)
 }
 function at(e){
  const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  const hit=screen.find(p=>Math.hypot(p.X-x,p.Y-y)<=p.r);
- return hit?.n.id||labels.find(l=>Math.abs(l.x-x)<=l.w/2&&Math.abs(l.y-y)<=l.h/2)?.id||null
+ if(hit)return hit.n.id;
+ const label=labels.find(l=>Math.abs(l.x-x)<=l.w/2&&Math.abs(l.y-y)<=l.h/2);
+ if(label)return label.e||label.id;
+ for(const {e,points} of linkHits){
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],dx=b.X-a.X,dy=b.Y-a.Y;
+   const t=clamp(((x-a.X)*dx+(y-a.Y)*dy)/(dx*dx+dy*dy||1),0,1);
+   if(Math.hypot(x-a.X-t*dx,y-a.Y-t*dy)<6)return e
+  }
+ }
+ return null
 }
 function tooltip(e){
- hover=at(e);dirty=true;const n=nodes.get(hover),tip=by('tip');tip.hidden=!n;
- if(n){
-   tip.textContent=n.name+'\n'+(n.win?n.ins.length+' 件关联　'+num(n.calls)+' 个调用点':short(n.id)+'　'+n.outs.length+' 条连线');
+ const hit=at(e);hoverLink=hit?.src?hit:null;hover=hoverLink?null:hit;
+ dirty=true;const n=nodes.get(hover),tip=by('tip');tip.hidden=!hit;
+ if(hit){
+   tip.textContent=hoverLink?hit.src.name+' → '+hit.name+'\n'+num(hit.count)+' 处静态调用 · '+stateOf(hit):n.name+'\n'+(n.win?n.ins.length+' 件关联　'+num(n.calls)+' 个调用点':short(n.id)+'　'+n.outs.length+' 条连线');
    const b=canvas.getBoundingClientRect();tip.style.left=clamp(e.clientX-b.left+16,4,W-tip.offsetWidth-5)+'px';tip.style.top=clamp(e.clientY-b.top-58,4,H-tip.offsetHeight-4)+'px'
  }
- canvas.style.cursor=n?'pointer':'grab'
+ canvas.style.cursor=hit?'pointer':'grab'
 }
 function scale(k){zoom=clamp(zoom*k,.5,3.8);dirty=true}
 function stopSpin(){spin=false;by('rotate').setAttribute('aria-pressed','false')}
 const fingers=new Map();
 const distance=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 canvas.onpointerdown=e=>{
- const id=at(e);canvas.setPointerCapture(e.pointerId);stopSpin();hover=null;by('tip').hidden=true;
+ const id=at(e);canvas.setPointerCapture(e.pointerId);stopSpin();hover=hoverLink=null;by('tip').hidden=true;
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(fingers.size>1){drag={multi:true,moved:true,dist:distance(),zoom};return}
  drag={x:e.clientX,y:e.clientY,pitch,yaw,id,moved:false}
@@ -579,10 +720,10 @@ canvas.onpointermove=e=>{
 };
 canvas.onpointerup=e=>{
  fingers.delete(e.pointerId);if(!drag||fingers.size)return;
- let d=drag;drag=null;if(!d.moved){if(hasDisc(nodes.get(d.id)))lens.show(d.id);else if(d.id)choose(d.id);else if(selection)showTab(tab)}
+ let d=drag;drag=null;if(!d.moved){if(d.id?.src)inspectLink(d.id);else if(hasDisc(nodes.get(d.id)))lens.show(d.id);else if(d.id)choose(d.id);else if(selection)showTab(tab)}
 };
 canvas.onpointercancel=()=>{fingers.clear();drag=null};
-canvas.onpointerleave=()=>{hover=null;dirty=true;by('tip').hidden=true};
+canvas.onpointerleave=()=>{hover=hoverLink=null;dirty=true;by('tip').hidden=true};
 canvas.addEventListener('wheel',e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))},{passive:false});
 canvas.onkeydown=e=>{
  if(e.key.startsWith('Arrow')){e.preventDefault();if(e.key==='ArrowLeft')yaw-=.1;if(e.key==='ArrowRight')yaw+=.1;if(e.key==='ArrowUp')pitch=clamp(pitch+.08,.12,1.42);if(e.key==='ArrowDown')pitch=clamp(pitch-.08,.12,1.42);dirty=true}
@@ -594,8 +735,7 @@ function neighbours(id){
  const n=nodes.get(id);
  const incoming=(n?.ins||[]).map(e=>({name:e.src.name,sha256:e.src.id,count:e.count}));
  const outgoing=(n?.outs||[]).filter(e=>!e.dst.win).map(e=>e.dst.id);
- const norm=s=>s.toLowerCase().replace(/\.(dll|exe)$/,'');
- const pending=loose.filter(l=>!l.sha256&&l.src.id!==id&&norm(l.name)===norm(n.name))
+ const pending=loose.filter(l=>!l.sha256&&l.src.id!==id&&targetName(l.name,n.name))
    .map(l=>({name:l.src.name,count:l.count}));
  return {incoming,outgoing,pending}
 }

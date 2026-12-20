@@ -147,12 +147,49 @@ for(const entry of entries){
  run('lens.finish()');assert(elements.viewer.hidden);
  console.log('OK',entry.name,entry.windows.length,'services',entry.links.length,'references');
 }
+// 默认总图的两条跨组件调用要能直接找到，不能把返回当作另一条调用。
+if(entries.length===2&&entries.some(v=>v.name==='ConvBspfToBkp.exe')&&entries.some(v=>v.name==='ColumnConverter.dll')){
+ assert.equal(run('relations.length'),2);
+ assert(run("relations.some(e=>e.name==='attpsr.dll'&&e.src.name==='ConvBspfToBkp.exe'&&e.count===4&&targets(e).length===2)"));
+ assert(run("relations.some(e=>e.name==='AspenTech.AspenPlus.Localization'&&e.src.name==='ColumnConverter.dll'&&e.count===18)"));
+ assert(run("relations.every(e=>!e.dst)&&edges.every(e=>e.dst.win)"));
+ assert(run('[...active.values()].every(c=>sameData(c,validate(exportItem(c))))'));
+ for(const [w,h] of [[1040,650],[942,760],[813,604],[660,540],[520,505],[390,620],[320,445],[1320,780],[1024,492],[900,480],[1280,900],[1600,1000]]){
+  elements.map.clientWidth=w;elements.map.clientHeight=h;
+  run('resize();render(100)');
+  assert.equal(run('labels.filter(l=>l.e).length'),2);
+  assert(run('labels.filter(l=>l.e).every(l=>at({clientX:l.x,clientY:l.y})===l.e)'));
+  assert(run('linkHits.every(l=>{const p=l.points.at(-1);return at({clientX:p.X,clientY:p.Y})===l.e})'));
+ }
+ run('globalThis.hitLabel=labels.find(l=>l.e);globalThis.ev={clientX:hitLabel.x,clientY:hitLabel.y,pointerId:1};canvas.onpointerdown(ev);canvas.onpointerup(ev)');
+ assert(run('selectedLink===hitLabel.e&&!lens.open'));
+ elements.relations.click();
+ assert.equal(elements.list.children.length,2);
+ elements.list.children[0].click();assert(run('selectedLink===relations[0]'));
+ run('showTab("services");yaw+=.4;render(200)');
+ assert.equal(run('linkHits.length'),2);
+ elements.demo.click();run('render(250)');
+ assert(run('relations.length===Array.from(active.values()).reduce((a,c)=>a+c.links.length,0)&&linkHits.length===relations.length'));
+ elements.demo.click();
+ // 只在自检内存中模拟同名异版本先后进场和移出。
+ run("globalThis.src=loose.find(e=>e.name==='attpsr.dll');globalThis.twins=targets(src).map(template);globalThis.testSrc={...template(src.src),links:[{name:src.name,count:4,sha256:twins[1].sha256}]};delete testSrc.html;delete testSrc.view;real.set(src.src.id,validate(testSrc));real.set(twins[0].sha256,validate(twins[0]));rebuild()");
+ assert(run('loose.some(e=>e.sha256===twins[1].sha256)&&nodes.get(twins[0].sha256).ins.length===0'));
+ run('real.set(twins[1].sha256,validate(twins[1]));rebuild();render(300)');
+ assert(run('nodes.get(twins[0].sha256).ins.length===0&&nodes.get(twins[1].sha256).ins.length===1'));
+ assert(run('linkHits.some(l=>l.e.dst?.id===twins[1].sha256&&l.e.count===4)'));
+ run('real.delete(twins[1].sha256);rebuild()');
+ assert(run('loose.some(e=>e.sha256===twins[1].sha256)'));
+ run('real.delete(twins[0].sha256);real.set(src.src.id,validate(db.installed.find(c=>c.sha256===src.src.id)));rebuild()');
+ console.log('OK 组件调用、悬空端点、同名版本、接入和移出');
+}
 if(entries.length>=2){
  run('globalThis.pair=db.installed.slice(0,2).map(v=>JSON.parse(JSON.stringify(v)));delete pair[0].html;delete pair[0].view;pair[0].links=[{sha256:pair[1].sha256,name:pair[1].name,count:1}];real.clear();real.set(pair[0].sha256,validate(pair[0]));rebuild()');
  assert.equal(run('loose.length'),1);
  run('real.set(pair[1].sha256,validate(pair[1]));rebuild()');
  assert(run('edges.some(e=>e.src.id===pair[0].sha256&&e.dst.id===pair[1].sha256)'));
  assert(run('neighbours(pair[1].sha256).incoming[0].sha256===pair[0].sha256'));
+ run('delete pair[1].html;delete pair[1].view;pair[1].links=[{sha256:pair[0].sha256,name:pair[0].name,count:2}];real.set(pair[1].sha256,validate(pair[1]));rebuild();render(400)');
+ assert(run('relations.length===2&&relations.every(e=>e.reciprocal)&&linkHits.length===2&&Math.abs(linkHits[0].points[12].Y-linkHits[1].points[12].Y)>5'));
  run('delete pair[0].links[0].sha256;real.set(pair[0].sha256,validate(pair[0]));rebuild()');
  assert(run('neighbours(pair[1].sha256).incoming.length===0&&neighbours(pair[1].sha256).pending.length===1'));
 }
