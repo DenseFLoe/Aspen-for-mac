@@ -39,22 +39,44 @@ function testConnections(child){
  assert.equal(edges.length,e.routes.children.length);
  for(const edge of edges){
   const tracks=edge.p.children.filter(el=>el.class==='track');
-  assert.equal(tracks.length,edge.spec.reply?2:1);
+  const file=edge.spec.file,read=edge.spec.direction==='input';
+  assert.equal(tracks.length,file?(read?3:2):edge.spec.reply?2:1);
   for(const [i,path] of tracks.entries()){
    const coords=path.d.match(/-?[\d.]+/g).map(Number);
    const x=coords[0],y=coords[1],u=coords.at(-2),w=coords.at(-1);
    const dir=edge.side==='left'?-1:1;
-   const toCenter=i>0||edge.spec.incoming||edge.spec.direction==='input';
+   assert(edge.p.children.find(el=>el.class==='dot'&&el.d===path.d));
+   if(file){
+    const [f,service]=edge.p.children.filter(el=>el.tag==='circle');
+    const touches=(point,c)=>Math.abs(Math.hypot(point[0]-c.cx,point[1]-c.cy)-c.r)<.001;
+    const start=[x,y],end=[u,w],box=500+dir*136;
+    // 每一段都必须接触中间服务，禁止文件直连主步骤。
+    assert(touches(start,service)||touches(end,service));
+    if(i===1){
+     assert(touches(read?start:end,f)&&touches(read?end:start,service));
+    }else{
+     assert.equal(i===0?x:u,box);
+     assert(touches(i===0?end:start,service))
+    }
+    continue
+   }
+   const toCenter=i>0||edge.spec.incoming;
    assert.equal(toCenter?u:x,500+dir*136);
    const circle=edge.p.children.find(el=>el.tag==='circle');
    const distance=Math.hypot((toCenter?x:u)-Number(circle.cx),(toCenter?y:w)-Number(circle.cy));
    assert(Math.abs(distance-25)<.001);
-   assert(edge.p.children.find(el=>el.class==='dot'&&el.d===path.d))
   }
   edge.p.click();
   assert.equal(e.detail.hidden,false);
   assert.equal(e.routes.children.length,edges.length);
   assert(edge.p.class.includes('selected'));
+  if(file){
+   const names=read?[file,edge.g.name,'转换器']:['转换器',edge.g.name,file];
+   assert.equal(e.trail.textContent,names.join(' → '));
+   assert.equal(e.direction.children.map(el=>el.textContent).join(''),e.trail.textContent);
+   assert.equal(e.technical.open,false);
+   assert.match(e.pathNote.textContent,/窗体控件/);
+  }
   if(!edge.spec.incoming&&!edge.spec.misc)assert.equal(run("points[+calls.value].at"),edge.spec.at);
   e.reset.click();
   assert(e.detail.hidden&&edges.every(r=>r.p.class==='route'))
@@ -65,7 +87,9 @@ function testConnections(child){
   for(const item of e.call.children){
    e.call.value=item.value;e.call.onchange();
    assert(e.info.children.length>0);
-   assert(run("routes.some(r=>r.g===selected&&r.p.class.includes('selected'))"))
+   if(run("routes.some(r=>r.g===selected&&(!r.spec.file||r.spec.operations.includes(points[+calls.value].at)))"))
+    assert(run("routes.some(r=>r.g===selected&&r.p.class.includes('selected'))"));
+   else assert(run("!routes.some(r=>r.p.class.includes('selected'))"))
   }
  }
  e.pause.click();assert.equal(e.map.class,'pause');
@@ -76,6 +100,14 @@ const html=fs.readFileSync(require('node:path').join(__dirname,'..',process.argv
 const {run,elements}=scene(html,'host');
 const entries=run('db.installed');
 assert.equal(run('real.size'),entries.length);
+if(entries.length){
+ run("window.location={hash:'#component='+db.installed[0].name};openLinkedDisc()");
+ assert(!run('lens.open'));
+ run("window.location.hash='#component='+db.installed.at(-1).sha256;openLinkedDisc()");
+ assert(run('lens.open'));
+ assert(elements.microPage.srcdoc.endsWith(entries.at(-1).html.replace(/^<!doctype html>/i,'')));
+ run('lens.finish()');
+}
 for(const entry of entries){
  const id=JSON.stringify(entry.sha256);
  assert(run('hasDisc(real.get('+id+'))'));
@@ -101,9 +133,11 @@ for(const entry of entries){
      assert.equal(entry.links[0].name,'attpsr.dll');
      assert.equal(entry.links[0].sha256,undefined);
      assert.equal(run("nodes.get("+id+").pending.length"),1);
-     assert.equal(child.run("selected===null&&routes.length===11&&rows.length===6"),true);
+     assert.equal(child.run("selected===null&&routes.length===9&&rows.length===6"),true);
      assert.equal(child.run("routes.filter(r=>r.spec.file).length"),2);
-     assert.equal(child.run("routes.filter(r=>r.g?.id==='file'&&!r.spec.file).length"),2);
+     assert.equal(child.run("routes.filter(r=>r.g?.id==='file'&&r.spec.via==='file').length"),2);
+     assert.equal(e.filePaths.children.length,2);
+     assert.throws(()=>child.run("const broken=v.overview[2].left;broken.via='forms';try{plan()}finally{broken.via='file'}"),/中间服务/);
      assert.equal(child.run("groups.every(g=>routes.some(r=>r.g===g))"),true);
      e.peers.children[0].click();
      assert.equal(child.run('isPending(selected)'),true);

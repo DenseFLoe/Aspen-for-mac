@@ -24,8 +24,12 @@ def converter_examples():
             '保留代码、可写参数与返回判断。具体写回内容和状态含义尚未实测。')
     add(6782,'System.Windows.Forms','System.Windows.Forms.CommonDialog::ShowDialog','forms','选择源文件',
         '用户点击打开，限选一个 .bspf 文件','弹出文件选择窗口','确定后读取并拆分路径，取消则跳过','return','保留文件筛选、单选及取消行为。')
+    add(6802,'System.Windows.Forms','System.Windows.Forms.FileDialog::get_FileName','forms','取得源文件路径',
+        '用户已确认选择','从文件窗口取路径','转换器拿到 .bspf 路径，文件内容还需另行读取','return','区分用户确认和取消。')
     add(7136,'System.Windows.Forms','System.Windows.Forms.CommonDialog::ShowDialog','forms','选择输出目录',
         '当前目录','弹出目录选择窗口','用户确认后读取所选目录','return','保留默认目录及取消行为。')
+    add(7148,'System.Windows.Forms','System.Windows.Forms.FolderBrowserDialog::get_SelectedPath','forms','取得目标目录',
+        '用户已确认另选目录','从目录窗口取路径','转换器得到目录，随后用它组成输出文件路径','return','允许保留默认目录。')
     add(8550,'System.Windows.Forms','System.Windows.Forms.MessageBox::Show','forms','确认覆盖',
         '同名目标已存在','询问是否替换文件','选择否时提示取消并退出本次转换','return','替换前先确认，拒绝时不能截断目标。')
     add(6664,'mscorlib','Microsoft.Win32.RegistryKey::GetValue','registry','查安装目录',
@@ -98,21 +102,28 @@ def overview(base):
     """确有依据的业务步骤按冻结版本编排。其他组件由模板按交互分组，不推断执行顺序。"""
     if (base['sha256'],base['reportSha256'])!=(CONVERTER,REPORT):return []
     examples=converter_examples()
-    def link(n,label,reply='',file='',direction=''):
+    def link(n,label,reply=''):
         at=f'A001-{n:06d}'
         check(not reply or examples[at]['flow']=='return','返回线缺少依据 '+at)
-        return dict(at=at,label=label,reply=reply,file=file,direction=direction)
+        return dict(at=at,label=label,reply=reply)
+    def transfer(name,direction,label,request,operations,path):
+        keys=[f'A001-{n:06d}' for n in operations]
+        path_at=f'A001-{path:06d}'
+        check(all(examples[k]['service']=='file' for k in keys),'文件流向缺少读写依据')
+        check(examples[path_at]['service']=='forms','路径来源不符')
+        return dict(at=keys[0],via='file',file=name,direction=direction,label=label,
+                    request=request,operations=keys,pathAt=path_at)
     return [
         dict(title='准备辅助库',note='查询位置并请求加载',left=link(6664,'查安装配置','安装目录'),
              right=link(6714,'加载 attpsr.dll','句柄未检查')),
-        dict(title='选择源文件',note='确定后才读取路径',left=link(6782,'显示选择窗口','确定或取消'),
+        dict(title='界面与文件选择',note='选择源文件，可另选输出目录',left=link(6802,'显示选择窗口','确认后取得路径'),
              right=link(271,'设置启动界面')),
-        dict(title='读取模型',note='检查版本和模型数据',left=link(8592,'源模型',file='.bspf',direction='input'),
-             right=link(8602,'读取首行','文本或空值'),after='next'),
+        dict(title='读取模型',note='接收源文件内容',after='next',
+             left=transfer('.bspf','input','模型内容','按路径读取',[8592,8602],6802)),
         dict(title='转换模型数据',note='按条件查询填料信息',left=link(58516,'按代码查询','状态与写回参数'),
              right=link(12212,'切换等待指针'),after='next'),
-        dict(title='写出备份',note='按段写入目标文件',left=link(19816,'备份文件',file='.bkp',direction='output'),
-             right=link(19816,'写入文件内容'),after='next'),
+        dict(title='写出备份',note='交出目标路径与备份数据',after='next',
+             right=transfer('.bkp','output','写入备份','路径和内容',[19816,19796,10288,10304,12620],7148)),
         dict(title='打开结果（可选）',note='实际接收程序待确认',right=link(7642,'按文件关联打开','返回值未使用'),after='optional')]
 
 def boundary(base):
