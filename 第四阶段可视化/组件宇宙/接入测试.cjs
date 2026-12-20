@@ -46,7 +46,7 @@ assert.equal(pairs.length,1);
 assert.deepEqual([pairs[0].forward,pairs[0].reverse],[3,3]);
 const byId=new Map(pair.map(s=>[s.id,s]));
 const template=fs.readFileSync(path.join(__dirname,'球模板.html'),'utf8');
-const bind=Function("T","G","V",template.slice(template.indexOf("function bindSockets"),template.indexOf("function populate"))+';return bindSockets')("green","orange","purple");
+const bind=Function("T","G","V","WIN",template.slice(template.indexOf("function bindSockets"),template.indexOf("function populate"))+';return bindSockets')("green","orange","purple","lime");
 for(const s of pair){
  const p=Spheres.perspective(s,both,byId).ports;
  assert.equal(p.length,6);
@@ -57,4 +57,27 @@ for(const s of pair){
  assert.equal(sockets[0].branches.length,4);
  assert.equal(sockets[0].records.length,6)
 }
-console.log('71 组悬空线、双向共用一条主线、两端共享接点与逐条分支均通过。');
+console.log('按原声明方分组核对、双向共用一条主线、两端共享接点与逐条分支均通过。');
+const graph=Spheres.windows(spheres,results);
+const winRows=graph.records.filter(r=>r.status==='win');
+assert.equal(graph.records.length,4490);
+assert.equal(winRows.length,943);
+assert.equal(graph.services.length,4);
+assert.equal(graph.records.filter(r=>r.status==='gap').length,506);
+assert.equal(graph.records.filter(r=>r.status==='missing').length,3041);
+const serviceLines=Spheres.connections(graph.all,graph.records);
+assert.equal(serviceLines.filter(g=>g.type==='win').length,10);
+assert.equal(serviceLines.length,70);
+assert.deepEqual(graph.services.map(s=>[s.category,winRows.filter(r=>r.target===s.id).length]),[['wpf',829],['com',2],['graphics',72],['forms',40]]);
+const sample=Spheres.validate({schema:'sphere/1',id:'source',file:'test.obj',ports:[
+  {module:'KERNEL32.DLL',symbol:'VirtualAlloc'},{module:'USER32',symbol:'MessageBoxW'},
+  {module:'Advapi32.dll',symbol:'RegOpenKeyExW'},{module:'kernel32',symbol:'ReadFile'},
+  {module:'mscorlib',symbol:'System.Math::Pow'},{module:'mscorlib',symbol:'System.IO.File::Exists'},
+  {module:'System.Drawing',symbol:'System.Drawing.Color::GetHashCode'},
+  {module:'kernel32',symbol:'HeapAlloc',gap:true},{module:'User32',targetId:'absent',symbol:'ShowWindow'}
+]});
+const api=Spheres.windows([sample]);
+const lookupService=new Map(api.services.map(s=>[s.id,s.category]));
+assert.deepEqual(api.records.map(r=>lookupService.get(r.target)||r.status),['memory','windows','registry','files','missing','missing','missing','gap','missing']);
+assert.equal(sample.ports[0].status,undefined);
+console.log('4 个 Win 服务球、10 组服务连线、总量守恒、通用接口排除、指定目标及缺口保护通过。');

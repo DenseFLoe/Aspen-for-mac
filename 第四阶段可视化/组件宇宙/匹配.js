@@ -197,7 +197,70 @@
     }
     return {...ball,ports};
   }
-  const API = Object.freeze({parse,validate,match,connections,perspective});
+  // 系统球是从调用记录派生的服务类别，不是另一个已验收的二进制组件。
+  const serviceTypes={
+    wpf:['WPF 界面','Windows 桌面框架','WPF 的窗口、控件、输入、视觉对象和基础类型。'],
+    com:['COM','Windows 组件服务','按类标识查询 COM 类型或使用 COM 接口。类型查询本身不能证明已创建实例。'],
+    graphics:['桌面绘图','Windows 图形接口','桌面绘图、位图、字体和系统画笔等接口。普通颜色比较和尺寸计算不计入。'],
+    forms:['WinForms','Windows 桌面框架','Windows 窗体及其控件和绘制事件。'],
+    windows:['窗口与输入','Windows API','窗口、消息及输入相关入口。'],
+    registry:['注册表','Windows API','读取或写入 Windows 注册表的入口。'],
+    memory:['内存管理','Windows API','显式申请、释放或映射内存。普通内存读写不计入。'],
+    files:['文件系统','Windows API','Windows 文件和目录操作。'],
+    kernel:['系统内核','Windows API','Windows 内核服务的显式入口。'],
+    security:['系统管理','Windows API','Windows 系统管理接口。'],
+    shell:['系统外壳','Windows API','Windows Shell 接口。'],
+    sockets:['网络通信','Windows API','Windows 套接字接口。'],
+    printing:['打印','Windows API','Windows 打印服务接口。']
+  };
+  const nativeServices=new Map(Object.entries({
+    user32:'windows',gdi32:'graphics',gdiplus:'graphics',dwrite:'graphics',d2d1:'graphics',
+    ole32:'com',oleaut32:'com',combase:'com',kernel32:'kernel',kernelbase:'kernel',
+    advapi32:'security',shell32:'shell',ws2_32:'sockets',winspool:'printing'
+  }));
+  function classify(p) {
+    if(p.gap||!p.module||!p.symbol||p.targetId)return;
+    const mod=basename(p.module).replace(/\.(dll|drv)$/,''),s=p.symbol;
+    if(['presentationframework','presentationcore','windowsbase'].includes(mod)&&
+       (/^System\.Windows\./.test(s)||s==='.ctor'))return ['wpf','WPF 框架引用'];
+    if(mod==='system.windows.forms'&&(/^System\.Windows\.Forms\./.test(s)||s==='.ObjectCollection'))
+      return ['forms','Windows 窗体框架引用'];
+    if(['system.drawing','system.drawing.common'].includes(mod)&&
+       /^System\.Drawing\.(?:Graphics|Image|Bitmap|Brush|SolidBrush|Pen|SystemBrushes|SystemPens|SystemColors|Font|FontFamily|Text\.(?:InstalledFontCollection|FontCollection)|Drawing2D\.HatchBrush)::/.test(s))
+      return ['graphics','System.Drawing 桌面绘图接口'];
+    if(['mscorlib','system.runtime.interopservices','system.private.corelib'].includes(mod)&&
+       /^System\.(?:Runtime\.InteropServices\.Marshal|Type)::GetTypeFrom(?:CLSID|ProgID)\b/.test(s))
+      return ['com','托管接口查询 COM 类型'];
+    if(['mscorlib','microsoft.win32.registry'].includes(mod)&&/^Microsoft\.Win32\.Registry(?:Key)?::/.test(s))
+      return ['registry','托管注册表接口'];
+    if(!nativeServices.has(mod))return;
+    const fn=s.split(/::|!/).pop().replace(/^(__imp_)?_?/,'');
+    let key=nativeServices.get(mod);
+    if(key==='kernel'&&/^(Virtual(?:Alloc|Free|Protect|Query)|Heap|Global(?:Alloc|Free)|Local(?:Alloc|Free)|MapViewOfFile|UnmapViewOfFile|CreateFileMapping)/.test(fn))key='memory';
+    if(key==='kernel'&&/^(CreateFile|ReadFile|WriteFile|DeleteFile|MoveFile|CopyFile|FindFirstFile|FindNextFile|GetFile|SetFile|CreateDirectory|RemoveDirectory)/.test(fn))key='files';
+    if(key==='security'&&/^Reg[A-Z]/.test(fn))key='registry';
+    return [key,'直接引用 Windows API'];
+  }
+  function windows(balls, matches=match(balls)){
+    const byId=new Map(balls.map(b=>[b.id,b])),nodes=new Map();
+    const records=matches.map(r=>{
+      // 指纹已指定、已有匹配对象、重名或调查缺口均保留原判定。
+      if(r.status!=='missing')return r;
+      const p=byId.get(r.source).ports[r.index],hit=classify(p);
+      if(!hit)return r;
+      const [key,via]=hit,[file,name,description]=serviceTypes[key];
+      if(!nodes.has(key)){
+        let id='windows-service/'+key;
+        while(byId.has(id))id+='/';
+        nodes.set(key,{id,file,name,description,category:key,workers:[],links:[],ports:[],service:true})
+      }
+      return {...r,status:'win',target:nodes.get(key).id,via,
+        reason:via+' · '+p.module+'。按静态接口归类，未核实运行时的底层实现。'}
+    });
+    const services=Object.keys(serviceTypes).filter(k=>nodes.has(k)).map(k=>nodes.get(k));
+    return {services,records,all:[...balls,...services]};
+  }
+  const API = Object.freeze({parse,validate,match,connections,perspective,windows});
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Spheres = API;
 })(globalThis);

@@ -40,7 +40,7 @@ footer{bottom:28px;left:50%;transform:translateX(-50%);gap:12px}
 @media(max-width:1140px){.views button{padding:0 10px}.zoom input{width:76px}}
 .tools,.legend{bottom:28px;height:46px}
 .tools{right:3.1%;padding:0 6px;gap:3px}.tools .on{color:var(--ice);background:#51f5e514}
-.legend{left:3.1%;gap:16px;font-size:12px;color:#b0c7dd}
+.legend{left:2%;gap:10px;font-size:12px;color:#b0c7dd}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:16px;height:0;border-top:2px solid var(--ice)}.legend .inter{border-color:var(--lilac)}.legend .gap{border-top:2px dashed var(--gold)}
 #helptext{position:absolute;bottom:88px;left:0;right:0;text-align:center;color:#86a4bd;font-size:12px;letter-spacing:.6px;pointer-events:none}
@@ -56,7 +56,7 @@ p{color:#b8cde1;line-height:1.72;margin-top:5px;font-size:13px}
 #jump{width:100%;background:#70fff012;color:var(--ice);margin-top:15px;padding:8px;border-radius:9px}
 #jump:hover{background:#70fff022}
 [hidden]{display:none!important}
-@media(max-width:1020px){.legend{bottom:78px;left:50%;transform:translateX(-50%);height:24px;white-space:nowrap}#helptext{bottom:107px}}
+@media(max-width:1250px){.legend{bottom:78px;left:50%;transform:translateX(-50%);height:24px;white-space:nowrap}#helptext{bottom:107px}}
 @media(min-width:681px) and (max-width:760px){footer{left:3%;transform:none}}
 @media(max-width:680px){
  header{padding:16px 4%}.brand{font-size:16px;gap:7px;letter-spacing:.5px}.brand svg{width:28px;height:28px}.brand small,.select svg:first-child{display:none}
@@ -86,7 +86,7 @@ p{color:#b8cde1;line-height:1.72;margin-top:5px;font-size:13px}
 #list .code{font-size:12px}
 #list button:disabled{opacity:.35}
 @media(max-width:520px){.brand svg,.brand small,#pages .word{display:none}.brand{font-size:14px}#browse{height:34px;font-size:12px;padding:0 7px}#pages{height:34px}}
-@media(max-width:389px){.brand{display:none}header{justify-content:center}}
+@media(max-width:389px){.legend{gap:6px}.legend i{width:10px}.brand{display:none}header{justify-content:center}}
 </style>
 </head>
 <body>
@@ -99,7 +99,7 @@ p{color:#b8cde1;line-height:1.72;margin-top:5px;font-size:13px}
 <button class="square" id="about" aria-label="组件与操作说明" title="组件与操作说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></svg></button></div>
 </header>
 <div id="caption"><div id="file"></div><div id="zh"></div></div>
-<div class="legend"><span><i></i>匹配已核对</span><span><i class="inter"></i>待核实</span><span><i class="gap"></i>缺口</span></div>
+<div class="legend"><span><i style="border-color:#c1fc70"></i>Win 服务</span><span><i></i>匹配已核对</span><span><i class="inter"></i>待核实</span><span><i class="gap"></i>缺口</span></div>
 <div id="helptext"></div>
 <footer>
 <div class="zoom">
@@ -128,7 +128,7 @@ p{color:#b8cde1;line-height:1.72;margin-top:5px;font-size:13px}
 const embedded=/*SPHERE_DATA*/null;
 const $=id=>document.getElementById(id), canvas=$('world'),c=canvas.getContext('2d',{alpha:false});
 const {sin,cos,sqrt,hypot,PI,min,max,abs,floor,exp,pow}=Math,TAU=2*PI,clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),smooth=x=>(x=clip(x),x*x*(3-2*x));
-const T='#63efe6',V='#b7a0ff',G='#ffbd70',B='#7ab6ff',M='#adf3fd',ink='#040d1c',white='#ecfbff';
+const WIN='#c1fc70',T='#63efe6',V='#b7a0ff',G='#ff995f',B='#7ab6ff',M='#adf3fd',ink='#040d1c',white='#ecfbff';
 const motion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W,H,X,Y,R,ratio,narrow,z=100,goal=100,open=0,clock=0,nodes,arcs,ports,hover,selected,spin=false,targets=[],drag=null,pointer=null,shift=false;
 let yaw=0,pitch=0,vel=0,back,shell,skin,spark,granules=[],seed=73;
@@ -155,13 +155,13 @@ function loadSphere(s){
  allPorts=items(s.ports).map((p,i)=>{
    const from=lookup.get(txt(p.from)),owner=visible(p.resolvedFile)||visible(p.module),symbol=visible(p.symbol);
    const status=p.gap||p.status==='gap'||(!owner&&!symbol&&!p.targetId)?'gap':
-     ['verified','candidate','ambiguous','missing'].includes(p.status)?p.status:'unknown';
-   const color=status==='gap'?G:status==='verified'?T:V;
-   const state={verified:'匹配已核对',candidate:'候选 · 待核实',ambiguous:'多个候选',missing:'目标未接入',gap:'缺口',unknown:'尚未匹配'}[status];
+     ['verified','candidate','ambiguous','missing','win'].includes(p.status)?p.status:'unknown';
+   const color=status==='win'?WIN:status==='gap'?G:status==='verified'?T:V;
+   const state={win:'Win 服务',verified:'匹配已核对',candidate:'候选 · 待核实',ambiguous:'多个候选',missing:'目标未接入',gap:'缺口',unknown:'尚未匹配'}[status];
    const group=txt(p.socket)||(p.targetId?'id:'+p.targetId:owner?'module:'+owner.split(/[\\/]/).pop().toLowerCase().replace(/\.dll$/,''):symbol?'symbol:'+symbol:'unknown');
    return {from,index:i,group,incoming:!!p.incoming,outer:true,color,state,kind:(p.incoming?'接收':'发出')+' · '+state,title:owner||symbol||'目标未知',
      subtitle:owner?(symbol||'工作者未知'):(symbol?'组件未知':'待调查'),desc:visible(p.label),
-     code:p.incoming?[owner,visible(p.remoteWorker)].filter(Boolean).join(' · ')+' → '+(from?.code||symbol||'未定位'):(from?.code||from?.title||'来源未知')+' → '+([owner,symbol].filter(Boolean).join(' · ')||'目标未知')}
+     code:p.incoming?[owner,visible(p.remoteWorker)].filter(Boolean).join(' · ')+' → '+(from?.code||symbol||'未定位'):(from?.code||from?.title||'来源未知')+' → '+([p.status==='win'?visible(p.module):owner,symbol].filter(Boolean).join(' · ')||'目标未知')}
  });
  $('file').textContent=visible(s.file)||'未命名组件';$('zh').textContent=visible(s.name);
  document.title=$('file').textContent+' · 组件透视';
@@ -197,7 +197,7 @@ function bindSockets(items){
      if(b.records.length>1){b.desc=b.records.length+' 条记录，点下方按钮逐条查看';b.code=b.title}
    }
    const count=g.records.length;
-   g.color=g.records.some(e=>e.color===T)?T:g.records.every(e=>e.color===G)?G:V;
+   g.color=g.records.every(e=>e.color===WIN)?WIN:g.records.some(e=>e.color===T)?T:g.records.every(e=>e.color===G)?G:V;
    g.state=signals.size===1?[...signals][0]:'多种状态';
    g.subtitle=g.members.size+' 位 · '+count+' 条';
    g.code=g.members.size+' 位工作者 · 发出 '+g.outgoing+' 条 · 接收 '+g.incoming+' 条';
@@ -502,7 +502,7 @@ function spaceLabels(tips){
    let lines=[[short(e.title,W<600?14:23),font(sz,600),on?col:'#e9f7ff']];
    const subs=ports.length>8&&!on?[]:[short(e.subtitle,W<600?14:24)];
    for(const v of subs)lines.push([v,(mini?13:14)+'px Consolas,"Microsoft YaHei",monospace',col]);
-   if(col!==T&&(ports.length<=6||on))lines.push([e.state,font(mini?12:13),col===G?G:'#dfd3ff']);
+   if(col!==T&&(ports.length<=6||on))lines.push([e.state,font(mini?12:13),col===WIN?WIN:col===G?G:'#dfd3ff']);
    for(let [v,f] of lines){c.font=f;w=max(w,c.measureText(v).width)}
    w=min(w+16,W*.48);let h=lh*lines.length+6;
    let best,cost=Infinity;
@@ -636,7 +636,7 @@ function outside({e,end,anchor,sign,i}){
  }
  drawText(short(e.title,narrow?14:20),font(narrow?12:small?13:14,600),active?col:'#e8f5ff',0);
  sublines.forEach((line,j)=>drawText(line,subFont,col,(j+1)*lineHeight+2));
- if(status)drawText(status,font(narrow?10:11),'#c4b8e1',lineHeight*(lines-1)+3);
+ if(status)drawText(status,font(narrow?10:11),col===WIN?WIN:'#c4b8e1',lineHeight*(lines-1)+3);
  targets.push({e,box:[c.textAlign==='left'?x-5:x-tw-5,first-lineHeight/2-4,tw+10,height+10]});
  c.restore()
 }
@@ -766,7 +766,7 @@ function about(){
  line(info,'div','第四阶段 · 组件透视','tag');line(info,'h2',visible(data.file));line(info,'div',visible(data.name),'code');
  section('全部记录',allNodes.length+' 个工作者 · '+allArcs.length+' 条内部线 · '+allPorts.length+' 条外部线');
  section('当前视图',nodes.length+' 位工作者 · '+arcs.length+' 条内部线 · '+ports.length+' 个接点。展开后，每个对端共用一个球壳接点。点接点可聚焦相关工作者。只涉及内部计算的工作者和内部线按需展示，全部记录可搜索。');
- section('怎样读线','青线表示匹配已核对。紫线表示接口仍待核实，橙色虚线表示缺口。球内工作者的位置和大小只为方便阅读。光点示意记录方向，不代表运行频率。');
+ section('怎样读线','黄绿色线表示 Windows 服务或桌面框架入口。青线表示匹配已核对。紫线表示接口仍待核实，橙色虚线表示缺口。球内工作者的位置和大小只为方便阅读。光点示意记录方向，不代表运行频率。');
  section('怎样操作','拖动旋转，点击球体展开。拖动工作者可重排，按住 Shift 上下拖可调整纵深。滚轮或双指缩放。点线或节点查看详情。空格开合，方向键旋转，L 键轮览连线。');
  
 }
@@ -888,7 +888,10 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>{resize();zoom(goal)});
 texture();resize();
-loadSphere(embedded||{schema:'sphere/1',file:'等待组件数据'});
+if(embedded&&window.Spheres){
+ const s=Spheres.validate(embedded),graph=Spheres.windows([s]);
+ loadSphere(Spheres.perspective(s,graph.records,new Map(graph.all.map(b=>[b.id,b]))))
+}else loadSphere(embedded||{schema:'sphere/1',file:'等待组件数据'});
 if(!embedded&&window.parent!==window){
  window.addEventListener('message',e=>{
    if(e.source===window.parent&&e.data?.type==='show-sphere')loadSphere(e.data.sphere)

@@ -75,11 +75,11 @@ function texture(){
    if(n>200){t=(i%4)*PI/2+r*4.8+.24*sin(i*87.4)+.26*cos(i*21.3);z*=.23;}
    return [r*cos(t),r*sin(t),z]
  }
- function load(spheres,connections){
+ function load(spheres,connections,serviceSet=new Set()){
    ix.clear();hover=null;
    let n=spheres.length;
    nodes=spheres.map((s,i)=>{
-    const node={s,i,xyz:position(i,n),edges:[],tone:s.placeholder?10:i%10};
+    const node={s,i,win:serviceSet.has(s),xyz:position(i,n),edges:[],tone:s.placeholder?10:i%10};
     ix.set(s.id,node);return node
    });
    // 同一对组件的多条触手聚合显示，详情保留每个方向和每一项依据。
@@ -89,11 +89,46 @@ function texture(){
      a.edges.push(line);if(b)b.edges.push(line);
      return line
    });
+   if(serviceSet.size)arrangeServices();
    for(let a of nodes){
      const pending=a.edges.filter(e=>!e.b);
      pending.forEach((e,i)=>{e.slot=i;e.total=pending.length});
    }
    home()
+ }
+ // 为同一系统服务的调用方优先分配附近的球位，用户旋转时保留相对位置。
+ function arrangeServices(){
+   const win=nodes.filter(a=>a.win),rest=nodes.filter(a=>!a.win);
+   const coord=(i,n)=>n===1?0:.91*(2*i/(n-1)-1);
+   if(rest.length>16||win.length>6){
+     rest.forEach((a,i)=>{let [x,y,z]=position(i,rest.length);a.xyz=[x,y*.72+.24,z]});
+     win.forEach((a,i)=>a.xyz=[coord(i,win.length),-.83,.05]);
+     return
+   }
+   win.forEach((a,i)=>a.xyz=[coord(i,win.length)*.79,0,.08*sin(i*2)]);
+   const seats=[];
+   for(const side of [-1,1]){
+     const count=side===-1?Math.ceil(rest.length/2):floor(rest.length/2);
+     for(let i=0;i<count;i++)seats.push([coord(i,count),side*.69,.15*sin(i*3.5+side)])
+   }
+   const anchors=a=>a.edges.filter(e=>e.type==='win').map(e=>e.b.xyz[0]);
+   for(let a of rest.sort((a,b)=>anchors(b).length-anchors(a).length)){
+     const links=anchors(a);
+     const score=pos=>links.reduce((sum,x)=>sum+(x-pos[0])**2,0);
+     let nearest=0;
+     for(let i=1;i<seats.length;i++)if(score(seats[i])<score(seats[nearest]))nearest=i;
+     a.xyz=seats.splice(nearest,1)[0]
+   }
+ }
+ function drawService(x,y,r){
+   const c=colors.win;
+   glow(g,x,y,1.7*r,c,.52);
+   circle(g,x,y,r,radi(g,x-r*.27,y-r*.34,1.45*r,[[0,'#c5ff90'],[.25,'#83ca55'],[.57,'#377735'],[.83,'#16381e'],[1,'#a6f578']]),c,1.25);
+   if(r<8)return;
+   circle(g,x,y,r+3.5,null,'#c3ff804c',1);
+   g.save();g.translate(x,y);g.fillStyle='#efffe3';
+   for(let a of [-1,1])for(let b of [-1,1])g.fillRect(r*(a<0?-.41:.04),r*(b<0?-.41:.04),r*.37,r*.37);
+   g.restore()
  }
  function home(){
    yaw=pitch=px=py=0;scale=1;focus=null;spin=pan=false;dirty=true;state()
@@ -131,13 +166,14 @@ function texture(){
    let n=nodes.length,lit=hover?.s?hover:focus;
    let neighbors=new Set();
    if(lit)for(let e of lit.edges){neighbors.add(e.a);neighbors.add(e.b)}
-   let baseR=n<11?min(unit*.126,rx*.096):unit*.58/sqrt(n);
+   let baseR=n<11?min(unit*.126,rx*.096):n<=18?min(unit*.116,rx*.085):unit*.58/sqrt(n);
    visible=[];segments=[];
    for(let a of nodes){
      Object.assign(a,project(...a.xyz));
      let r=baseR;
      if(n===10)r*=.8+.13*Math.log10(a.s.workers.length+1);
      else if(n<4)r*=1.45;
+     if(a.win)r=max(r*1.04,min(unit*.102,rx*.08));
      a.r=clip(r*a.k,1.75,min(145,max(39,unit*.47)));
      a.in=a.x>-a.r&&a.x<W+a.r&&a.y>-a.r&&a.y<H+a.r;
      if(a.in)visible.push(a)
@@ -162,9 +198,9 @@ function texture(){
      dx/=L;dy/=L;
      let u=a.x+a.r*dx,v=a.y+a.r*dy;
      x-=dx*(b?.r||0);y-=dy*(b?.r||0);
-     let alpha=hot?1:compact?.12:lit?.17:n>40?.33:.85;
+     let alpha=hot?1:lit?.14:type==='win'?n>150?.24:.93:compact?.12:n>40?.33:.76;
      if(!compact||hot)line(u,v,x,y,col,hot?9:5,alpha*.09);
-     line(u,v,x,y,col,hot?2.4:compact?.6:1.35,alpha,type==='verified'?[]:[5,5]);
+     line(u,v,x,y,col,hot?2.4:compact?.6:type==='win'?1.85:1.35,alpha,type==='verified'||type==='win'?[]:[5,5]);
      segments.push({u,v,x,y,e});
      if(compact&&!hot)continue;
      g.globalAlpha=alpha;
@@ -184,8 +220,8 @@ function texture(){
    for(let a of visible){
     let {x,y,r,tone}=a,hot=a===lit||hover?.a===a||hover?.b===a;
     g.globalAlpha=lit&&!hot&&!neighbors.has(a)?.4:1;
-    g.drawImage(r<10?dots[tone]:skins[tone],x-r*1.25,y-r*1.25,r*2.5,r*2.5);
-    if(hot)circle(g,x,y,r+5,null,'#9bfff4',1.4);
+    if(a.win)drawService(x,y,r);else g.drawImage(r<10?dots[tone]:skins[tone],x-r*1.25,y-r*1.25,r*2.5,r*2.5);
+    if(hot)circle(g,x,y,r+5,null,a.win?colors.win:'#9bfff4',1.4);
    }
    g.globalAlpha=1;
    labels(visible,lit,marks)
@@ -203,10 +239,10 @@ function texture(){
    }
    g.textAlign='center';g.textBaseline='middle';
    for(let a of [...items].sort((a,b)=>(b===lit)-(a===lit)||b.r-a.r)){
-     if(boxes.length>min(28,W/37)||a.r<9&&a!==lit)continue;
-     let {x,y,r,s}=a,primary=r>=47||a===lit,sub=(r>=20||primary)&&s.name&&s.file!==s.name&&s.name!=='第 4 阶段调查组件';
+     if(!a.win&&(boxes.length>min(28,W/37)||a.r<9&&a!==lit))continue;
+     let {x,y,r,s}=a,primary=r>=47||a===lit,sub=!a.win&&(r>=20||primary)&&s.name&&s.file!==s.name&&s.name!=='第 4 阶段调查组件';
      const font='600 '+(primary?16:W<760?12:14)+'px Consolas,monospace';
-     g.font=font;let name=s.file,limit=min(W*(nodes.length===10&&a.i>=3&&a.i<7?.225:.30),265);
+     g.font=font;let name=a.win?'Win · '+s.file:s.file,limit=min(W*(nodes.length>10&&nodes.length<=18?.181:nodes.length===10&&a.i>=3&&a.i<7?.225:.30),265);
      while(name.length>11&&g.measureText(name).width+12>limit){
        let b=name.indexOf('…');if(b<0)b=Math.floor(name.length/2);
        name=name.slice(0,b-1)+'…'+name.slice(b+2);
@@ -214,7 +250,7 @@ function texture(){
      let w=clip(g.measureText(name).width+12,44,limit),h=sub?41:22;
      let opts=[[x,y+r+h/2+5],[x,y-r-h/2-5],[x+r+w/2+5,y],[x-r-w/2-5,y]];
      for(let [u,v] of opts)if(put(u,v,w,h,(u,v,w)=>{
-       g.font=font;g.fillStyle=s.placeholder?'#92a3ba':'#f0f7ff';g.fillText(name,u,v-(sub?8:0),w-9);
+       g.font=font;g.fillStyle=a.win?colors.win:s.placeholder?'#92a3ba':'#f0f7ff';g.fillText(name,u,v-(sub?8:0),w-9);
        if(sub){g.font='12px "Microsoft YaHei",sans-serif';g.fillStyle='#aac6dc';g.fillText(s.name,u,v+10,w-8)}
      }))break
    }
