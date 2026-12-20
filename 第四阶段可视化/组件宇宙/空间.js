@@ -45,12 +45,11 @@ function texture(){
    return a
  });
  const pointColors=['#7fe7ff','#8cb3ff','#e9acff','#74ffdf','#79d3ff','#c3a8ff','#8af6fa','#abd4ff','#d99fff','#8bccff','#b3c2cb'];
- const sparks=pointColors.map(color=>{
-   const img=layer(16),c=img.getContext('2d');
-   circle(c,8,8,8,radi(c,8,8,8,[[0,'#ffffff'],[.28,color],[.52,color+'c9'],[1,color+'00']]));
-   return img
+ // 纹理在载入时准备好，远近使用同一张贴图。
+ const dots=skins.map(s=>{
+   const a=layer(32),c=a.getContext('2d');
+   c.filter='brightness(155%)';c.drawImage(s,0,0,32,32);return a
  });
- const dots=skins.map(s=>{let a=layer(28);a.getContext('2d').drawImage(s,0,0,28,28);return a});
  const minScale=.04,maxScale=1000;
  let W,H,D,bg,cy,cx,rx,ry,unit,scale=1,yaw=0,pitch=0,px=0,py=0,spin=false,pan=false;
  let nodes=[],edges=[],visible=[],segments=[],hover=null,focus=null,drag,dirty=true,hidden=false;
@@ -272,9 +271,12 @@ function texture(){
  }
  function load(spheres,connections,serviceSet=new Set(),asSky=true){
    dome=asSky;dimensions();skyTitle.hidden=!dome;ix.clear();hover=null;capHits=[];
-   let n=spheres.length;
+   const n=spheres.length;
+   // 只按载入的组件总数定一次 CSS 像素半径。切换服务视图、旋转、拉开间距都不改变它。
+   const count=max(1,n-(dome?0:serviceSet.size));
+   const componentRadius=clip(Math.round(28/pow(count,.25)),3,10);
    nodes=spheres.map((s,i)=>{
-    const node={s,i,win:serviceSet.has(s),xyz:position(i,n),edges:[],tone:s.placeholder?10:i%10};
+    const node={s,i,win:serviceSet.has(s),r:serviceSet.has(s)?14:componentRadius,xyz:position(i,n),edges:[],tone:s.placeholder?10:i%10};
     ix.set(s.id,node);return node
    });
    // 同一对组件的多条触手聚合显示，详情保留每个方向和每一项依据。
@@ -347,7 +349,7 @@ function texture(){
  let cs=1,ss=0,cp=1,sp=0;
  function locate(id){
    const a=ix.get(id);if(!a)return;
-   home();focus=pilot=a;scale=clip(30/radius(nodes.length),1.4,maxScale);
+   home();focus=pilot=a;scale=clip(110/spacing(nodes.length),2.3,maxScale);
    const [x,y,z]=a.xyz,k=dome?scale:scale*4/(4-z);px=-rx*x*k;py=-ry*y*k;state()
  }
  function line(x,y,u,v,col,w,opacity,dash=[]){
@@ -366,8 +368,9 @@ function texture(){
    }
    g.restore()
  }
- function radius(n){
-   return min(unit*.048,rx*.035,unit*.315/sqrt(max(1,n)))
+ // 用典型球心间距决定何时展开接线，与球的像素半径无关。
+ function spacing(n){
+   return sqrt(PI*rx*ry/max(1,n))*.86
  }
  // 一次描边绘制同类关系，避免每条线都创建渐变、箭头、标签和拾取对象。
  function drawOverview(lit){
@@ -396,25 +399,23 @@ function texture(){
    let n=nodes.length,lit=hover?.s?hover:hover?.sky?hover.a:activeSky?.a||focus;
    let neighbors=new Set();
    if(lit)for(let e of lit.edges){neighbors.add(e.a);neighbors.add(e.b)}
-   const baseR=radius(n),pixel=baseR*scale;
-   const overview=n>220&&(pixel<4.5||scale<=1.1&&farEdges.length>1600);
+   const gap=spacing(n)*scale;
    visible=[];segments=[];capHits=[];
    for(let a of nodes){
      const [x,y,z]=a.xyz,b=z*cs-x*ss;
      a.d=y*sp+b*cp;a.k=dome?scale:scale*4/(4-a.d);
      a.x=cx+px+rx*(x*cs+z*ss)*a.k;a.y=cy+py+ry*(y*cp-b*sp)*a.k;
-     const r=a.win?min(unit*.072,rx*.061):baseR;
-     a.r=clip(r*a.k,a.win?2:overview?.63:1.3,min(154,max(39,unit*.46)));
      a.in=a.x>-a.r&&a.x<W+a.r&&a.y>-a.r&&a.y<H+a.r;
      if(a.in)visible.push(a)
    }
+   const overview=visible.length>220&&(gap<54||visible.length>540);
+   const compact=overview||gap<40||visible.length>160,marks=[];
    if(overviewHint){
-     const mode=overview?(farEdges.length>1600?'远景 · 连线抽样':'远景 · 悬停展开接线'):'';
+     const count=visible.length<n||overview?'视野内 '+visible.length.toLocaleString('en-US')+' 颗':'';
+     const mode=count+(overview&&farEdges.length>1600?' · 连线抽样':'');
      if(overviewHint.textContent!==mode)overviewHint.textContent=mode
    }
-   const points=overview&&pixel<2.65;
-   if(!points)visible.sort((a,b)=>(a===lit)-(b===lit)||a.d-b.d);
-   const compact=overview||pixel<5||visible.length>180,marks=[];
+   if(!overview)visible.sort((a,b)=>(a===lit)-(b===lit)||a.d-b.d);
    let draw=edges;
    if(overview){
      drawOverview(lit);
@@ -431,10 +432,10 @@ function texture(){
      let {a,b,type}=e,hot=hover===e||lit&&(lit===a||lit===b);
      if(e.sky){
        const relevant=markedService&&e.services.some(s=>s.target===markedService);
-       if(a.in||!overview&&n<120&&scale>1)skyLink(e,time,hot||relevant&&!overview,hot||relevant?1:lit||markedService ? .17 : compact ? .26 : .98,compact);
+       if(a.in)skyLink(e,time,hot||relevant&&!overview,hot||relevant?1:lit||markedService ? .17 : compact ? .26 : .98,compact);
        continue
      }
-     if(!a.in&&!b?.in||!hot&&!b&&(a.r<4||compact&&e.total>32))continue;
+     if(!a.in&&!b?.in||!hot&&!b&&compact&&(gap<24||e.total>32))continue;
      const col=colors[type];
      let x=b?.x,y=b?.y;
      if(!b){
@@ -444,7 +445,9 @@ function texture(){
        if(dome&&a.xyz[1]>.32&&outward)t=Math.atan2(-a.xyz[1],-a.xyz[0])+3.95*((e.slot+.5)/e.total-.5);
        let vx=cos(t),vy=sin(t),vz=.5*sin(t*3+e.i);
        const tx=vx*cs+vz*ss,ty=vy*cp-(vz*cs-vx*ss)*sp;
-       const f=max(a.r+5,a.r*(1.94+.52*((e.i*7)%13)/13))/max(.001,hypot(tx,ty));
+       // 悬空触手随可用间距展开，球壳上的起点保持固定。
+       const reach=min(112,min(W,H)*.18,gap*.32,22*pow(scale,.7));
+       const f=max(a.r+6,reach*(1+.23*((e.i*7)%13)/13))/max(.001,hypot(tx,ty));
        x=a.x+tx*f;y=a.y+ty*f
      }
      let dx=x-a.x,dy=y-a.y,L=hypot(dx,dy);
@@ -452,16 +455,20 @@ function texture(){
      dx/=L;dy/=L;
      let u=a.x+a.r*dx,v=a.y+a.r*dy;
      x-=dx*(b?.r||0);y-=dy*(b?.r||0);
-     let alpha=hot?1:(lit||markedService)?.14:type==='win'?n>150?.24:.93:compact?.12:n>40?.33:.76;
+     let alpha=hot?1:(lit||markedService)?.14:type==='win'?compact?.24:.93:compact?.12:visible.length>40?.33:.76;
      if(!compact||hot)line(u,v,x,y,col,hot?9:5,alpha*.09);
      line(u,v,x,y,col,hot?2.4:compact?.6:type==='win'?1.85:1.35,alpha,type==='verified'||type==='win'?[]:[5,5]);
      segments.push({u,v,x,y,e});
      if(compact&&!hot)continue;
      g.globalAlpha=alpha;
-     if(!b){glow(g,x,y,7,col,.46);circle(g,x,y,hot?4:min(3,a.r*.19),'#081225',col,1.35);}
+     if(!b){glow(g,x,y,7,col,.46);circle(g,x,y,hot?4:clip(gap*.018,1.6,3),'#081225',col,1.35);}
      if(!b&&hot&&hover===e)marks.push({x,y,col,type});
      if(b)for(let dir of e.reverse?[1,-1]:[1]){
-      let f=dir>0?.68:.32,xx=mix(u,x,f),yy=mix(v,y,f);
+      let f=dir>0?.68:.32;
+      const inset=min(.34,36/max(1,L-a.r-b.r));
+      if(!b.in)f=dir>0?inset:inset*.55;
+      else if(!a.in)f=1-(dir<0?inset:inset*.55);
+      let xx=mix(u,x,f),yy=mix(v,y,f);
       dx*=dir;dy*=dir;
       g.fillStyle=col;g.beginPath();g.moveTo(xx+4*dx,yy+4*dy);
       g.lineTo(xx-4*dx+3*dy,yy-4*dy-3*dx);g.lineTo(xx-4*dx-3*dy,yy-4*dy+3*dx);g.fill()
@@ -475,24 +482,18 @@ function texture(){
     let {x,y,r,tone}=a,hot=a===lit||hover?.a===a||hover?.b===a;
     const emphasized=markedService&&a.edges.some(e=>e.sky&&e.services.some(s=>s.target===markedService));
     g.globalAlpha=emphasized?1:markedService||lit&&!hot&&!neighbors.has(a)?.36:1;
-    if(points&&!hot&&!a.win){
-      const size=clip(pixel*1.65+.48+a.d*.46,1.05,4.5);
-      g.globalAlpha*=clip(.77+a.d*.35);
-      if(size>2.4&&!emphasized)g.drawImage(sparks[tone],x-size,y-size,size*2,size*2);
-      else{g.fillStyle=emphasized?colors.win:pointColors[tone];g.fillRect(x-size/2,y-size/2,size,size)}
-      continue
-    }
+    if(overview&&!hot&&!emphasized&&!a.win)g.globalAlpha*=clip(.70+a.d*.34,.27,1);
     if(emphasized)circle(g,x,y,r+4,null,colors.win,1.75);
     if(!compact&&r<23)glow(g,x,y,r*2.25,pointColors[tone],.38);
     if(a.win)drawService(x,y,r);else g.drawImage(r<10?dots[tone]:skins[tone],x-r*1.25,y-r*1.25,r*2.5,r*2.5);
     if(hot)circle(g,x,y,r+5,null,a.win?colors.win:'#9bfff4',1.4);
    }
    g.globalAlpha=1;
-   labels(visible.filter(a=>a===lit||a.win&&a.r>5||a.r>=8||n<=18&&scale>=.73),lit,marks)
+   labels(visible.filter(a=>a===lit||a.win&&gap>14||!compact&&gap>=54&&visible.length<=95),lit,marks)
  }
 
  function labels(items,lit,marks){
-   const boxes=[],top=H<490?70:W<760?89:101,bottom=H-(H<490?50:86);
+   const boxes=[],top=H<490?70:W<760?89:101,bottom=H-(H<490?58:W<640?120:108);
    function put(x,y,w,h,draw){
      x=clip(x,w/2+4,W-w/2-4);y=clip(y,top+h/2,bottom-h/2);
      if(capHits.some(p=>abs(p.x-x)<w/2+9&&abs(p.y-y)<h/2+9))return false;
@@ -505,7 +506,7 @@ function texture(){
    g.textAlign='center';g.textBaseline='middle';
    for(let a of [...items].sort((a,b)=>(b===lit)-(a===lit)||b.r-a.r)){
      if(!a.win&&boxes.length>min(28,W/37))break;
-     let {x,y,r,s}=a,primary=r>=47||a===lit,sub=!a.win&&(r>=20||primary)&&s.name&&s.file!==s.name&&s.name!=='第 4 阶段调查组件';
+     let {x,y,r,s}=a,primary=a===lit,sub=!a.win&&(items.length<=6||primary)&&s.name&&s.file!==s.name&&s.name!=='第 4 阶段调查组件';
      const font='600 '+(primary?16:W<760?12:14)+'px Consolas,monospace';
      g.font=font;let name=a.win?'Win · '+s.file:s.file,limit=min(W*(nodes.length>10&&nodes.length<=18?.181:nodes.length===10&&a.i>=3&&a.i<7?.225:.30),265);
      while(name.length>11&&g.measureText(name).width+12>limit){
@@ -514,7 +515,7 @@ function texture(){
      }
      let w=clip(g.measureText(name).width+12,44,limit),h=sub?41:22;
      let opts=[[x,y+r+h/2+5],[x,y-r-h/2-5],[x+r+w/2+5,y],[x-r-w/2-5,y]];
-     if(dome&&nodes.length<=24){
+     if(items.length<=32&&segments.length<1500){
        const cost=([u,v])=>{
          let n=0;
          for(const s of segments){
@@ -566,9 +567,9 @@ function texture(){
    },null);
    if(wheel||!pilot)pilot=near?.a;
    const current=pilot&&project(...pilot.xyz);
-   const lock=current&&t>1&&(!wheel&&next*radius(nodes.length)>18||near.d<max(20,pilot.r+6)**2||radius(nodes.length)*next>28);
+   const lock=current&&t>1&&(!wheel||near.d<max(20,pilot.r+6)**2||spacing(nodes.length)*next>150);
    if(lock){
-     const weight=wheel?clip((t-1)*.44):clip((t-1)*1.5);
+     const weight=wheel&&near.d<max(20,pilot.r+6)**2?0:clip((t-1)*1.5);
      px=mix(current.x,x,weight)-cx-(current.x-cx-px)*t;
      py=mix(current.y,y,weight)-cy-(current.y-cy-py)*t;
    }else{
