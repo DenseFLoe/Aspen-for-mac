@@ -11,16 +11,17 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
-import random
 import re
 import sys
 import tempfile
 import time
 
 
+from aspen_selection import choose, conditions, matches, options
 from dsh_paths_2b import (
     ARCHIVE, ROOT, STATE, WORK, ledger_path, long_path, material_path, project_path, state_path, work_path,
 )
+from dsh_transfer_2b import pending_transactions
 if ROOT.name == "逐文件逆向重建工具":
     ROOT = ROOT.parent
     sys.path.insert(0, str(ROOT / "tools"))
@@ -36,8 +37,13 @@ UNFINISHED = (
     "未成功",
     "尚无主干结论",
 )
-STATUSES = {"静态验收通过", *UNFINISHED}
+STATIC_PASSED = "静态验收通过"
+STATUSES = {STATIC_PASSED, *UNFINISHED}
+FORMAL_STATUS_COLUMN = "形式验收状态"
+FORMAL_STATUSES = ("是", "否")
 REQUIRED_LEDGER_COLUMNS = {"原件SHA256", "原文件名", "产品", "原路径", "状态"}
+AUTOMATION_COLUMN = "自动批处理"
+SPECIAL_HANDLING = "特殊对待"
 
 
 REQUIRED_COLUMNS = {"原件SHA256", "状态", "状态来源", "文件夹"}
@@ -74,16 +80,23 @@ def matching_rows(lines, sha256):
             yield start, end, dict(zip(columns, row))
 
 
-def plan_update(original, sha256, status, status_source, folder, expect_status, *, allow_already_written=False):
+def plan_update(original, sha256, status, status_source, folder, expect_status, *,
+                allow_already_written=False, formal_status=None):
     lines = list(io.StringIO(original.decode("utf-8-sig"), newline=""))
     changes = {"状态": status, "状态来源": status_source}
     if folder is not None:
         changes["文件夹"] = folder
+    if formal_status is not None:
+        if formal_status not in FORMAL_STATUSES:
+            raise ValueError(f"「{FORMAL_STATUS_COLUMN}」只能填写「是」或「否」")
+        changes[FORMAL_STATUS_COLUMN] = formal_status
 
     previous_statuses = set()
     archive_folders = []
     replacements = []
     for start, end, row in matching_rows(lines, sha256):
+        if formal_status is not None and FORMAL_STATUS_COLUMN not in row:
+            raise ValueError(f"2B 缺少列 {FORMAL_STATUS_COLUMN}")
         previous_statuses.add(row["状态"])
         archive_folders.append(changes.get("文件夹", row["文件夹"]))
         if all(row[column] == value for column, value in changes.items()):
@@ -112,16 +125,20 @@ def plan_update(original, sha256, status, status_source, folder, expect_status, 
     }
 
 
-def verify_written_ledger(ledger, sha256, status, status_source, archive_folders, expected_digest):
+def verify_written_ledger(ledger, sha256, status, status_source, archive_folders, expected_digest, *,
+                          formal_status=None):
     actual = ledger.read_bytes()
     rows = list(matching_rows(io.StringIO(actual.decode("utf-8-sig"), newline=""), sha256))
     if len(rows) != len(archive_folders):
         raise ValueError(f"原件匹配行数不符，预期 {len(archive_folders)}，实读 {len(rows)}")
 
     for (start, _, row), folder in zip(rows, archive_folders):
-        for column, expected in (("状态", status), ("状态来源", status_source), ("文件夹", folder)):
-            if row[column] != expected:
-                raise ValueError(f"第 {start + 1} 行「{column}」不符，预期 {expected!r}，实读 {row[column]!r}")
+        expected_values = {"状态": status, "状态来源": status_source, "文件夹": folder}
+        if formal_status is not None:
+            expected_values[FORMAL_STATUS_COLUMN] = formal_status
+        for column, expected in expected_values.items():
+            if row.get(column) != expected:
+                raise ValueError(f"第 {start + 1} 行「{column}」不符，预期 {expected!r}，实读 {row.get(column)!r}")
 
     actual_digest = hashlib.sha256(actual).hexdigest()
     if actual_digest != expected_digest:
@@ -162,17 +179,26 @@ def replace_ledger(path, original, updated, *, label="2B"):
         staged.unlink(missing_ok=True)
 
 
-def plan_dispatch_completion(path, dispatch, sha, status, report, report_ref, folder):
+def plan_dispatch_completion(path, dispatch, sha, status, report, report_ref, folder, reason=None, *,
+                             formal_status=None):
     from aspen_batch_acceptance import native_path
 
+    require_static_dispatch(dispatch)
     report_sha = hashlib.sha256(native_path(report).read_bytes()).hexdigest()
     writeback = {"status": status, "report": report_ref, "report_sha256": report_sha, "folder": folder}
+    if formal_status is not None:
+        writeback["formal_status"] = formal_status
+    if reason:
+        writeback["reason"] = reason
     matching = [item for item in dispatch["items"] if item["sha256"].strip().lower() == sha]
     released = dispatch.get("released_items", [])
     validate_dispatch(path, {"items": released})
-    if any(item["sha256"].strip().lower() == sha and item.get("2b_writeback") == writeback
-           for item in released):
+    previous_writebacks = [item["2b_writeback"] for item in released
+                           if item["sha256"].strip().lower() == sha and item.get("2b_writeback")]
+    if writeback in previous_writebacks:
         return None
+    if any(previous.get("report") == report_ref for previous in previous_writebacks):
+        raise ValueError("本报告已有结案记录，请用原命令重试或按独立台账修正办理")
     pending = [item for item in matching if holds_reservation(dispatch, item)]
     if not pending:
         # A legacy table may still carry a formal receipt marked completed.
@@ -180,6 +206,10 @@ def plan_dispatch_completion(path, dispatch, sha, status, report, report_ref, fo
     if len(pending) != 1 or pending[0].get("dispatch_outcome") not in {RECEIVED, "completed"}:
         raise ValueError("派工表须有本件唯一的已收件条目，请核对原轮次和正式报告")
     entry = pending[0]
+    receipt_status = (entry.get("intake") or {}).get("receipt_status")
+    if receipt_status is not None:
+        from aspen_progress import decision_reason
+        decision_reason(receipt_status, status, reason)
     received_report = item_report(entry)
     if not received_report:
         raise ValueError("派工条目缺少已登记的正式报告")
@@ -200,8 +230,11 @@ def writeback_main(argv):
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", help="从归档执行回执读取原件、裁定和正式报告")
+    parser.add_argument("--formal-status", choices=FORMAL_STATUSES,
+                        help="主控确认的形式验收状态，省略时保留各行原值")
     parser.add_argument("--dispatch", type=Path, help="本件原派工表，2B 回读通过后将收件条目移入历史")
     parser.add_argument("--sha256", help="原件完整 SHA-256")
+    parser.add_argument("--reason", help="手动回写与正式回执不同的裁定时，注明独立证据和依据")
     parser.add_argument("--status", choices=sorted(STATUSES), help="主控确认的目标状态")
     parser.add_argument("--report", type=Path, help="支持本次裁定的本地报告文件")
     parser.add_argument("--folder", type=Path, help="成果归档目录，仅在需要更新文件夹栏时指定")
@@ -214,7 +247,7 @@ def writeback_main(argv):
         if args.archive:
             from dsh_archive_item_2b import read_archive_receipt
 
-            if args.sha256 or args.status or args.report or args.folder:
+            if args.sha256 or args.status or args.report or args.folder or args.reason is not None:
                 raise ValueError("--archive 与手动原件及裁定参数互斥")
             archive, report_path = read_archive_receipt(ROOT, args.archive)
             args.sha256, args.status = archive["sha256"], archive["decision"]
@@ -235,6 +268,10 @@ def writeback_main(argv):
                 raise ValueError("--folder 必须指向已有归档目录")
             folder = project_reference(folder)
 
+        from aspen_progress import writeback_reason
+        reason = writeback_reason(ROOT, report, args.status, args.reason, archive if args.archive else None)
+        if reason and not (args.archive or args.dispatch):
+            raise ValueError("手动差异裁定须带 --dispatch 留存依据，或使用 --archive")
         report_ref = project_reference(report)
         status_source = f"DSH 主控裁定·{report_ref}"
         update_args = (sha256, args.status, status_source, folder, args.expect_status)
@@ -249,11 +286,15 @@ def writeback_main(argv):
                 if dispatch is not None:
                     lock = work_path(ROOT, dispatch.with_name(f".{dispatch.name}.pick.lock"))
                     lock_writer(locks.enter_context(lock.open("a+b")), label="派工表")
+            if pending_transactions(ROOT):
+                raise ValueError("存在未完成的 2A 转入事务，请先恢复事务再回写 2B")
             dispatch_before = dispatch_after = None
             if dispatch is not None:
                 dispatch_before = dispatch.read_bytes()
-                dispatch_after = plan_dispatch_completion(dispatch, load_dispatch(dispatch, dispatch_before),
-                                                          sha256, args.status, report, report_ref, folder)
+                dispatch_after = plan_dispatch_completion(
+                    dispatch, load_dispatch(dispatch, dispatch_before), sha256, args.status, report,
+                    report_ref, folder, reason, formal_status=args.formal_status,
+                )
                 if dispatch_after is not None and sha256 in dispatch_scan(dispatch)[0]:
                     raise ValueError("本件在另一轮次仍有占位，请先核对本次裁定所属的派工表")
             else:
@@ -262,7 +303,8 @@ def writeback_main(argv):
                     raise ValueError("本件已有派工占位，须同时指定其原派工表 --dispatch")
 
             original = ledger.read_bytes()
-            updated, result = plan_update(original, *update_args, allow_already_written=dispatch is not None)
+            updated, result = plan_update(original, *update_args, allow_already_written=dispatch is not None,
+                                          formal_status=args.formal_status)
             if dispatch is not None and dispatch_after is None and updated != original:
                 raise ValueError("本次派工已结案，2B 已有不同内容，请核对最新裁定")
             expected_digest = hashlib.sha256(updated).hexdigest()
@@ -273,7 +315,8 @@ def writeback_main(argv):
                     replace_ledger(ledger, original, updated)
                 try:
                     ledger_sha256_after = verify_written_ledger(
-                        ledger, sha256, args.status, status_source, result["archive_folders"], expected_digest
+                        ledger, sha256, args.status, status_source, result["archive_folders"], expected_digest,
+                        formal_status=args.formal_status,
                     )
                 except (OSError, ValueError, csv.Error) as error:
                     raise ValueError(f"2B 落盘核对失败（原件 {sha256}），请确认当前落盘状态：{error}") from error
@@ -300,6 +343,8 @@ def writeback_main(argv):
     })
     if folder is not None:
         result["folder"] = folder
+    if args.formal_status is not None:
+        result["formal_status"] = args.formal_status
     if dispatch is not None:
         result["dispatch"] = project_reference(dispatch)
         result["dispatch_state"] = ("already_released" if dispatch_after is None else
@@ -418,6 +463,7 @@ def dispatch_scan(path=None, *, root=None, include_target=False):
             record = {
                 "dispatch": table.relative_to(root).as_posix(),
                 "round": dispatch.get("round"),
+                "selection": dispatch.get("selection"),
                 "outcome": item.get("dispatch_outcome"),
                 "state": dispatch_item_state(item),
                 "thread": item.get("threadId"),
@@ -432,7 +478,7 @@ def dispatch_scan(path=None, *, root=None, include_target=False):
             if held:
                 occupancy.setdefault(sha, record)
             else:
-                history.setdefault(sha, []).append(record)
+                history.setdefault(sha, []).append({**record, "item": item})
     return occupancy, history
 
 
@@ -462,22 +508,30 @@ def prior(sha256, *, root=None):
     return result
 
 
-def assess_candidates(ledger):
+def assess_candidates(ledger, *, clauses=(), high_level=False, snapshot=False):
     occupancy, _ = dispatch_scan()
-    candidates = read_candidates(ledger)
+    transferring = {path.parent.name for path in pending_transactions(ROOT)}
+    candidates = read_candidates(ledger, high_level=high_level, snapshot=snapshot)
     entries = []
+    skipped = []
     for item in candidates:
-        if item["status"] not in UNFINISHED:
+        if not matches(item, clauses):
+            continue
+        if item.get("skip_automation"):
+            skipped.append(item)
             continue
         sha = item["sha256"]
         holder = occupancy.get(sha)
-        reason = "occupied" if holder is not None else None
+        reason = "pending_transfer" if sha in transferring else "occupied" if holder is not None else None
         entries.append((item, reason, holder))
-    return len(candidates) - len(entries), entries
+    return sum(item["status"] == STATIC_PASSED for item in candidates), entries, skipped
 
 
-def read_candidates(path, *, include_evidence=False):
+def read_candidates(path, *, include_evidence=False, high_level=False, snapshot=False):
+    from dsh_update_2a import HIGH_LEVEL_STATUS_COLUMN, INVESTIGATION_COLUMN, rows_digest
+
     candidates = {}
+    originals = {}
     for source, row in read_rows(path, REQUIRED_LEDGER_COLUMNS):
         sha256 = fingerprint(row["原件SHA256"], source)
         status = row["状态"].strip()
@@ -493,6 +547,16 @@ def read_candidates(path, *, include_evidence=False):
             candidates[sha256] = candidate
         elif candidate["status"] != status:
             raise ValueError(f"{source}与主账中同指纹原件的当前状态不一致")
+        for key, column in (("high_level_status", HIGH_LEVEL_STATUS_COLUMN),
+                            ("formal_status", FORMAL_STATUS_COLUMN),
+                            ("investigation_status", INVESTIGATION_COLUMN)):
+            value = row.get(column, "")
+            if candidate.setdefault(key, value) != value:
+                candidate[key] = None
+        if snapshot:
+            originals.setdefault(sha256, []).append(row)
+        if row.get(AUTOMATION_COLUMN, "").strip() == SPECIAL_HANDLING:
+            candidate["skip_automation"] = True
 
         member = row.get("容器内位置") or None
         outer = row.get("外层 SHA-256") or None
@@ -510,6 +574,8 @@ def read_candidates(path, *, include_evidence=False):
         if include_evidence:
             location["status_source"] = row.get("状态来源") or None
         candidate["locations"].append(location)
+    for sha256, rows in originals.items():
+        candidates[sha256]["ledger_rows_sha256"] = rows_digest(rows, high_level=high_level)
     return candidates.values()
 
 
@@ -540,6 +606,11 @@ def require_open_dispatch(path, dispatch):
         raise ValueError(f"{path} 已结案或仅限结案，请指定本轮派工表")
 
 
+def require_static_dispatch(dispatch):
+    if dispatch.get("selection") == "high-level-source":
+        raise ValueError("第五阶段派工表须使用高级源码流程")
+
+
 def ledger_lock_path(ledger, root=ROOT):
     lock = ledger.with_name(f".{ledger.name}.dsh-write.lock")
     return project_path(root, lock.relative_to(root))
@@ -562,17 +633,21 @@ def register(args):
             lock_writer(locks.enter_context(lock_path.open("a+b")), label=label)
         original = path.read_bytes()
         dispatch = load_dispatch(path, original)
+        require_static_dispatch(dispatch)
         require_open_dispatch(path, dispatch)
         if dispatch.get("recheck_only"):
             raise ValueError("复验派工表只接续已登记原件，请用日常派工表选新件")
         prepared(dispatch)
-        _, entries = assess_candidates(ledger)
+        from aspen_verifier_release import require_active
+        require_active(ROOT, dispatch)
+        _, entries, _ = assess_candidates(ledger, clauses=conditions(args))
         available = [item for item, reason, _ in entries if reason is None]
-        if len(available) < args.count:
+        requested = [fingerprint(value, "--sha256") for value in getattr(args, "sha256", ())]
+        if not requested and len(available) < args.count:
             counts = exclusion_counts(entries)
             reasons = "，".join(f"{reason} {count}" for reason, count in counts.items())
             raise ValueError(f"要求登记 {args.count} 件，当前仅有 {len(available)} 件可派（{reasons or '无其他候选'}）")
-        items = random.sample(available, args.count)
+        items = choose(entries, args.count, requested)
 
         work_root = path.parent
         if dispatch.get("work_root") and work_path(ROOT, dispatch["work_root"]) != work_root:
@@ -610,17 +685,30 @@ def register(args):
 
 
 def audit(args):
-    passed, entries = assess_candidates(args.ledger)
+    passed, entries, skipped = assess_candidates(args.ledger, clauses=conditions(args))
     reasons = exclusion_counts(entries)
     ineligible = sum(reasons.values())
+    stats = {}
+    for item, reason, _ in entries:
+        counts = stats.setdefault(item["status"], {"total": 0, "eligible": 0})
+        counts["total"] += 1
+        counts["eligible"] += int(reason is None)
     return {
         "passed": passed,
         "total": len(entries),
         "eligible": len(entries) - ineligible,
         "ineligible": ineligible,
+        "skipped": len(skipped),
+        "skipped_items": [
+            {"sha": item["sha256"], "name": item["name"], "reason": SPECIAL_HANDLING}
+            for item in skipped
+        ],
+        "by_status": stats,
         "reasons": reasons,
         "items": [
             {"sha": item["sha256"], "name": item["name"], "status": item["status"],
+             "formal_status": item["formal_status"], "investigation_status": item["investigation_status"],
+             "high_level_status": item["high_level_status"],
              "eligible": reason is None, "reason": reason, "holder": holder}
             for item, reason, holder in entries if args.all or reason is not None
         ],
@@ -650,6 +738,7 @@ def dispatch_action(action, args):
                 lock_writer(locks.enter_context(lock_path.open("a+b")), label=label)
         original = path.read_bytes()
         dispatch = load_dispatch(path, original)
+        require_static_dispatch(dispatch)
         history = dispatch.get("released_items", [])
         validate_dispatch(path, {"items": history})
         matching = [item for item in dispatch["items"] if item["sha256"].strip().lower() == sha]
@@ -748,8 +837,9 @@ def action_args(action, argv):
 
 
 def audit_args(argv):
-    parser = argparse.ArgumentParser(prog="dsh_update_2b.py audit", description="只读核对当前 2B 未通过件。")
+    parser = argparse.ArgumentParser(prog="dsh_update_2b.py audit", description="只读核对 2B 台账和占位。")
     parser.add_argument("--all", action="store_true", help="同时列出可派件")
+    options(parser)
     args = parser.parse_args(argv)
     try:
         args.ledger = ledger_path(ROOT)
@@ -760,10 +850,12 @@ def audit_args(argv):
 
 def pick_args(argv):
     parser = argparse.ArgumentParser(
-        prog="dsh_update_2b.py pick", description="从未通过且无占位的 2B 原件中随机抽取并登记。")
+        prog="dsh_update_2b.py pick", description="按调用方条件登记 2B 原件。")
     parser.add_argument("count", type=positive_count, help="选件并登记的件数")
     parser.add_argument("--dispatch", type=Path, default=DEFAULT_DISPATCH, help="已经准备的本轮派工表")
     parser.add_argument("--gap", help="登记时共同适用的本轮缺口或任务范围")
+    options(parser)
+    parser.add_argument("--sha256", action="append", default=[], help="指定完整原件 SHA-256，可重复")
     args = parser.parse_args(argv)
     try:
         args.ledger = ledger_path(ROOT)

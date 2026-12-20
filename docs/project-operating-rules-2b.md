@@ -33,7 +33,9 @@
 
 ### 主控派工
 
-所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读差异日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 旧验收器修改建议已撤销，不从历史报告、工具队列或交班记录恢复派修。字节差异交给 AI 分析，修正回编材料或记录裁定依据。 裁定与正式回执不同时按[验收归档](#验收归档)留存证据。
+Codex、DSH 和 Claude Code 按[2B 逐件调度](../2B%20逐件操作流程.md#逐件调度)在同一主控对话内并行派件。Codex 的子智能体创建、绑定与续作见[Codex 调度](../router/Codex总控任务指示.md#codex-调度)。
+
+开工读取[形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)。主控检查实际冻结汇编级源码包，记录形式结论、源码包指纹和证据位置，再核对同一冻结包的 **2.0.1-byte** 整件静态回执。两项均通过才裁定正式通过。旧验收器修改建议已撤销，不从历史报告、工具队列或交班记录恢复派修。字节差异交给 AI 分析，修正回编材料或记录裁定依据。裁定与正式回执不同时按[验收归档](#验收归档)留存证据。
 
 正常开工只读 2B 调度页、本节的 `role controller` 输出及当步脚本和调度工具的返回。共用验收判据、其他角色和阶段章节按实际动作定点读取。主控直接采用用户已为当前会话选定的模型和推理档位，无需再次检查、确认或回读。逐件执行、复验及独立评审等子任务的模型和推理档位由主控按任务难度和用户指令决定。明确报错、资料缺项或身份冲突时，先用返回的路径和完整原件 SHA-256 定位。追加搜索限定到具体文件或小目录，只取少量命中，证据不足再扩读相关段落。脚本源码、派工表正文和执行端安装资料用于具体问题排查。
 
@@ -43,14 +45,17 @@
 $dispatch = 'work/2b/<轮次>/dispatch.json'
 py -3 -B -X utf8 tools/aspen_prepare_round_2b.py --dispatch $dispatch
 if ($LASTEXITCODE) { throw '开工准备失败' }
-py -3 -B -X utf8 tools/dsh_update_2b.py pick 3 --dispatch $dispatch
+$selectionArgs = @('--status', '待静态验收', '--status', '静态验收未通过',
+                   '--status', '未成功', '--status', '尚无主干结论')
+py -3 -B -X utf8 tools/dsh_update_2b.py audit @selectionArgs
+py -3 -B -X utf8 tools/dsh_update_2b.py pick 3 --dispatch $dispatch @selectionArgs
 ~~~
 
-准备脚本按 GitHub 主干提交固定 2.0.0-byte，核对 Git blob、文件和源码树指纹、Python 版本及依赖。快照留在 `.local/aspen-verifier/<提交>/`，新建派工表时固定入口。旧验收器不再下载或启动。
+本机以 `tools/aspen_verifier_release.json` 登记的 **2.0.1-byte** 为准。准备脚本核对固定快照、解释器和指纹，任务卡返回 `verifier.entry`。仅用新表派工，旧表供查阅。自检失败先核对材料和配置，不下载旧版。
 
 省略 `--dispatch` 时使用 `work/2b/current/dispatch.json`。准备脚本写入 `stage: "2B"`，后续命令自动核对。补位只运行选件命令。2B 的工作状态以 `工程台账/current/2B-工作台账.csv` 为准，五种状态为「静态验收通过」「待静态验收」「静态验收未通过」「未成功」「尚无主干结论」。后四种进入正常候选池。选件脚本在同一写锁内重读工作台账和 `work/2b/*/dispatch.json`，按完整原件 SHA-256 排重，排除仍有实际占位的原件，从剩余候选中随机抽取指定数量，一次登记。件数不足时整批取消。调度锁位于 `.local/dsh-2b/`。写锁忙时等待当前操作结束后重试。
 
-现行 2B 分类表供后续台账整备使用，日常选件和重派只看 2B 工作台账与本线占位。正式工作台账由后续部署创建。隔离演练沿用本节命令，在副本中按脚本当前识别的 `原件SHA256`、`原文件名`、`产品`、`原路径`、`状态`、`状态来源`、`文件夹` 写合成测试行。需核对原件时登记 `本机完整路径`，包内件再登记 `容器内位置` 和 `外层 SHA-256`。
+[2B 工作台账](../工程台账/current/2B-工作台账.csv)是接收 2A 转入、抽卡、重派和回写使用的同一张表。转入事务回读成功后，符合本线条件的原件可进入候选池。每个安装位置单列。工作量按完整 `原件SHA256` 去重，「工作量计数」在同一指纹的首行记 1，其余位置行记 0。[旧许可证分类表](../工程台账/current/2B-许可证相关.csv)供追查旧名称、排除记录和分类依据。隔离演练沿用本节命令，在副本中按脚本当前识别的 `原件SHA256`、`原文件名`、`产品`、`原路径`、`状态`、`状态来源`、`文件夹` 写合成测试行。需核对原件时登记 `本机完整路径`，包内件再登记 `容器内位置` 和 `外层 SHA-256`。
 
 派工占位保存在 `items`。主控正式收件后条目标记为 `received`，腾出执行名额，原件继续占位。回写及回读核验成功后，脚本将条目移入 `released_items`。旧表中的 `completed` 和 `preparation-only` 也属于历史。停派标记只关闭新增登记，执行及待裁定占位继续保护。报告、交付、失败原因、差异日志和复验条件写入原件自己的目录和逐件报告。历史派工和尝试次数供接续时查阅，未通过件解除占位后即可重新抽取。
 
@@ -59,7 +64,9 @@ py -3 -B -X utf8 tools/dsh_update_2b.py audit
 py -3 -B -X utf8 tools/dsh_update_2b.py audit --all
 ~~~
 
-只读审计与随机选件使用同一资格判定。`passed` 统计已通过原件，`total` 统计未通过原件，`eligible` 和 `ineligible` 给出未通过件中的可派数和排除数。默认列出排除项，`--all` 同时列出可派件。排除原因 `occupied` 表示原件仍有占位，附派工表路径、派工状态和已登记的聊天标识。表龄仅供核对。
+只读审计和登记应用调用方显式传入的条件，本线通常用上例四种状态。无条件时可查看全账。`passed` 统计全账已通过原件，`total` 统计匹配项中的常规登记对象，`eligible` 和 `ineligible` 给出其中可登记数及冲突数。`--all` 列出全部常规匹配项，特殊对待件单列。`occupied` 表示原件仍有占位，附派工表路径、派工状态和已登记的聊天标识。`pending_transfer` 表示转入事务尚未完成，先按转入规则恢复。存在未完成的转入事务时，恢复后再回写 2B。表龄仅供核对。
+
+工作台账的「自动批处理」列写「特殊对待」时，自动选件跳过该完整原件 SHA-256 的所有安装位置。`audit` 将这些原件列在 `skipped_items`，跳过数记入 `skipped`。验收状态继续按原有规则记录。
 
 选件返回一行 JSON。取 `dispatch` 和 `items` 中本次新增的完整 `sha256`、`name`，套用[标准逐件派工提示](#标准逐件派工提示)。执行方用 `card` 领卡。批次已积压候选时，优先安排验收名额。
 
@@ -67,7 +74,7 @@ py -3 -B -X utf8 tools/dsh_update_2b.py audit --all
 
 #### 验收器受限时的收件和换版复验
 
-缺少完整回编件时登记待验和补齐条件。旧件有完整交付时可另建新表独立回编复验，保留旧回执供对照。
+主控按完整指纹收件。缺件或比较未完成时登记待验和补齐条件。已有完整回编件的旧件可使用新派工表复验，保留原回执供对照。
 
 若同轮有缺少有效回执的条目，可在原派工表下先验材料齐备的件。`--ready-only` 逐件执行现有核验，把可送归档的件写入同目录的新清单，其余件列在清单的 `blocked` 中，附完整原件 SHA-256 和原因。没有可验的件时，命令报告卡点并停止生成。后续收件仍按原派工表登记。
 
@@ -76,7 +83,7 @@ $checklist = Join-Path (Split-Path -Parent $dispatch) ('batch-acceptance-ready-'
 py -3 -B -X utf8 tools/aspen_work_summary_2b.py batch-acceptance --dispatch $dispatch --output $checklist --ready-only
 ~~~
 
-主控为已冻结的交付建立本线复验派工表。
+重验旧交付时准备本线新派工表并核对冻结材料。
 
 ~~~powershell
 $recheck = 'work/2b/<复验轮次>/dispatch.json'
@@ -89,7 +96,7 @@ py -3 -B -X utf8 tools/aspen_recheck_2b.py --source $dispatch --dispatch $rechec
 
 #### 回填、核对与释放占位
 
-`$dispatch` 沿用本轮派工表，`$sha` 用本件完整原件指纹。按本执行端调度页核实 `$threadId` 和 `$hostId`。创建结果若只给出排队标识，等实际聊天可查后再回填。派工表通过下列命令操作，每次只返回本件一行 JSON。
+`$dispatch` 沿用本轮派工表，`$sha` 用本件完整原件指纹。按本端调度说明核实逐件子智能体的实际 ID（`$threadId`）和主机标识（`$hostId`）。只收到排队标识时，等实际子会话可查后再回填。派工表通过下列命令操作，每次只返回本件一行 JSON。
 
 ~~~powershell
 py -3 -B -X utf8 tools/dsh_update_2b.py bind $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId
@@ -98,8 +105,8 @@ py -3 -B -X utf8 tools/dsh_update_2b.py receive $sha --dispatch $dispatch --thre
 py -3 -B -X utf8 tools/dsh_update_2b.py receive $sha --dispatch $dispatch --thread-id $threadId --host-id $hostId --outcome preparation-only --report $report
 ~~~
 
-- **投递成功**：用 `bind` 回填。读取 JSON 中的 `state: bound` 和聊天、主机标识。相同绑定可重试，已有其他标识时脚本拒绝覆盖。
-- **投递状态不明**：保留占位，用 `show` 查本件。`reserved` 表示尚未回填完整标识，不能据此判断是否已投递。按本端调度核对原聊天。确认已投递就回填原聊天，确认未创建才复用这条登记投递。状态仍不明时继续保留，禁止另开同件聊天。接续和返修复用原登记。
+- **投递成功**：用 `bind` 回填。读取 JSON 中的 `state: bound` 和子会话、主机标识。相同绑定可重试，已有其他标识时脚本拒绝覆盖。
+- **投递状态不明**：保留占位，用 `show` 查本件。`reserved` 表示尚未回填完整标识，不能据此判断是否已投递。按本端调度核对原子智能体或已有聊天。确认已投递就回填原标识，确认未创建才复用这条登记投递。状态仍不明时保留占位，避免同件重派。接续和返修复用原登记。
 - **正常收件**：确认工作者已结束并核对正式报告后，用 `receive` 记报告路径和 SHA-256，读取返回的 `state: received`。执行名额已腾出，原件继续占位并待验。返修换报告时先用 `show` 读取 `report`，再给 `receive` 传 `--previous-report` 原值。
 - **仅准备的实验结束**：确认工作者已停止，且无正式交付、回编或验收，核对准备报告后用 `receive --outcome preparation-only`。该试跑记录直接移入历史，不作为正式收件或 2B 回写。
 - **结案后的重派**：正式占位随 2B 回写与回读核验解除。未通过件解除占位后即可重新参与随机抽取，任务卡 `evidence.prior` 汇总 2B 和历史材料。
@@ -114,11 +121,11 @@ py -3 -B -X utf8 tools/dsh_update_2b.py receive $sha --dispatch $dispatch --thre
 
 > 你负责 Aspen 项目的单件 `<name>`。完整原件 SHA-256 为 `<sha256>`，派工表为 `<dispatch>`。从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary_2b.py card '<sha256>' --dispatch '<dispatch>'` 领卡，再运行 `py -3 -B -X utf8 tools/aspen_work_summary_2b.py role item` 取逐件执行规则，按卡读 `evidence.report` 指向的已有报告。按实际动作从 2B 入口定点取共用判据。
 >
-> 所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 按任务卡的缺口完成相应交付和实测，适用独立复核时将冻结交付和证据交主控安排。按逐件规则生成报告、同名说明和归档材料，交回 `tools/aspen_item_report_2b.py` 的一行 JSON、冻结交付指纹及实测结论。遇阻报告已试方法、结果、已有材料、缺口和恢复条件。仅在本件已登记一次性文件时附清理任务标识。主控安排后续验收、归档和台账处理。
+> 先读任务卡列出的[形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)。汇编级源码包按形式要求整理包内材料，在报告中记录例外材料的包内路径和分类依据。用同一冻结包在空目录独立回编，按任务卡固定的 **2.0.1-byte** 比较完整原件。两项均通过后才由主控裁定正式通过。按任务卡的缺口完成相应交付和实测，适用独立复核时将冻结交付和证据交主控安排。按逐件规则生成报告、同名说明和归档材料，交回 `tools/aspen_item_report_2b.py` 的一行 JSON、冻结交付指纹及实测结论。遇阻报告已试方法、结果、已有材料、缺口和恢复条件。仅在本件已登记一次性文件时附清理任务标识。主控安排后续验收、归档和台账处理。
 
 ### 逐件执行
 
-所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读差异日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 从项目根运行 `py -3 -B -X utf8 tools/aspen_work_summary_2b.py role --section 'docs/project-operating-rules-2b.md#验收与复验'` 取本线命令。逐件报告写明原件与回编件指纹、构建命令、差异字节数、首个差异偏移和日志路径。日志随回执归档。
+开工运行 `py -3 -B -X utf8 tools/aspen_work_summary_2b.py role --section 'docs/static-acceptance-2b.md#一件怎么验'`，一次读取[形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)。按形式要求制作汇编级源码包并记录分类依据，再用同一冻结包做整件比较。主控确认两项结论。逐件报告写明原件、冻结包和回编件指纹、构建命令、差异字节数、首个差异偏移和日志路径。日志随回执归档。
 
 从项目根领卡，再取逐件段落。按 `evidence.report` 读取本件已有报告，按卡内证据和缺口接续。优先复用符合本件身份和验收范围的已有成果，回编优先沿用已验证的构建方式。
 
@@ -129,7 +136,7 @@ py -3 -B -X utf8 tools/aspen_work_summary_2b.py card $sha --dispatch $dispatch
 py -3 -B -X utf8 tools/aspen_work_summary_2b.py role item
 ~~~
 
-领卡校验派工表所属阶段，离线核对登记的解释器、固定依赖版本和导入、固定文件指纹，再读取本件 2B 台账记录，并按安装原件的实际字节计算完整 SHA-256。领卡成功后，工作者直接采用 `original_identity` 的核验结果。仅在原件或路径发生变化、核对结果冲突或需要独立复核时重新计算。`verifier.startup_preparation.status` 为 `passed` 即可采用脚本结果，无需另读依赖清单或手工复查。缺少准备结果或自检失败时停止，将报错交主控。主控用新表复验。身份或材料不足时由主控核实，已结案的旧轮次通过已准备的开放轮次重新派工。独立复核或归档只查环境时用同一脚本的 `--self-check`。
+领卡校验派工表所属阶段，离线核对登记的解释器、固定依赖版本和导入、固定文件指纹，再读取本件 2B 台账记录，并按安装原件的实际字节计算完整 SHA-256。领卡成功后，工作者直接采用 `original_identity` 的核验结果。仅在原件或路径发生变化、核对结果冲突或需要独立复核时重新计算。`verifier.startup_preparation.status` 为 `passed` 即可采用脚本结果，无需另读依赖清单或手工复查。缺少准备结果或自检失败时停止，将报错交主控。主控按本机启用清单用新表复验。身份或材料不足时由主控核实，已结案的旧轮次通过已准备的开放轮次重新派工。独立复核或归档只查环境时用同一脚本的 `--self-check`。
 
 任务卡输出一行 JSON。按 `archive_dir` 找逐件成果目录，按 `evidence.report` 读最新适用报告。已有登记交付见 `evidence.delivery`，查到的其他源码包见 `evidence.source_packages`，阶段成果和回编件见 `evidence.stage_results`、`evidence.rebuilt`。查找材料必须优先使用任务卡提供的本件精确路径。
 
@@ -143,7 +150,7 @@ py -3 -B -X utf8 tools/aspen_work_summary_2b.py role item
 | --- | --- |
 | 需要生成一次性文件 | `docs/project-operating-rules-2b.md#登记一次性文件`。先区分成果、证据和一次性文件，一次性文件先登记再创建。 |
 | 已登记文件的最后使用阶段成功结束 | `docs/project-operating-rules-2b.md#清理已登记文件` |
-| 逐字节验收或复验 | [验收与复验](#验收与复验)和卡片 `verifier.readme` 的「逐件派工」。 |
+| 制作、验收或复验 | [形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)、[验收与复验](#验收与复验)和卡片 `verifier.readme` 的「逐件派工」。 |
 | 核对整件完成条件 | `docs/reverse-execution-reference.md#3.1 完成判定` |
 | 生成报告、冻结交付或遇阻交接 | `docs/project-operating-rules-2b.md#生成逐件报告及同名说明` |
 | 主控或归档方办理归档 | `docs/project-operating-rules-2b.md#验收归档` 和 `docs/project-operating-rules-2b.md#运行逐件归档` |
@@ -154,27 +161,36 @@ py -3 -B -X utf8 tools/aspen_work_summary_2b.py role item
 
 #### 验收与复验
 
-先核对任务卡中的原件 SHA-256 和固定入口。源码包须包含回编需要的源码、资源、依赖、脚本、版本和复现命令。将独立回编输出放在交付目录外。$sha 是完整原件指纹，$dispatch 是派工表，$rebuilt 是本次回编文件。包内件另传 --original 指定已核对的提取件。
+先读[形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)。汇编级源码包按形式要求整理并送主控核验，用同一冻结包完成下述比较。两项均通过才裁定正式通过。
 
-冻结 ZIP 交付用以下命令。脚本领卡、核对包指纹、解包并调用任务卡固定的逐字节入口。用输出的 run.json 作为 --receipt，保留同目录的 item.json 和 diff.jsonl。
+准备可在空目录重建的冻结源码包，包含源码、资源、依赖、构建脚本、版本和复现命令。以任务卡的工作目录为本件工作位置。将本次独立回编结果放在交付目录外。原件由脚本按完整指纹从任务卡取得。包内件另传 `--original` 指定已提取的成员文件。
 
-~~~powershell
-py -3 -B -X utf8 tools/aspen_zip_check_2b.py $sha --dispatch $dispatch --delivery $zip --rebuilt $rebuilt
-~~~
-
-目录交付从卡片 verifier.python 和 verifier.entry 取 $python 和 $verifier。从项目根运行，$delivery 为冻结目录，$diffLog 和 $itemReport 使用工作目录内、交付目录外的新路径。
+令 `$delivery` 为冻结 ZIP 或源码目录，`$rebuilt` 为回编件。从项目根用卡片的 `verifier.check_command`。每次比较在本件工作目录下的 `verify-zip/<运行号>/` 独立保存逐件回执和 `diff.jsonl`，不覆盖既有记录。
 
 ~~~powershell
-& $python -B -X utf8 $verifier item --original $original --sha256 $sha `
-  --delivery $delivery --rebuilt $rebuilt --log $diffLog > $itemReport
-& $python -B -X utf8 tools/aspen_work_summary_2b.py show $itemReport --examples 3
+$check = py -3 -B -X utf8 tools/aspen_zip_check_2b.py $sha --dispatch $dispatch --delivery $delivery --rebuilt $rebuilt | ConvertFrom-Json
+$code = $LASTEXITCODE
+$check
+if ($code -notin 0,1 -or $check.comparison_status -notin 'identical','different') {
+    throw "比较未完成，记录待验并检查材料 $($check.error)"
+}
+$itemReport = $check.receipt
+if ($code -eq 1) {
+    Get-Content -LiteralPath $check.difference_log -Encoding utf8 -TotalCount 5
+}
 ~~~
 
-逐件模式返回 pass 和退出码 0 表示整文件相同。inconclusive 和退出码 2 时先看回执。若 comparison 完整则由 AI 核对差异日志，按证据判断合格、不合格或待验。若缺件或出错则记录阻塞。目录交付用本次 item.json 作 --receipt。 逐件报告写明原件与回编件指纹、构建命令、差异字节数、首个差异偏移和日志路径。日志随回执归档。
+| 退出码 | comparison_status | 操作 |
+| --- | --- | --- |
+| 0 | identical | 整文件逐字节一致。身份和独立回编记录核对无误后，整件静态验收通过。交报告和回编材料，汇编级源码包同时交形式验收证据。 |
+| 1 | different | 保留回执和完整日志，报告差异并交主控。只有证据齐备的无法还原的原厂签名可按整件静态验收例外通过。 |
+| 2 | error | 比较未完成。记录具体错误，补齐后重跑。仍缺件时报告待验，不引用上轮结果。 |
+
+通过 `--receipt $itemReport` 传入返回的 receipt（ZIP 对应 run.json，目录对应 item.json）。把 comparison_status、different_bytes、first_difference、difference_log 和报告路径交回上级 AI。报告和批次清单保留差异日志、原件与回编件 SHA-256。比较日志不代替源码包、构建记录及裁定说明。
 
 #### 生成逐件报告及同名说明
 
-从项目根运行，复用本次派工表、冻结交付清单和原始逐件验收 JSON。每个实测回执传一个 `--receipt`，多次实测可以重复传参。沿用同一固定验收器再次出件时继续使用同一派工表。换版时使用[复验派工表](#验收器受限时的收件和换版复验)。交回脚本的一行 JSON，有已登记的一次性文件时同时交回清理任务标识。[收件条件](#回填核对与释放占位)
+从项目根运行，复用本次派工表、冻结交付清单和原始逐件验收 JSON。比较完成后每个实测回执传一个 `--receipt`，多次实测可以重复传参。沿用同一固定验收器再次出件时继续使用同一派工表。换版时使用[复验派工表](#验收器受限时的收件和换版复验)。交回脚本的一行 JSON，有已登记的一次性文件时同时交回清理任务标识。[收件条件](#回填核对与释放占位)
 
 ~~~powershell
 py -3 -B -X utf8 tools/aspen_item_report_2b.py $sha --dispatch $dispatch --manifest $manifest --receipt $itemReport --narrative $narrative
@@ -182,13 +198,13 @@ py -3 -B -X utf8 tools/aspen_item_report_2b.py $sha --dispatch $dispatch --manif
 
 - 交付清单用归档的 `materials` 格式。登记冻结材料的 `role` 和项目内 `path`，需要指定名称时加 `name`。支持 `source`、`stage`、`rebuilt` 和 `evidence`。尚无材料时用 `{"materials":[]}`。脚本计算文件和目录指纹，校验已有 `sha256`，并自动归入验收回执。
 - ZIP 清单登记压缩包指纹，`--receipt` 传 `tools/aspen_zip_check_2b.py` 输出的 `run.json`。保留包及解包后的目录指纹、逐件回执、差异日志与回编记录。
-- AI 只填 UTF-8 JSON 的四项文本 `changes`（本次修改）、`analysis`（分析结论）、`gaps`（剩余缺口）和 `next_steps`（后续建议）。没有适用内容的项写明情况。原件身份、作业标识、验收器和证据从结构化输入提取。
-- 回执原件、验收器或已记录的交付指纹与本次输入不符时停止生成。尚未取得验收回执时省略 `--receipt`，报告明确记录缺少回执。验收器状态和依据按原值保留，整件裁定由主控按静态验收要求确认。
+- AI 填 UTF-8 JSON 的四项文本 `changes`（本次修改）、`analysis`（分析结论）、`gaps`（剩余缺口）和 `next_steps`（后续建议）。汇编级源码包在 `analysis` 记录例外材料的包内路径和分类依据，需返修的包内路径写入 `gaps`。没有适用内容的项写明情况。原件身份、作业标识、验收器和证据从结构化输入提取。
+- 回执原件、验收器或已记录的交付指纹与本次输入不符时停止生成。尚未取得验收回执时省略 `--receipt`，报告明确记录缺少回执。验收器状态和依据按原值保留，主控按[形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)确认正式裁定。
 - 脚本在本件工作目录的 `报告/<完整 SHA-256>/` 下为每次生成建立新目录，写入逐件报告、每份源码或阶段交付的同名说明和 `归档材料.json`。交回一行 JSON 里的路径和回执状态。材料清单最后写入，写入失败时重跑生成新的目录。
 
 ### 独立复核
 
-所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读差异日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 对照本次回编记录、原始回执、日志与 AI 裁定。
+按[形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)复核同一冻结交付。汇编级源码包核对包内材料分类、未知数据保留、例外依据及指纹。静态验收使用任务卡固定的 **2.0.1-byte**，对照本次空目录回编记录、原始回执、完整日志和主控确认记录。
 
 主控交原件 SHA-256、冻结交付及其指纹、复核范围、相关报告和证据、固定验收器身份及本轮下的独立工作目录。由未参与制作的人核对同一份交付，按范围复验并记录方法、实测和结论。发现缺口回主控，交付变更后绑定新指纹复核。验收器更新走[对应独立评审](#验收器更新的独立评审)。
 
@@ -196,9 +212,9 @@ py -3 -B -X utf8 tools/aspen_item_report_2b.py $sha --dispatch $dispatch --manif
 
 ### 验收归档
 
-所有格式统一用 **2.0.0-byte**。从冻结源码包在空目录独立回编，完整原件与回编件逐字节比较。任何字段都不跳过。零差异才可写「逐字节一致」。有差异由 AI 读日志、说明原因并裁定。缺少完整回编件或比较未完成时留待验。 原始回执与 AI 裁定分别保留，差异及裁定依据写入逐件报告。
+按[形式验收与整件静态验收](static-acceptance-2b.md#一件怎么验)核对裁定。归档方核对主控的形式验收结论及其绑定的冻结源码包指纹。汇编级源码包两项均通过才按正式通过件归档，并用 `--reason` 将形式结论、冻结包指纹和检查证据位置写入裁定。回执与最终裁定不一致时，归档预检 `--prepare` 和手动回写均加 `--reason` 说明差异、证据位置和依据。保留原始回执。历史 fail 表示当时未通过。
 
-主控按[收件规则](#回填核对与释放占位)登记逐件报告路径，运行 [`aspen_work_summary_2b.py batch-acceptance`](../逐文件逆向重建工具/工作进度与报告汇总/README-2b.md)，将清单交验收方。材料报错时按所列原件修正来源或补证。验收方从清单进入必要证据，按[共用静态验收判据](static-acceptance-2b.md#一件怎么验)核实身份、交付内容、证据和整件结论。符合条件才裁定「静态验收通过」，确认整件缺口写「静态验收未通过」，无法定论保留待验。可修缺口及复验条件回主控。
+主控按[收件规则](#回填核对与释放占位)登记逐件报告路径，运行 [`aspen_work_summary_2b.py batch-acceptance`](../逐文件逆向重建工具/工作进度与报告汇总/README-2b.md)，将清单交验收方。材料报错时按所列原件修正来源或补证。验收方从清单进入必要证据，核实身份、交付内容及适用的两项结论。差异件的例外通过或未通过依据由主控确认，证据不足时保留待验。可修缺口及复验条件回主控。
 
 需回编的正式包核对源码、资源、项目或构建脚本、命令、工具版本和依赖，以及从空工作目录完整回编同一包的实测记录。仅在包指纹和构建条件吻合时复用相应记录。缺素材或回编证据归入阶段成果。工作簿、资源等按对应格式核验。
 
@@ -220,8 +236,19 @@ py -3 -B -X utf8 tools/aspen_item_report_2b.py $sha --dispatch $dispatch --manif
 
 ~~~powershell
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-py -3 -B -X utf8 tools/dsh_archive_item_2b.py --sha256 $sha --decision $decision --prepare --checklist $checklist --status $status
-if ($LASTEXITCODE) { throw '生成裁定失败' }
+# 按本件交付类型设置。汇编级源码包填 $true，其他交付填 $false。
+$isAssemblyPackage = $true
+# $reason 记形式结论、冻结包指纹和检查证据位置。裁定与回执不同时，一并写明差异依据。
+$reasonArgs = @()
+$item = (Get-Content -Raw -Encoding utf8 -LiteralPath $checklist | ConvertFrom-Json).items |
+    Where-Object { $_.original_sha256 -eq $sha }
+$expected = @{pass='静态验收通过';inconclusive='待静态验收';fail='静态验收未通过'}
+if ($isAssemblyPackage -or $status -ne $expected[$item.receipt_status]) {
+    if ([string]::IsNullOrWhiteSpace($reason)) { throw '请先填写本件形式验收或裁定差异说明 $reason' }
+    $reasonArgs = @('--reason', $reason)
+}
+py -3 -B -X utf8 tools/dsh_archive_item_2b.py --sha256 $sha --decision $decision --prepare --checklist $checklist --status $status @reasonArgs
+if ($LASTEXITCODE) { throw '裁定失败，先核对回执状态和本件说明' }
 $options = @()
 if ($task) { $options += @('--cleanup-task', $task) }
 $preview = py -3 -B -X utf8 tools/dsh_archive_item_2b.py --sha256 $sha --decision $decision @options --dry-run
@@ -298,7 +325,9 @@ if ($LASTEXITCODE) { throw '清理停止，请按输出核对' }
 
 ### 回写和发布
 
-主控核对裁定后运行 `py -3 -B -X utf8 tools/dsh_update_2b.py --archive $archiveReceipt --dispatch $dispatch`。脚本校验归档执行回执，并核对原派工表内的完整原件 SHA-256 和正式收件报告指纹。预览加 `--dry-run`。没有派工占位的独立台账修正可省略 `--dispatch`。
+主控核对裁定后运行 `py -3 -B -X utf8 tools/dsh_update_2b.py --archive $archiveReceipt --dispatch $dispatch`。汇编级源码包回写「静态验收通过」前，核对裁定所记的形式验收和整件静态验收均绑定同一冻结交付。脚本校验归档执行回执，并核对原派工表内的完整原件 SHA-256 和正式收件报告指纹。预览加 `--dry-run`。没有派工占位的独立台账修正可省略 `--dispatch`。
+
+汇编级源码包按裁定加 `--formal-status 是` 或 `--formal-status 否`，同时回写本件所有匹配行的「形式验收状态」。脚本回读核对该列，并将本次填值记入派工历史和返回的 `formal_status`。未作形式验收时省略此参数，保留各行原值。
 
 正式回写在写锁内重读落盘 2B，核对全部匹配行的数量、状态、报告路径（`状态来源`）、归档路径（`文件夹`）及整份台账的 SHA-256。省略 `--folder` 时按各行原有路径核对。即使本次无字段变化，也执行落盘核对。 2B 回读成功后，脚本才把本件从 `items` 移到 `released_items`，历史记录保留裁定和报告指纹。同一回写中途失败时用原命令和原归档回执重试。台账已经落盘时，重试会先回读核验，再释放对应的未结束占位。旧命令的重试只确认其原裁定，后续派工继续占位。
 

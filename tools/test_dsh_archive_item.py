@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import subprocess
 import sys
 import tempfile
+from threading import Timer
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -30,7 +31,7 @@ class ArchiveItemTests(unittest.TestCase):
         self.original = self.write("install/sample.dll", b"original")
         self.original_sha = self.hash(b"original")
         self.row = {"原件SHA256": self.original_sha, "原文件名": "sample.dll", "产品": "Plus",
-                    "原路径": "install/sample.dll", "状态": "待静态验收", "文件夹": "",
+                    "状态": "待静态验收", "文件夹": "",
                     "状态来源": "", "本机完整路径": str(self.original), "容器内位置": "", "外层 SHA-256": ""}
         self.write_ledgers()
         self.decision = {"original_sha256": self.original_sha, "status": "静态验收通过", "batch": "2026-12-09-test",
@@ -77,6 +78,22 @@ class ArchiveItemTests(unittest.TestCase):
                                   "--decision", "work/decision.json", *mode], capture_output=True, encoding="utf-8")
         self.assertEqual(process.returncode, 0 if ok else 1, process.stderr + process.stdout)
         return json.loads(process.stdout)
+
+    def test_archive_waits_for_another_writer(self):
+        self.save_decision()
+        plan = self.cli("--dry-run")
+        args = SimpleNamespace(dry_run=False, decision="work/decision.json", original=None,
+                               apply=plan["plan_sha256"])
+        lock = self.root / LEDGERS[0] / f".{archive.A_CSV}.dsh-write.lock"
+        with lock.open("a+b") as stream:
+            dsh_update_2a.lock_writer(stream)
+            release = Timer(0.2, stream.close)
+            release.start()
+            try:
+                result = archive.run(self.root, args, self.original_sha)
+                self.assertEqual(result["verification"], "passed")
+            finally:
+                release.join()
 
     def test_archive_reuse_and_delivery_versions(self):
         self.decision["materials"].append(self.file_spec("evidence", "work/duplicate/receipt.json", b"{}"))
@@ -135,15 +152,21 @@ class ArchiveItemTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "材料路径或指纹与正式裁定不符"):
             archive.read_archive_receipt(self.root, "work/mismatched.json")
 
-    def linked_publication(self, *, zipped=False):
+    def linked_publication(self, *, zipped=False, managed=False):
+        owner = {"controller": "OCG1", "session": "parent1"} if managed else {}
+        flags = ["--controller", "OCG1", "--session", "parent1"] if managed else []
         def write_json(path, data):
             self.write(path, archive.json_bytes(data))
 
+        self.row["形式验收状态"] = "否"
+        self.write_ledgers()
         verifier = {"version": "fixture", "source_tree_sha256": self.hash(b"verifier"), "unavailable_files": []}
         dispatch = {"round": "fixture-batch", "verifier_identity": verifier, "items": [{
             "name": "sample.dll", "product": "Plus", "original_path": "install/sample.dll",
             "sha256": self.original_sha, "workdir": "work", "independent_review": ["work/review.md"],
         }]}
+        if managed:
+            dispatch["dsh_owner"] = owner
         dispatch_path = "work/fixture-batch/dispatch.json"
         write_json(dispatch_path, dispatch)
         self.write("work/review.md", b"independent review")
@@ -180,13 +203,15 @@ class ArchiveItemTests(unittest.TestCase):
         with patch.object(dsh_update_2a, "ROOT", self.root.resolve()):
             dsh_update_2a.dispatch_action("receive", SimpleNamespace(
                 dispatch=dispatch_path, sha256=self.original_sha, thread_id="fixture-worker", host_id="local",
-                outcome="received", report=self.root / report["report"], previous_report=None,
+                outcome="received", report=self.root / report["report"], previous_report=None, **owner,
             ))
         write_checklist(self.root, dispatch_path, "work/checklist.json")
         self.cli("--prepare", "--checklist", "work/checklist.json", "--status", archive.PASSED,
-                 "--classify", "0=source")
-        plan = self.cli("--dry-run")
-        readback = self.cli("--apply", plan["plan_sha256"], "--receipt-output", "work/archive.json")
+                 "--classify", "0=source", *flags)
+        if managed:
+            self.assertIn("不匹配", self.cli("--dry-run", ok=False)["error"])
+        plan = self.cli("--dry-run", *flags)
+        readback = self.cli("--apply", plan["plan_sha256"], "--receipt-output", "work/archive.json", *flags)
         self.assertEqual(readback["verification"], "passed")
         self.assertIn(self.hash(b"independent review"), {m["sha256"] for m in readback["materials"]})
         indices = {item["role"]: index for index, item in enumerate(readback["materials"])}
@@ -198,13 +223,24 @@ class ArchiveItemTests(unittest.TestCase):
         ledger = self.root / LEDGERS[0] / archive.A_CSV
         with patch.object(dsh_update_2a, "ROOT", self.root.resolve()), patch.object(
                 dsh_update_2a, "DEFAULT_LEDGER", ledger), patch.object(
-                sys, "argv", ["update", "--archive", "work/archive.json", "--dispatch", dispatch_path]):
+                sys, "argv", ["update", "--archive", "work/archive.json", "--dispatch", dispatch_path,
+                              "--formal-status", "是", *flags]):
             dsh_update_2a.main()
         closed = dsh_update_2a.load_dispatch(self.root / dispatch_path)
         self.assertEqual(closed["items"], [])
         item, = closed["released_items"]
         self.assertEqual(item["2a_writeback"]["report_sha256"], readback["materials"][indices["report"]]["sha256"])
+        self.assertEqual(item["2a_writeback"]["formal_status"], "是")
+        with ledger.open(encoding="utf-8-sig", newline="") as stream:
+            self.assertEqual(next(csv.DictReader(stream))["形式验收状态"], "是")
         return readback, indices, scope, ledger, delivery_path
+
+    def test_managed_archive_and_writeback(self):
+        import dsh_controllers
+        self.linked_publication(managed=True)
+        with patch.object(dsh_update_2a, "ROOT", self.root.resolve()):
+            history = dsh_controllers.overview(archives=True)["pass_history"]
+        self.assertEqual([row["receipt"] for row in history], ["work/archive.json"])
 
     def test_checklist_drives_archive_writeback_and_publication(self):
         readback, indices, scope, ledger, _ = self.linked_publication()
@@ -256,9 +292,8 @@ class ArchiveItemTests(unittest.TestCase):
             zip_file.writestr("x64/sample.dll", b"original")
             zip_file.writestr("x86/sample.dll", b"second")
         self.row.update({"本机完整路径": str(host), "容器内位置": "x64/sample.dll",
-                         "外层 SHA-256": archive.file_digest(host), "原路径": "example.apwz!/x64/sample.dll"})
-        other = self.row | {"原件SHA256": self.hash(b"second"), "容器内位置": "x86/sample.dll",
-                            "原路径": "example.apwz!/x86/sample.dll"}
+                         "外层 SHA-256": archive.file_digest(host)})
+        other = self.row | {"原件SHA256": self.hash(b"second"), "容器内位置": "x86/sample.dll"}
         self.write_ledgers([other])
         self.save_decision()
         first = self.cli("--apply", self.cli("--dry-run")["plan_sha256"])

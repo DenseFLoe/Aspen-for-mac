@@ -112,7 +112,7 @@ def note_revision_target(sections, role, target, canonical_note):
     return sections["evidence"] / "同名说明" / role / target.parent.name / canonical_note.name
 
 
-def prepare_decision(root, sha, checklist, status, changes, destination):
+def prepare_decision(root, sha, checklist, status, changes, destination, reason=None):
     root = long_path(root)
     checklist_path = long_path(work_path(root, checklist))
     raw = checklist_path.read_bytes()
@@ -191,6 +191,11 @@ def prepare_decision(root, sha, checklist, status, changes, destination):
         "batch": component(batch.get("batch")), "checklist_sha256": digest(raw),
         "receipt_sha256": item["receipt_sha256"],
     }}
+    from aspen_progress import decision_reason
+    if item.get("comparison_status") == "error":
+        require(status == "待静态验收", "比较未完成，补齐材料并重新验收后才能裁定")
+    reason = decision_reason(item.get("receipt_status"), status, reason)
+    decision["acceptance"].update(receipt_status=item["receipt_status"], reason=reason)
     with output.open("xb") as stream:
         stream.write(json_bytes(decision))
     return {"status": "prepared", "decision": output_rel.as_posix(), "sha256": sha}
@@ -208,7 +213,7 @@ def plan_item(root, sha, decision_rel, original):
     batch = component(decision.get("batch"))
     acceptance = decision.get("acceptance")
     if acceptance is not None:
-        require(isinstance(acceptance, dict) and set(acceptance) == {
+        require(isinstance(acceptance, dict) and set(acceptance) - {"receipt_status", "reason"} == {
             "batch", "checklist_sha256", "receipt_sha256"}, "裁定的验收清单引用无效")
         component(acceptance["batch"])
         for key in ("checklist_sha256", "receipt_sha256"):
@@ -268,8 +273,14 @@ def plan_item(root, sha, decision_rel, original):
     require(verdict != PASSED or any(entry["role"] == "source" for entry in operations.values()),
             "通过裁定须列出正式源码交付")
     if acceptance is not None:
-        require(any(entry["role"] == "evidence" and entry["sha256"] == acceptance["receipt_sha256"]
-                    for entry in operations.values()), "归档计划缺少批次验收回执")
+        from aspen_progress import decision_reason
+        proof = next((entry for entry in operations.values() if entry["role"] == "evidence"
+                      and entry["sha256"] == acceptance["receipt_sha256"]), None)
+        require(proof is not None, "归档计划缺少批次验收回执")
+        actual = parse_json(source_path(root, relative_path(root, proof["source"])).read_text(encoding="utf-8-sig"))
+        require(isinstance(actual, dict) and actual.get("status") == acceptance.get("receipt_status", actual.get("status")),
+                "裁定登记状态与实读回执不符")
+        decision_reason(actual.get("status"), verdict, acceptance.get("reason"))
     add({"path": decision_rel.as_posix(), "sha256": digest(raw)}, "decision",
         sections["report"] / f"{batch}-主控归档裁定.json")
     require(not any(parent in operations for path in operations for parent in path.parents),
@@ -520,6 +531,7 @@ def main():
     parser.add_argument("--original", type=Path, help="备份原件或按登记位置提取的容器成员")
     parser.add_argument("--cleanup-task", help="归档回读成功后清理该任务登记的 archive 文件")
     parser.add_argument("--checklist", help="生成裁定时引用批次验收清单")
+    parser.add_argument("--reason", help="与正式回执结论不一致时说明独立证据和依据")
     parser.add_argument("--status", choices=sorted(STATUSES), help="主控确认的 2B 裁定")
     parser.add_argument("--classify", action="append", default=[], metavar="INDEX=ROLE",
                         help="按归档材料清单的序号调整分类，可重复")
@@ -535,9 +547,9 @@ def main():
         if args.prepare:
             require(args.checklist and args.status and not (args.original or args.cleanup_task or args.receipt_output),
                     "--prepare 须提供 --checklist 和 --status")
-            emit(prepare_decision(root, sha, args.checklist, args.status, args.classify, args.decision))
+            emit(prepare_decision(root, sha, args.checklist, args.status, args.classify, args.decision, args.reason))
             return 0
-        require(not (args.checklist or args.status or args.classify), "裁定生成参数仅用于 --prepare")
+        require(not (args.checklist or args.status or args.classify or args.reason is not None), "裁定生成参数仅用于 --prepare")
         require(not args.receipt_output or args.apply, "--receipt-output 仅用于正式归档")
         receipt_path = None
         if args.receipt_output:

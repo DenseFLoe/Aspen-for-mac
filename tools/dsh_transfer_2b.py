@@ -17,7 +17,8 @@ import tempfile
 import zipfile
 
 from aspen_work_summary import check_original
-from dsh_update_2a import fingerprint
+from dsh_paths_2b import LEDGER as WORK_LEDGER_PATH
+from dsh_update_2a import fingerprint, logical_path
 from dsh_update_2a import TRANSFER_JOURNALS, lock_writer, replace_ledger
 
 
@@ -25,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 A, B = "逐文件逆向成果（2A）", "逐文件逆向成果（2B）"
 LEDGERS = ("工程台账/current", "inventories/current")
 A_CSV, B_CSV, INSTALL = "2A-需要逆向.csv", "2B-许可证相关.csv", "1-本机安装文件与迁移清单.csv"
+WORK_LEDGER = WORK_LEDGER_PATH.as_posix()
 INDEXES = (
     f"{A}/源码包核对表.csv",
     "逆向成果/逐件总表.csv",
@@ -38,8 +40,10 @@ ORIGINAL, SHA, NAME = "原件SHA256", "SHA-256", "原文件名"
 INSTALLED, MEMBER, OUTER = "本机完整路径", "容器内位置", "外层 SHA-256"
 LICENSE = "许可证相关"
 INSTALL_ACTION = "由 AspenTech 安装与正式授权配置恢复"
-ID_COLUMNS = ("产品", "原路径", "层级", MEMBER, OUTER)
-B_EXTRA = (*ID_COLUMNS, "转入前状态", "转入前状态来源", "2B 归档目录", "转入报告")
+A_ID_COLUMNS = ("产品", "层级", MEMBER, OUTER)
+WORK_COLUMNS = (ORIGINAL, NAME, INSTALLED, "本机产品归属", "字节数", "状态", "状态来源", "文件夹",
+                "主干旧状态", "本机旧状态", *A_ID_COLUMNS, "原路径", "安装文件数", "分类", "本机核对",
+                "工作量计数", "形式验收状态", "高级源码状态", "高级源码独立验收")
 
 
 def require(condition, message):
@@ -236,14 +240,20 @@ def install_edits(table, rows, sha, report):
     return changes
 
 
-def license_row(row, sha, archive, report):
-    return {key: row[key] for key in (NAME, INSTALLED, "字节数", *ID_COLUMNS)} | {
-        SHA: sha, "产品归属": row["本机产品归属"], "分类": LICENSE,
-        "新机处理方式": INSTALL_ACTION, "记录类型": "许可证容器成员" if row[MEMBER] else LICENSE,
-        "适用执行端": "全部", "旧主干状态": row["主干旧状态"], "旧本机状态": row["本机旧状态"],
-        "旧归档目录": row["文件夹"], "转入前状态": row["状态"], "转入前状态来源": row["状态来源"],
-        "2B 归档目录": archive, "转入报告": report,
-    }
+def work_rows(rows, sha, archive, report, identity_checks):
+    unavailable = set(identity_checks["unavailable_installations"])
+    identity_fields = (NAME, INSTALLED, "本机产品归属", "字节数", "主干旧状态", "本机旧状态", *A_ID_COLUMNS)
+    return [
+        {key: row[key] for key in identity_fields} | {
+            ORIGINAL: sha, "原路径": logical_path(row), "分类": LICENSE,
+            "状态": "待静态验收", "状态来源": f"主控转入2B·{report}", "文件夹": archive,
+            "形式验收状态": "否", "高级源码状态": "未通过", "高级源码独立验收": "未通过",
+            "安装文件数": "1", "工作量计数": "1" if index == 0 else "0", "转入报告": report,
+            "本机核对": "此安装位置未读，已核对同指纹原件" if row[INSTALLED] in unavailable
+            else "本机指纹与转入裁定一致",
+        }
+        for index, row in enumerate(rows)
+    ]
 
 
 def plan_moves(root, name, sha, archive, shared_name, registered, other_folders):
@@ -312,7 +322,7 @@ def build_plan(root, sha, decision_path, original):
     ledgers = ledger_directories(root)
     refs = [f"{directory}/{A_CSV}" for directory in ledgers]
     a_tables = [table(ref, (ORIGINAL, NAME, INSTALLED, "字节数", "文件夹", "状态", "状态来源",
-                            "本机产品归属", "主干旧状态", "本机旧状态", *ID_COLUMNS)) for ref in refs]
+                            "本机产品归属", "主干旧状态", "本机旧状态", *A_ID_COLUMNS)) for ref in refs]
     matches = [source.matching(ORIGINAL, sha) for source in a_tables]
     rows = [row for _, _, row in matches[0]]
     require(rows and all(rows == [row for _, _, row in match] for match in matches[1:]),
@@ -343,24 +353,27 @@ def build_plan(root, sha, decision_path, original):
     decision_copy = f"{report_dir}/{day}-主控裁定原文.md"
     existing_archive = manifest(project_path(root, archive)) or {}
     require(not any(existing_archive.values()), f"2B 归档目录已有材料：{archive}")
+    work = table(WORK_LEDGER, WORK_COLUMNS)
+    require(not work.matching(ORIGINAL, sha), f"2B 已含相同原件指纹：{WORK_LEDGER}")
+    shared_name |= any(row[NAME].casefold() == name.casefold() for _, _, row in work.rows)
+    known_positions = {(location_key(row[INSTALLED]), row[MEMBER]) for _, _, row in work.rows
+                       if row[INSTALLED]}
     for directory in ledgers:
         ref = f"{directory}/{B_CSV}"
-        b_table = table(ref, (SHA, NAME, INSTALLED, "产品归属", "分类", "字节数", "新机处理方式",
-                              "记录类型", "适用执行端", "旧主干状态", "旧本机状态", "旧归档目录"))
+        b_table = Table(project_path(root, ref).read_bytes(), (SHA, NAME, INSTALLED), ref)
         require(not b_table.matching(SHA, sha), f"2B 已含相同原件指纹：{ref}")
         shared_name |= any(row[NAME].casefold() == name.casefold() for _, _, row in b_table.rows)
-        for _, _, row in b_table.rows:
-            for source in rows:
-                if row[INSTALLED] and location_key(row[INSTALLED]) == location_key(source[INSTALLED]):
-                    require(row.get(MEMBER, "") != source[MEMBER],
-                            f"2B 已登记相同位置的另一条身份：{row[INSTALLED]}")
-        after[ref] = b_table.render(append=[license_row(row, sha, archive, report) for row in rows], extra=B_EXTRA)
+        known_positions.update((location_key(row[INSTALLED]), row.get(MEMBER, "")) for _, _, row in b_table.rows
+                               if row[INSTALLED])
         ref = f"{directory}/{INSTALL}"
         installed = table(ref, (SHA, NAME, INSTALLED, "分类", "新机处理方式", "分类依据", "字节数"))
         edits = install_edits(installed, rows, sha, report)
         edited_positions = {start for start, _, _ in edits}
         history[ref] = [row for start, _, row in installed.rows if start in edited_positions]
         after[ref] = installed.render(edits)
+    for row in rows:
+        require((location_key(row[INSTALLED]), row[MEMBER]) not in known_positions,
+                f"2B 已登记相同位置的另一条身份：{row[INSTALLED]}")
     primary = history[f"{ledgers[0]}/{INSTALL}"]
     require(all(primary == history[f"{directory}/{INSTALL}"] for directory in ledgers[1:]),
             "两套安装总清单的匹配记录不一致")
@@ -378,6 +391,7 @@ def build_plan(root, sha, decision_path, original):
                     other_folders.add(Path(row["文件夹"]))
 
     identities = verify_originals(root, rows, sha, original)
+    after[WORK_LEDGER] = work.render(append=work_rows(rows, sha, archive, report, identities), extra=("转入报告",))
     moves = plan_moves(root, name, sha, archive, shared_name, registered, other_folders)
     summary = {
         "sha256": sha, "name": name, "locations": rows, "identity_checks": identities,
@@ -386,7 +400,7 @@ def build_plan(root, sha, decision_path, original):
                                           for move in moves],
         "indexes": {ref: len(history[ref]) for ref in INDEXES},
     }
-    old_statuses = "\n".join(f"- {row['产品']} · {row['原路径']} · {row['状态']} · {row['状态来源']}"
+    old_statuses = "\n".join(f"- {row['产品']} · {logical_path(row)} · {row['状态']} · {row['状态来源']}"
                              for row in rows)
     archive_lines = "\n".join(f"- `{move['source']}` → `{move['target']}`" for move in moves)
     report_text = (f"# {name} 主控转入 2B\n\n{day} · 原件 SHA-256 `{sha}`\n\n"
@@ -398,9 +412,7 @@ def build_plan(root, sha, decision_path, original):
     for ref in generated:
         require(entry_type(project_path(root, ref)) is None, f"2B 报告已存在：{ref}")
     # 先写入 2B，再更新其余视图，最后从 2A 撤项。
-    order = [ref for ref in after if ref.endswith(B_CSV)]
-    order += [ref for ref in after if not ref.endswith((A_CSV, B_CSV))]
-    order += refs
+    order = [WORK_LEDGER, *(ref for ref in after if ref != WORK_LEDGER and ref not in refs), *refs]
     journal = {
         "summary": summary, "history": history, "moves": moves,
         "tables": [{"target": ref, "before": digest(before[ref]), "after": digest(after[ref])}
@@ -493,12 +505,15 @@ def transact(root, folder, *, rollback=False):
     tables = journal["tables"]
     moves = journal["moves"]
     generated = journal["generated"]
-    expected_refs = {*INDEXES, *(f"{base}/{name}" for base in ledger_directories(root)
-                                  for name in (A_CSV, B_CSV, INSTALL))}
+    ledgers = ledger_directories(root)
+    common_refs = {*INDEXES, *(f"{base}/{name}" for base in ledgers for name in (A_CSV, INSTALL))}
+    expected_refs = common_refs | {WORK_LEDGER}
+    legacy_refs = common_refs | {f"{base}/{B_CSV}" for base in ledgers}
+    actual_refs = {item["target"] for item in tables}
     report = Path(journal["summary"]["report"])
     archive = Path(journal["summary"]["archive"])
-    require(set(item["target"] for item in tables) == expected_refs
-            and len(tables) == len(expected_refs), "事务中的表路径不符合迁移范围")
+    require(actual_refs in (expected_refs, legacy_refs)
+            and len(tables) == len(actual_refs), "事务中的表路径不符合迁移范围")
     require(archive.parts[0] == B and len(archive.parts) == 3 and archive.name == sha
             and report.parent == archive.parent / "报告" / sha
             and all(Path(ref).parent == report.parent for ref in generated)
@@ -578,7 +593,7 @@ def run(root, args):
     root = long_path(root)
     with ExitStack() as stack:
         if not args.dry_run:
-            for rel in (*[f"{base}/{A_CSV}" for base in ledger_directories(root)], INDEXES[0]):
+            for rel in (*[f"{base}/{A_CSV}" for base in ledger_directories(root)], WORK_LEDGER, INDEXES[0]):
                 ledger = project_path(root, rel)
                 lock = project_path(root, ledger.relative_to(root).with_name(f".{ledger.name}.dsh-write.lock"))
                 lock_writer(stack.enter_context(lock.open("a+b")), label=rel)

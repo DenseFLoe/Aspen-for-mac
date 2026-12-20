@@ -15,12 +15,12 @@ import zipfile
 
 from aspen_work_summary import check_original
 from aspen_task_cleanup import SCRATCH, open_task
-from aspen_batch_acceptance import parse_json
+from aspen_batch_acceptance import ordinary_path, parse_json
 from dsh_update_2a import STATUSES, fingerprint, read_candidates, read_license_fingerprints
 from dsh_transfer_2b import (A, A_CSV, B, B_CSV, ROOT, digest, entry_type, file_digest,
                              json_bytes, ledger_directories, long_path, manifest, pending_transactions,
                              project_path, require)
-from dsh_update_2a import lock_writer, matching_rows
+from dsh_update_2a import check_owner, dispatch_scan, lock_2a_writer, matching_rows, owner_options
 
 
 PASSED = "静态验收通过"
@@ -75,8 +75,14 @@ def identify(root, sha, scope, original):
     if scope is not None:
         require(isinstance(scope, dict) and set(scope) == {"product", "original_path"},
                 "location 须给出 product 和 original_path")
-        locations = [location for location in locations if all(location[k] == v for k, v in scope.items())]
-        require(locations, "裁定中的产品和原路径与 2A 不符")
+        # 兼容历史裁定中相对项目根的安装路径。只在台账已登记的位置中匹配。
+        path = scope["original_path"]
+        require(isinstance(path, str) and path, "裁定中缺少安装位置")
+        locations = [loc for loc in locations if loc["product"] == scope["product"]
+                     and (loc["original_path"] == path or
+                          (not loc["container_member"] and not Path(path).anchor and ".." not in Path(path).parts
+                           and ordinary_path((root / loc["installed_path"]).resolve()) == ordinary_path(root / path)))]
+        require(locations, "裁定中的产品和安装位置与 2A 不符")
     if any(location["container_member"] for location in locations):
         require(len(locations) == 1, "有多个可选位置且包含包内件，请用 location 指定唯一位置")
     location = next((loc for loc in locations if loc["installed_path"]
@@ -121,7 +127,7 @@ def note_revision_target(sections, role, target, canonical_note):
     return sections["evidence"] / "同名说明" / role / target.parent.name / canonical_note.name
 
 
-def prepare_decision(root, sha, checklist, status, changes, destination):
+def prepare_decision(root, sha, checklist, status, changes, destination, reason=None):
     root = long_path(root)
     checklist_path = source_path(root, relative_path(root, checklist))
     raw = checklist_path.read_bytes()
@@ -191,6 +197,11 @@ def prepare_decision(root, sha, checklist, status, changes, destination):
         "batch": component(batch.get("batch")), "checklist_sha256": digest(raw),
         "receipt_sha256": item["receipt_sha256"],
     }}
+    from aspen_progress import decision_reason
+    if item.get("comparison_status") == "error":
+        require(status == "待静态验收", "比较未完成，补齐材料并重新验收后才能裁定")
+    reason = decision_reason(item.get("receipt_status"), status, reason)
+    decision["acceptance"].update(receipt_status=item["receipt_status"], reason=reason)
     with output.open("xb") as stream:
         stream.write(json_bytes(decision))
     return {"status": "prepared", "decision": output_rel.as_posix(), "sha256": sha}
@@ -208,7 +219,7 @@ def plan_item(root, sha, decision_rel, original):
     batch = component(decision.get("batch"))
     acceptance = decision.get("acceptance")
     if acceptance is not None:
-        require(isinstance(acceptance, dict) and set(acceptance) == {
+        require(isinstance(acceptance, dict) and set(acceptance) - {"receipt_status", "reason"} == {
             "batch", "checklist_sha256", "receipt_sha256"}, "裁定的验收清单引用无效")
         component(acceptance["batch"])
         for key in ("checklist_sha256", "receipt_sha256"):
@@ -266,8 +277,14 @@ def plan_item(root, sha, decision_rel, original):
     require(verdict != PASSED or any(entry["role"] == "source" for entry in operations.values()),
             "通过裁定须列出正式源码交付")
     if acceptance is not None:
-        require(any(entry["role"] == "evidence" and entry["sha256"] == acceptance["receipt_sha256"]
-                    for entry in operations.values()), "归档计划缺少批次验收回执")
+        from aspen_progress import decision_reason
+        proof = next((entry for entry in operations.values() if entry["role"] == "evidence"
+                      and entry["sha256"] == acceptance["receipt_sha256"]), None)
+        require(proof is not None, "归档计划缺少批次验收回执")
+        actual = parse_json(source_path(root, relative_path(root, proof["source"])).read_text(encoding="utf-8-sig"))
+        require(isinstance(actual, dict) and actual.get("status") == acceptance.get("receipt_status", actual.get("status")),
+                "裁定登记状态与实读回执不符")
+        decision_reason(actual.get("status"), verdict, acceptance.get("reason"))
     add({"path": decision_rel.as_posix(), "sha256": digest(raw)}, "decision",
         sections["report"] / f"{batch}-主控归档裁定.json")
     require(not any(parent in operations for path in operations for parent in path.parents),
@@ -327,15 +344,28 @@ def publish(root, operations, missing):
         raise ValueError(f"{error}；归档失败，保留暂存位置：{temp}") from error
 
 
+def archive_owner(root, args, sha):
+    # 正式归档在台账锁内核对。换班与回写也取得同一把锁。
+    holder = dispatch_scan(root=ordinary_path(root))[0].get(sha, {})
+    check_owner(holder, args)
+    if "dsh_owner" in holder and holder["state"] != "received":
+        raise ValueError("多主控归档须先由所属主控正式收件")
+    return holder
+
+
 def run(root, args, sha):
     root = long_path(root)
     with ExitStack() as stack:
         if not args.dry_run:
             for directory in ledger_directories(root):
                 path = project_path(root, Path(directory) / f".{A_CSV}.dsh-write.lock")
-                lock_writer(stack.enter_context(path.open("a+b")), label=directory)
+                lock_2a_writer(stack.enter_context(path.open("a+b")), label=directory)
+        holder = archive_owner(root, args, sha)
         require(not pending_transactions(root), "存在未完成的 2B 转入事务，请先恢复")
         plan = plan_item(root, sha, relative_path(root, args.decision), args.original)
+        if "dsh_owner" in holder:
+            reports = [op["sha256"] for op in plan["operations"] if op["role"] == "report"]
+            require(reports == [holder.get("latest_report_sha256")], "归档报告与本次多主控收件不符")
         cleanup = getattr(args, "cleanup_task", None)
         if cleanup:
             task = stack.enter_context(open_task(root, cleanup, sha))
@@ -518,11 +548,13 @@ def emit(result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT, help="项目根，隔离试跑可指定副本")
+    owner_options(parser)
     parser.add_argument("--sha256", required=True, help="原件完整 SHA-256")
     parser.add_argument("--decision", required=True, help="项目内的主控裁定 JSON")
     parser.add_argument("--original", type=Path, help="备份原件或按登记位置提取的容器成员")
     parser.add_argument("--cleanup-task", help="归档回读成功后清理该任务登记的 archive 文件")
     parser.add_argument("--checklist", help="生成裁定时引用批次验收清单")
+    parser.add_argument("--reason", help="与正式回执结论不一致时说明独立证据和依据")
     parser.add_argument("--status", choices=sorted(STATUSES), help="主控确认的 2A 裁定")
     parser.add_argument("--classify", action="append", default=[], metavar="INDEX=ROLE",
                         help="按归档材料清单的序号调整分类，可重复")
@@ -536,11 +568,12 @@ def main():
         sha = fingerprint(args.sha256, "--sha256")
         root = args.root.absolute() if args.cleanup_task else args.root.resolve(strict=True)
         if args.prepare:
+            archive_owner(root, args, sha)
             require(args.checklist and args.status and not (args.original or args.cleanup_task or args.receipt_output),
                     "--prepare 须提供 --checklist 和 --status")
-            emit(prepare_decision(root, sha, args.checklist, args.status, args.classify, args.decision))
+            emit(prepare_decision(root, sha, args.checklist, args.status, args.classify, args.decision, args.reason))
             return 0
-        require(not (args.checklist or args.status or args.classify), "裁定生成参数仅用于 --prepare")
+        require(not (args.checklist or args.status or args.classify or args.reason is not None), "裁定生成参数仅用于 --prepare")
         require(not args.receipt_output or args.apply, "--receipt-output 仅用于正式归档")
         receipt_path = None
         if args.receipt_output:

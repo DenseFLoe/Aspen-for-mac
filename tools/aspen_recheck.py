@@ -26,10 +26,13 @@ def original_location(old, current):
     require(matches and (not contains_member or len(matches) == 1), "原派工位置缺失或包内件位置不唯一")
     prior = matches[0]
     scope = {key: prior.get(key) for key in ("product", "original_path", "container_member", "container_sha256")}
-    require(scope["product"] and scope["original_path"], "原派工缺少产品或原路径")
     installed = prior.get("installed_path")
-    choices = [loc for loc in current["locations"] if all(loc.get(key) == value for key, value in scope.items())
-               and (not installed or PureWindowsPath(loc.get("installed_path") or ".") == PureWindowsPath(installed))]
+    require(scope["product"] and (installed or scope["original_path"]), "原派工缺少产品或安装位置")
+    # 旧派工的原路径可能来自安装介质。已登记实际路径时按实际路径及包内身份匹配。
+    choices = [loc for loc in current["locations"]
+               if all(loc.get(k) == scope[k] for k in ("product", "container_member", "container_sha256"))
+               and (PureWindowsPath(loc["installed_path"]) == PureWindowsPath(installed)
+                    if installed else loc["original_path"] == scope["original_path"])]
     require(choices and (not contains_member or len(choices) == 1), "原件位置或包内身份与当前 2A 不符")
     selected = {key: choices[0][key] for key in (*scope, "installed_path") if choices[0].get(key)}
     return selected
@@ -91,7 +94,10 @@ def register(root, source, target, requested, gap, *, dry_run=False):
         original = target.read_bytes()
         new = load_dispatch(target, original)
         require_open_dispatch(target, new)
+        require("dsh_owner" not in new, "复验须用独立复验表，不能占用常规多主控派工表")
         prepared(new)
+        from aspen_verifier_release import require_active
+        require_active(root, new)
         old_round = nonempty(old.get("round"))
         new_round = nonempty(new.get("round"))
         require(old_round != new_round, "复验轮次名称须与原轮次不同")

@@ -15,10 +15,13 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 if ROOT.name == "逐文件逆向重建工具":
     ROOT = ROOT.parent
+if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
+from aspen_byte_result import BYTE_VERSIONS, feedback
+from aspen_batch_acceptance import native_path, ordinary_path
+
 LEDGER = ROOT / ".local/high-level-rebuild-20261125/per-file.jsonl"
 DISPATCH = ROOT / ".local/codex-router/dispatch.json"
-PENDING = "待静态验收"
 CURRENT_TABLE = ROOT / "工程台账/current/2A-需要逆向.csv"
 LICENSES = CURRENT_TABLE.with_name("2B-许可证相关.csv")
 ARCHIVE = ROOT / "逐文件逆向成果（2A）"
@@ -46,7 +49,7 @@ def emit(data):
     print(compact_json(data))
 
 
-def collect_candidates(table, expected_sha, ledger, kind, status):
+def collect_candidates(table, expected_sha, ledger, kind=None, status=None, evidence=None):
     table_bytes = table.read_bytes()
     table_sha = hashlib.sha256(table_bytes).hexdigest()
     if table_sha != expected_sha:
@@ -54,12 +57,17 @@ def collect_candidates(table, expected_sha, ledger, kind, status):
     ledger_bytes = ledger.read_bytes()
     by_sha = defaultdict(list)
     reader = csv.DictReader(io.StringIO(table_bytes.decode("utf-8-sig")), strict=True)
-    fields = {"原件SHA256", "产品", "原路径", "状态", "文件夹"}
-    if not fields.issubset(reader.fieldnames or ()):
+    from dsh_update_2a import logical_path
+
+    fields = {"原件SHA256", "产品", "状态", "文件夹"}
+    columns = set(reader.fieldnames or ())
+    if not fields <= columns or not columns.intersection({"本机完整路径", "原路径"}):
         raise ValueError("选件表缺少原件、路径或状态字段")
     for row in reader:
         sha = sha_arg(row["原件SHA256"])
-        location = {key: row[key] for key in ("产品", "原路径", "状态", "文件夹")}
+        location = {key: row[key] for key in ("产品", "状态", "文件夹")}
+        # 仅旧版选件快照可能没有本机完整路径列。
+        location["原路径"] = logical_path(row) if "本机完整路径" in columns else row["原路径"]
         if "状态来源" in reader.fieldnames:
             for key in ("本机完整路径", "安装相对路径", "容器内位置"):
                 if key in row:
@@ -74,8 +82,9 @@ def collect_candidates(table, expected_sha, ledger, kind, status):
             raise ValueError(f"duplicate ledger identity: {sha}")
         seen.add(sha)
         paths = by_sha.get(sha, ())
-        if (row["kind"] == kind and row["whole_file_evidence"] == "byte_identical_rebuild"
-                and any(path["状态"] == status for path in paths)):
+        if (paths and (kind is None or row["kind"] == kind)
+                and (evidence is None or row["whole_file_evidence"] == evidence)
+                and (status is None or any(path["状态"] == status for path in paths))):
             matches.append({"name": row["name"], "sha256": sha, "locations": paths,
                             "local_evidence": row["whole_file_evidence"],
                             "installed_location": row.get("installed_location")})
@@ -84,7 +93,8 @@ def collect_candidates(table, expected_sha, ledger, kind, status):
 
 
 def pick(args):
-    fingerprints, matches = collect_candidates(args.table, args.table_sha256, args.ledger, args.kind, args.status)
+    fingerprints, matches = collect_candidates(args.table, args.table_sha256, args.ledger,
+                                                args.kind, args.status, args.evidence)
     emit({**fingerprints, "status_filter": args.status, "candidates": len(matches),
           "shown": min(len(matches), args.limit)})
     for row in matches[:args.limit]:
@@ -152,7 +162,7 @@ def check_original(digest, location, original, digest_file):
 def project_path(value):
     if not isinstance(value, str) or not value.strip():
         return None
-    path = (ROOT / value).resolve()
+    path = ordinary_path(native_path(ROOT / value).resolve())
     if not path.is_relative_to(ROOT):
         return None
     return path
@@ -165,7 +175,7 @@ def project_reference(path):
 def first_existing(*values):
     for value in values:
         path = project_path(value)
-        if path and (path.is_file() or path.is_dir()):
+        if path and (native_path(path).is_file() or native_path(path).is_dir()):
             return path
     return None
 
@@ -187,22 +197,23 @@ def archive_sections(archives, section, digest, shared_name):
             folders.append(archive / section)
         for folder in folders:
             path = project_path(str(folder))
-            if path and path == folder and path.is_dir():
+            if path and path == folder and native_path(path).is_dir():
                 yield path
 
 
 def archive_entries(folder):
-    for entry in sorted(folder.iterdir()):
+    for child in sorted(native_path(folder).iterdir()):
+        entry = ordinary_path(child)
         if project_path(str(entry)) == entry:
             yield entry
 
 
 def material_entries(entries):
     for entry in entries:
-        if entry.is_file():
+        if native_path(entry).is_file():
             yield entry
-        elif entry.is_dir() and entry.name != "阶段成果" and not SHA_DIRECTORY.fullmatch(entry.name):
-            yield from (path for path in archive_entries(entry) if path.is_file())
+        elif native_path(entry).is_dir() and entry.name != "阶段成果" and not SHA_DIRECTORY.fullmatch(entry.name):
+            yield from (path for path in archive_entries(entry) if native_path(path).is_file())
 
 
 def material_overview(folders):
@@ -217,7 +228,7 @@ def material_overview(folders):
             if total - overview["remaining"] == MATERIAL_OVERVIEW_MAX_ENTRIES:
                 return overview
             names = directories.setdefault(reference, [])
-            names.append(entry.name + ("/" if entry.is_dir() else ""))
+            names.append(entry.name + ("/" if native_path(entry).is_dir() else ""))
             overview["remaining"] -= 1
             if len(compact_json(overview).encode("utf-8")) > MATERIAL_OVERVIEW_MAX_BYTES:
                 names.pop()
@@ -257,40 +268,40 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
     registered_reports = applicable(evidence_paths(*(row.get(key) for key in report_fields)))
     explicit = {path: len(registered_reports) - n for n, path in enumerate(registered_reports)}
     reports = {path for path in [*registered_reports, *supplemental]
-               if path.is_file() and path.suffix.lower() == ".md"}
+               if native_path(path).is_file() and path.suffix.lower() == ".md"}
     for folder in archive_sections(archive_dirs, "报告", digest, bool(namesakes)):
         reports.update(path for path in direct_entries(folder)
-                       if path.is_file() and path.suffix.lower() == ".md")
+                       if native_path(path).is_file() and path.suffix.lower() == ".md")
 
     def report_order(path):
         date = REPORT_DATE.search(path.name)
-        return (date.groups() if date else (), path.stat().st_mtime_ns, explicit.get(path, 0), path.as_posix())
+        return (date.groups() if date else (), native_path(path).stat().st_mtime_ns, explicit.get(path, 0), path.as_posix())
 
     report = max(reports, key=report_order, default=None)
     if report is None:
         report = next((path for path in [*registered_reports, *supplemental]
-                       if path.is_file() and path.suffix.lower() == ".json" and
+                       if native_path(path).is_file() and path.suffix.lower() == ".json" and
                        (path in explicit or "报告" in path.parts)), None)
     receipt = next((path for path in applicable(evidence_paths(row.get("latest_receipt"), row.get("receipt")))
-                    if path.is_file()), None)
+                    if native_path(path).is_file()), None)
     dispatched_delivery = next(iter(applicable(evidence_paths(
         row.get("latest_delivery"), row.get("delivery"), row.get("archive")))), None)
     indexed_path = next((path for path in applicable(evidence_paths(index_entry.get("当前源码包")))
-                         if path.is_file()), None)
+                         if native_path(path).is_file()), None)
     delivery = dispatched_delivery or indexed_path or next(
         iter(applicable(evidence_paths(row.get("result_path")))), None)
 
-    packages = {path for path in applicable(evidence_paths(index_entry.get("顶层源码包"))) if path.is_file()}
+    packages = {path for path in applicable(evidence_paths(index_entry.get("顶层源码包"))) if native_path(path).is_file()}
     stages = {path for path in supplemental if "阶段成果" in path.parts}
     for folder in archive_sections(archive_dirs, "逆向成果", digest, bool(namesakes)):
         packages.update(path for path in material_entries(direct_entries(folder)) if path.suffix.lower() == ".zip")
         stage = folder / "阶段成果"
-        if project_path(str(stage)) == stage and stage.is_dir() and not any(
+        if project_path(str(stage)) == stage and native_path(stage).is_dir() and not any(
                 path.is_relative_to(stage) for path in stages):
             if direct_entries(stage):
                 stages.add(stage)
     for stage in sorted(stages):
-        if stage.is_dir():
+        if native_path(stage).is_dir():
             packages.update(path for path in material_entries(direct_entries(stage)) if path.suffix.lower() == ".zip")
         elif stage.suffix.lower() == ".zip":
             packages.add(stage)
@@ -300,11 +311,11 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
     for folder in archive_sections(archive_dirs, "回编产物", digest, bool(namesakes)):
         direct_files = []
         for entry in archive_entries(folder):
-            if entry.is_dir() and not SHA_DIRECTORY.fullmatch(entry.name):
+            if native_path(entry).is_dir() and not SHA_DIRECTORY.fullmatch(entry.name):
                 files = list(archive_entries(entry))
-                artifacts = [path for path in files if path.is_file() and path.suffix.lower() == suffix]
+                artifacts = [path for path in files if native_path(path).is_file() and path.suffix.lower() == suffix]
                 rebuilt.update(artifacts or ([entry] if files else []))
-            elif entry.is_file():
+            elif native_path(entry).is_file():
                 direct_files.append(entry)
         artifacts = [path for path in direct_files if path.suffix.lower() == suffix]
         rebuilt.update(artifacts or direct_files)
@@ -312,14 +323,14 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
     # Older reports also cite individual files in a batch-wide rebuild directory.
     # A reference to the whole shared batch cannot identify one original's files.
     if report and report.suffix.lower() == ".md":
-        references = re.findall(r"`([^`\r\n]+)`", report.read_text(encoding="utf-8-sig", errors="replace"))
+        references = re.findall(r"`([^`\r\n]+)`", native_path(report).read_text(encoding="utf-8-sig", errors="replace"))
         for reference in references:
             parts = PureWindowsPath(reference).parts
             if not parts or parts[0] != "回编产物" or ".." in parts:
                 continue
             for archive in [*archive_dirs, ROOT]:
                 path = project_path(str(archive.joinpath(*parts)))
-                if path and path.is_relative_to(archive / "回编产物") and path.is_file() and applicable([path]):
+                if path and path.is_relative_to(archive / "回编产物") and native_path(path).is_file() and applicable([path]):
                     rebuilt.add(path)
                     break
 
@@ -327,7 +338,7 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
                                           location.get("archive_dir")))
     historical = next((path for path in historical
                        if path not in archive_dirs and path not in stages and path not in rebuilt
-                       and path != delivery and (path.is_file() or any(archive_entries(path)))), None)
+                       and path != delivery and (native_path(path).is_file() or any(archive_entries(path)))), None)
     supplemental = set(supplemental) - {report, receipt, delivery, historical} - stages - rebuilt - packages
     overview = material_overview({
         folder: applicable(scanned[folder])
@@ -348,6 +359,26 @@ def archive_evidence(digest, archive_dirs, row, index, location, namesakes):
         "material_overview": overview,
     }
     return {key: value for key, value in evidence.items() if value}
+
+
+def assignment_hint(evidence, row, dispatch):
+    """Describe the work to hand off. This does not affect eligibility or acceptance."""
+    prior = evidence["prior"]
+    if row.get("recheck_of") or dispatch.get("recheck_only"):
+        return {"mode": "专项复验", "action": "核对原表、冻结交付指纹、换版依据和复验范围。",
+                "source_report": row.get("previousReport")}
+    signals = [key for key in ("report", "receipt", "delivery", "source_packages", "stage_results",
+                               "rebuilt", "historical_archive", "supplemental_evidence") if evidence.get(key)]
+    if any(a.get("report") or a.get("outcome") != "preparation-only" for a in prior["attempts"]):
+        signals.append("prior.attempts")
+    if prior.get("last_delivery_sha256"):
+        signals.append("prior.last_delivery_sha256")
+    if any(row.get(k) for k in ("previousReport", "latest_report", "latest_delivery", "latest_receipt")):
+        signals.append("dispatch")
+    if signals:
+        return {"mode": "接续", "signals": signals,
+                "action": "核实历史报告和回执，写明已试方法、具体缺口、本次尝试及验证方法。缺证先查。不得只核身份或引用旧回执。"}
+    return {"mode": "首派待核", "action": "核实没有既有工作后写制作目标和检验办法。发现历史立即转接续。"}
 
 
 def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, licenses=LICENSES,
@@ -371,16 +402,28 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
         raise ValueError("原件不在当前 2A")
     locations = candidate["locations"]
     selected = row.get("selected_location") or {}
-    installed = selected.get("installed_path")
+    installed = selected.get("installed_path") or row.get("installed_path")
     logical = selected.get("original_path") or row.get("logical") or row.get("relative_path") or row.get("original_path")
     product = selected.get("product") or row.get("product")
-    if logical or product or installed:
-        locations = [loc for loc in locations if (not logical or loc["original_path"] == logical)
-                     and (not product or loc["product"] == product)
-                     and (not installed or loc["installed_path"] and
-                          PureWindowsPath(loc["installed_path"]) == PureWindowsPath(installed))]
+    # 旧派工的逻辑路径只用于找回当时登记的位置。外层和成员身份一并保留。
+    recorded = [loc for loc in row.get("locations", [])
+                if (not product or loc.get("product") == product)
+                and (not installed or PureWindowsPath(loc.get("installed_path") or ".") == PureWindowsPath(installed))
+                and (installed or not logical or loc.get("original_path") == logical)]
+    bindings = [row, selected]
+    if len(recorded) == 1:
+        installed = installed or recorded[0].get("installed_path")
+        bindings.append(recorded[0])
+    locations = [loc for loc in locations
+                 if (not product or loc["product"] == product)
+                 and (PureWindowsPath(loc["installed_path"]) == PureWindowsPath(installed)
+                      if installed else not logical or loc["original_path"] == logical)
+                 and all(not binding.get(k) or binding[k] == loc[k] for binding in bindings
+                         for k in ("container_member", "container_sha256"))]
     if not locations:
-        raise ValueError("派工所指定的产品与原路径在当前 2A 无匹配")
+        raise ValueError("派工所指定的产品与安装位置在当前 2A 无匹配")
+    if len(locations) > 1 and any(loc["container_member"] for loc in locations):
+        raise ValueError("包内件有多个位置，请在 selected_location 指定外层安装路径和成员位置")
     installed_locations = [loc for loc in locations if loc["installed_path"]
                            and (ROOT / loc["installed_path"]).is_file()]
     location = next((loc for loc in installed_locations if not loc["container_member"]),
@@ -400,23 +443,39 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
         PureWindowsPath(loc["name"]).name.casefold() == name.casefold() for loc in item["locations"])
     }
     archive_dirs = [archive]
-    if (ledger_archive and ledger_archive != archive and ledger_archive.is_dir()
+    if (ledger_archive and ledger_archive != archive and native_path(ledger_archive).is_dir()
             and ledger_archive.is_relative_to(archive_root)
             and namesakes.isdisjoint(part.lower() for part in ledger_archive.parts)):
         archive_dirs.insert(0, ledger_archive)
     evidence = archive_evidence(digest, archive_dirs, row, index, location, namesakes)
     history = prior_evidence(digest, root=ROOT)
-    prior = {"2a_status": candidate["status"], "attempts": history["attempts"]}
+    prior = {"2a_status": candidate["status"], **history}
     for key, value in (("folder", location.get("archive_dir")),
-                       ("status_source", location.get("status_source")),
-                       ("last_delivery_sha256", history.get("last_delivery_sha256"))):
+                       ("status_source", location.get("status_source"))):
         if value:
             prior[key] = value
+    # Never splice a prior delivery into a distinct active report or a recheck pin.
+    last = history.get("last_verified")
+    if last and not any(row.get(k) for k in ("recheck_of", "previousReport", "latest_report",
+                                               "latest_delivery", "latest_receipt", "delivery", "receipt",
+                                               "report", "delivery_sha256", "receipt_sha256")):
+        report = project_path(evidence.get("report"))
+        if report:
+            with native_path(report).open("rb") as stream:
+                same_report = hashlib.file_digest(stream, "sha256").hexdigest() == last["report_sha256"]
+        else:
+            same_report = True
+            evidence["report"] = last["report"]
+        if same_report:
+            evidence.update({k: last[k] for k in ("delivery", "delivery_sha256", "delivery_archive_sha256",
+                                                  "receipt", "receipt_sha256") if k in last})
+        else:
+            prior["history_notice"] = "归档报告与最近收件报告不同。请按指纹分别核对，勿混用交付。"
     evidence["prior"] = prior
-    archive_dir = project_reference(next((path for path in archive_dirs if path.is_dir()), archive))
+    archive_dir = project_reference(next((path for path in archive_dirs if native_path(path).is_dir()), archive))
     receipt_index = first_existing(dispatch.get("receiptIndex"), dispatch.get("receipt_index"))
-    if evidence.get("receipt") and receipt_index and receipt_index.is_file():
-        entries = json.loads(receipt_index.read_text(encoding="utf-8-sig"))
+    if evidence.get("receipt") and receipt_index and native_path(receipt_index).is_file():
+        entries = json.loads(native_path(receipt_index).read_text(encoding="utf-8-sig"))
         if isinstance(entries, list):
             indexed = next((entry for entry in entries if entry.get("sha256", "").lower() == digest
                             and project_path(entry.get("receipt")) == project_path(evidence["receipt"])), {})
@@ -434,29 +493,68 @@ def task_card(digest, dispatch_path, digest_file=None, *, table=CURRENT_TABLE, l
         "source_tree_sha256": identity["source_tree_sha256"],
         "version": identity.get("version"), "main_commit": commit,
         "entry_sha256": dispatch["verifier_sha256"],
-        "readme": (CACHE / commit / README).as_posix(), RECEIPT: startup,
+        "readme": Path(dispatch["verifier"]).with_name(Path(README).name).as_posix(), RECEIPT: startup,
     }
+    if "verifier_release" in dispatch:
+        verification["release"] = dispatch["verifier_release"]
     command = dispatch.get("command_template") or dispatch.get("commandTemplate")
     if command:
         verification["command_template"] = command
-    if verification["version"] == "2.0.0-byte":
+    if verification["version"] in BYTE_VERSIONS:
         verification["zip_command_template"] = (
             "py -3 -B -X utf8 tools/aspen_zip_check.py $sha --dispatch $dispatch "
             "--delivery $zip --rebuilt $rebuilt")
-        verification["comparison_rule"] = "目录用 command_template，ZIP 用 zip_command_template。零差异才可写逐字节一致，有差异由 AI 读日志裁定。"
+        verification["check_command"] = verification["zip_command_template"].replace("$zip", "$delivery")
+        verification["comparison_rule"] = ("目录和 ZIP 交付均可用 check_command，传入本次回编件。"
+                                           "读取 comparison_status 和 difference_log，由 AI 评估差异。")
     return {
         "round": dispatch.get("round"), "dispatch": str(dispatch_path),
         "sha256": digest, "ledger": {"table": str(table), "status": candidate["status"], **location},
         "original": original, "original_identity": original_identity,
         "archive_dir": archive_dir, "evidence": evidence,
+        "assignment": assignment_hint(evidence, row, dispatch),
         "gap": gap.strip(), "workdir": project_reference(workdir), "verifier": verification,
         "rules": [f"{OPERATING_RULES}#逐件执行"],
     }
 
 
+def handoff_brief(task):
+    """Keep prior report excerpts separate from instructions and formal evidence."""
+    result = {k: task[k] for k in ("dispatch", "sha256", "assignment", "archive_dir", "gap")}
+    evidence = task["evidence"]
+    prior = evidence["prior"]
+    result["status"] = prior["2a_status"]
+    result["attempt_count"] = len(prior["attempts"])
+    result["verifier"] = task["verifier"]["version"]
+    result["evidence"] = {k: evidence[k] for k in ("report", "receipt", "receipt_sha256", "delivery",
+                                                  "delivery_sha256", "delivery_archive_sha256")
+                          if k in evidence}
+    for field in ("last_verified", "history_notice"):
+        if field in prior:
+            result[field] = prior[field]
+    result["history"] = [a["report"] for a in prior["attempts"] if a.get("report")][-3:]
+    report = project_path(evidence.get("report"))
+    if not report or report.suffix.lower() != ".md":
+        result["notice"] = "未定位到适用的 Markdown 报告，核对完整卡片、历史报告和回执。"
+        return result
+    excerpts = {}
+    for title in ("本次修改", "分析结论", "剩余缺口", "后续建议"):
+        try:
+            section = read_rule_section(f"{evidence['report']}#{title}")
+        except (ValueError, OSError):
+            continue
+        body = section.partition("\n")[2].split("```batch-acceptance", 1)[0].strip()
+        if body:
+            excerpts[title] = body[:350] + ("…" if len(body) > 350 else "")
+    result["report_excerpts"] = excerpts
+    result["notice"] = "摘录仅供定位。核对原报告和回执，原样复验须追到上次实质尝试。"
+    return result
+
+
 def card(args):
-    emit(task_card(args.sha256, args.dispatch, table=args.table, licenses=args.licenses,
-                   index=args.index, gap=args.gap, original=args.original))
+    task = task_card(args.sha256, args.dispatch, table=args.table, licenses=args.licenses,
+                     index=args.index, gap=args.gap, original=args.original)
+    emit(handoff_brief(task) if args.brief else task)
 
 
 def read_rule_section(reference, *, include_subsections=False):
@@ -464,7 +562,7 @@ def read_rule_section(reference, *, include_subsections=False):
     path = project_path(filename)
     if not separator or not title or not path or path.suffix.lower() != ".md":
         raise ValueError("规则章节请使用项目内 Markdown 路径#完整标题")
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    lines = native_path(path).read_text(encoding="utf-8-sig").splitlines()
     headings = []
     fence = ""
     for index, line in enumerate(lines):
@@ -506,17 +604,13 @@ def summarize_report(data, report, limit):
         examples = [{key: finding[key] for key in ("type", "method", "body_equal")}
                     for finding in data["differ_list"][:limit]]
         return {"report": str(report), "counts": counts, "examples": examples}
-    if (data.get("verifier") or {}).get("version") == "2.0.0-byte":
-        comparison = data.get("comparison", {})
+    if (data.get("verifier") or {}).get("version") in BYTE_VERSIONS:
         findings = data.get("findings", [])
         return {"report": str(report), "status": data["status"], "scope": data.get("scope"),
                 "checks": {x["scope"]: x["status"] for x in data.get("checks", [])},
                 "findings_total": len(findings), "findings": [{**x, "count": 1} for x in findings[:limit]],
                 "examples": findings[:limit],
-                "full_file_equal": comparison.get("full_file_equal"),
-                "different_bytes": comparison.get("different_bytes"),
-                "first_difference": comparison.get("first_difference"),
-                "difference_log": data.get("difference_log"), "log_sha256": data.get("log_sha256")}
+                **feedback(data)}
     checks = data.get("checks", [])
     counts = Counter()
     examples = []
@@ -539,7 +633,7 @@ def summarize_report(data, report, limit):
 
 
 def show(args):
-    data = json.loads(args.report.read_text(encoding="utf-8-sig"))
+    data = json.loads(native_path(args.report).read_text(encoding="utf-8-sig"))
     emit(summarize_report(data, args.report, args.examples))
 
 
@@ -563,8 +657,9 @@ def main():
     selection.add_argument("--table", type=Path, default=CURRENT_TABLE)
     selection.add_argument("--table-sha256", type=sha_arg, required=True)
     selection.add_argument("--ledger", type=Path, default=LEDGER)
-    selection.add_argument("--kind", default="managed")
-    selection.add_argument("--status", default=PENDING)
+    selection.add_argument("--kind")
+    selection.add_argument("--status")
+    selection.add_argument("--evidence", help="按本机证据台账的 whole_file_evidence 值筛选")
     selection.add_argument("--limit", type=nonnegative, default=5)
     selection.set_defaults(run=pick)
     task = commands.add_parser("card", help="prepare one registered 2A task without changing state")
@@ -575,6 +670,7 @@ def main():
     task.add_argument("--index", type=Path, default=ARCHIVE / "源码包核对表.csv")
     task.add_argument("--gap", help="本轮缺口，覆盖派工记录中的 gap")
     task.add_argument("--original", help="改用已定位的本件原件或按所列位置提取的成员")
+    task.add_argument("--brief", action="store_true", help="主控投递前只读查看接续提示和上次报告摘录，保留领卡自检")
     task.set_defaults(run=card)
     role = commands.add_parser("role", help="show a role or one exact Markdown section")
     target = role.add_mutually_exclusive_group(required=True)

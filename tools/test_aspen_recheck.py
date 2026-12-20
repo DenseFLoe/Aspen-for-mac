@@ -10,7 +10,7 @@ from zipfile import ZipFile
 from aspen_batch_acceptance import write_checklist
 from aspen_item_report import generate
 from aspen_prepare_round import CACHE, ENTRY, HELPER, README, REQUIREMENTS
-from aspen_recheck import register
+from aspen_recheck import original_location, register
 from dsh_archive_item import A_CSV, B_CSV, material_identity
 from dsh_transfer_2b import LEDGERS, digest
 import test_aspen_item_report
@@ -31,6 +31,17 @@ class RecheckTests(unittest.TestCase):
         self.sample.args.receipt = []
         self.finish_old_report()
         self.prepare_target()
+
+    def test_legacy_path_is_not_the_installed_identity(self):
+        loc = dict(product="Plus", installed_path=r"C:\example\two.zip",
+                   original_path="example/two.zip!/code.dll", container_member="code.dll",
+                   container_sha256="a" * 64)
+        old = {"locations": [dict(loc, original_path="[Legacy]/one.zip!/code.dll")]}
+        self.assertEqual(original_location(old, {"locations": [loc]}), loc)
+        for change in (dict(installed_path=r"C:\example\other.zip"), dict(container_member="other.dll"),
+                       dict(container_sha256="b" * 64), dict(product="Properties")):
+            with self.assertRaisesRegex(ValueError, "位置或包内身份"):
+                original_location(old, {"locations": [loc | change]})
 
     def finish_old_report(self):
         result = generate(self.root, self.sample.args)

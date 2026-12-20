@@ -28,7 +28,7 @@ class ItemReportTests(unittest.TestCase):
             self.write(f"{directory}/{B_CSV}", b"SHA-256\n")
             with (self.root / directory / A_CSV).open("w", encoding="utf-8", newline="") as stream:
                 record = {"原件SHA256": self.sha, "原文件名": "sample.dll", "产品": "Plus",
-                          "原路径": "install/sample.dll", "本机完整路径": "install/sample.dll",
+                          "本机完整路径": "install/sample.dll",
                           "状态": "待静态验收"}
                 writer = csv.DictWriter(stream, record)
                 writer.writeheader()

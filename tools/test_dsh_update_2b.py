@@ -53,10 +53,15 @@ class Dispatch2BTests(unittest.TestCase):
     def write_ledgers(self, rows):
         self.ledger_a.parent.mkdir(parents=True, exist_ok=True)
         for table in (self.ledger_a, self.ledger_b):
+            table_rows = rows
+            if table == self.ledger_a:
+                table_rows = [row | {"形式验收状态": "否"} for row in rows]
+                for row in table_rows:
+                    row["本机完整路径"] = row.pop("原路径")
             with table.open("w", encoding="utf-8-sig", newline="") as stream:
-                writer = csv.DictWriter(stream, rows[0])
+                writer = csv.DictWriter(stream, table_rows[0])
                 writer.writeheader()
-                writer.writerows(rows)
+                writer.writerows(table_rows)
 
     def write(self, relative, data):
         path = self.root / relative
@@ -106,16 +111,20 @@ class Dispatch2BTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 2)
         self.assertIn(message, stderr.getvalue())
 
-    def test_candidate_and_registration_parity(self):
+    def test_registration_uses_each_lanes_candidate_rules(self):
         self.assertEqual(lane_a.STATUSES, lane_b.STATUSES)
         rows = [self.row(self.sha, status) if n == 0 else self.row(str(n) * 64, status)
                 for n, status in enumerate(lane_a.UNFINISHED)]
         duplicate = rows[0] | {"原件SHA256": self.sha.upper(), "产品": "Properties"}
         self.write_ledgers([*rows, duplicate, self.row("e" * 64, "静态验收通过")])
-        candidates = []
-        for lane, path, stage, state_dir in (
-            (lane_a, self.dispatch_a, "2A", Path(".local")),
-            (lane_b, self.dispatch_b, "2B", lane_b.STATE),
+        # The two lanes must not share the passed candidate's identity.
+        ledger_b = self.ledger_b.read_bytes()
+        self.ledger_b.write_bytes(ledger_b.replace(b"e" * 64, b"f" * 64))
+        for lane, path, stage, state_dir, expected, criteria in (
+            (lane_a, self.dispatch_a, "2A", Path(".local"), {"e" * 64},
+             ("--where", "状态=静态验收通过", "--where", "形式验收状态=否")),
+            (lane_b, self.dispatch_b, "2B", lane_b.STATE, {row["原件SHA256"] for row in rows},
+             tuple(part for status in lane_b.UNFINISHED for part in ("--status", status))),
         ):
             with self.subTest(stage=stage):
                 report = (path.parent / "old-report.md").as_posix()
@@ -124,19 +133,32 @@ class Dispatch2BTests(unittest.TestCase):
                            "latest_report": report}
                 self.write_json(path, self.prepared(stage) | {"items": [history], "released_items": [history] * 5})
                 self.write_json(state_dir / "verifier-blocked.json", {"blocks": {self.sha: {"reason": "旧缺口"}}})
-                audit = self.cli("audit", "--all", lane=lane)
-                self.assertEqual((audit["passed"], audit["total"], audit["eligible"]), (1, 4, 4))
-                candidates.append(audit)
-                with patch.object(lane.random, "sample", side_effect=lambda population, count: population[:count]) as draw:
-                    result = self.cli("pick", 4, "--dispatch", path, "--gap", "同一缺口", lane=lane)
-                self.assertEqual(draw.call_args.args[1], 4)
-                self.assertEqual({item["sha256"] for item in result["items"]}, {row["原件SHA256"] for row in rows})
+                audit = self.cli("audit", "--all", *criteria, lane=lane)
+                count = len(expected)
+                self.assertEqual((audit["passed"], audit["total"], audit["eligible"]), (1, count, count))
+                self.assertEqual({item["sha"] for item in audit["items"]}, expected)
+                result = self.cli("pick", count, "--dispatch", path, "--gap", "同一缺口", *criteria, lane=lane)
+                self.assertEqual({item["sha256"] for item in result["items"]}, expected)
                 saved = self.read_dispatch(path)
                 self.assertEqual(len(saved["released_items"]), 6)
-                self.assertEqual(len(saved["items"]), 4)
+                self.assertEqual(len(saved["items"]), count)
                 self.assertNotIn("attempt", saved["items"][0])
-        audit_a, audit_b = candidates
-        self.assertEqual(audit_a, audit_b)
+
+    def test_special_handling_skips_all_locations_of_the_same_original(self):
+        regular = self.row("e" * 64)
+        self.write_ledgers([
+            self.row() | {lane_b.AUTOMATION_COLUMN: lane_b.SPECIAL_HANDLING},
+            self.row() | {"原路径": "another/sample.dll", lane_b.AUTOMATION_COLUMN: ""},
+            regular | {lane_b.AUTOMATION_COLUMN: ""},
+        ])
+
+        audit = self.cli("audit", "--all")
+        self.assertEqual((audit["passed"], audit["total"], audit["eligible"], audit["skipped"]),
+                         (0, 1, 1, 1))
+        self.assertEqual([item["sha"] for item in audit["skipped_items"]], [self.sha])
+        self.assertEqual([item["sha"] for item in audit["items"]], [regular["原件SHA256"]])
+        selected = self.cli("pick", 1, "--dispatch", self.dispatch_b)
+        self.assertEqual([item["sha256"] for item in selected["items"]], [regular["原件SHA256"]])
 
     def test_only_2b_occupancy_excludes_and_age_does_not_release(self):
         held = {"sha256": self.sha, "threadId": "worker", "hostId": "windows"}
@@ -161,7 +183,7 @@ class Dispatch2BTests(unittest.TestCase):
 
     def test_formal_archive_writeback_recovery_and_reselection(self):
         original = self.write(WORK / "round/sample.dll", self.original)
-        self.write_ledgers([self.row() | {"本机完整路径": str(original)}])
+        self.write_ledgers([self.row() | {"本机完整路径": str(original), "形式验收状态": "否"}])
         old_ledger = self.ledger_b.read_bytes()
         self.cli("pick", 1, "--dispatch", self.dispatch_b)
         owner = ("--dispatch", self.dispatch_b, "--thread-id", "worker", "--host-id", "local")
@@ -193,7 +215,7 @@ class Dispatch2BTests(unittest.TestCase):
         write_checklist(self.root, self.dispatch_b, checklist)
         decision = item_dir / "decision.json"
         archive.prepare_decision(self.root, self.sha, checklist.as_posix(), "待静态验收", ["0=source"],
-                                 decision.as_posix())
+                                 decision.as_posix(), reason="隔离测试的形式验收结论为是")
         args = SimpleNamespace(decision=decision.as_posix(), original=None, dry_run=True, apply=None)
         preview = archive.run(self.root, args, self.sha)
         args.dry_run, args.apply = False, preview["plan_sha256"]
@@ -203,7 +225,9 @@ class Dispatch2BTests(unittest.TestCase):
         original_a = self.ledger_a.read_bytes(), (self.root / self.dispatch_a).read_bytes()
         closeout = ("--archive", receipt_path, "--dispatch", self.dispatch_b, "--expect-status", self.initial_status)
         before = (self.root / self.dispatch_b).read_bytes()
-        self.assertEqual(self.cli(*closeout, "--dry-run")["dispatch_state"], "planned")
+        form_passed = (*closeout, "--formal-status", "是")
+        preview = self.cli(*form_passed, "--dry-run")
+        self.assertEqual((preview["dispatch_state"], preview["formal_status"]), ("planned", "是"))
         self.assertEqual(self.ledger_b.read_bytes(), old_ledger)
         self.assertEqual((self.root / self.dispatch_b).read_bytes(), before)
 
@@ -215,13 +239,18 @@ class Dispatch2BTests(unittest.TestCase):
             return replace_ledger(path, original, updated, label=label)
 
         with patch.object(lane_b, "replace_ledger", side_effect=fail_release):
-            self.rejected("2B 已回读核验", *closeout)
+            self.rejected("2B 已回读核验", *form_passed)
         self.assertEqual((self.root / self.dispatch_b).read_bytes(), before)
         self.assertNotEqual(self.ledger_b.read_bytes(), old_ledger)
         self.assertEqual(self.cli("audit")["eligible"], 0)
-        result = self.cli(*closeout)
-        self.assertEqual((result["verification"], result["dispatch_state"]), ("passed", "released"))
+        result = self.cli(*form_passed)
+        self.assertEqual((result["verification"], result["dispatch_state"], result["formal_status"]),
+                         ("passed", "released", "是"))
+        with self.ledger_b.open(encoding="utf-8-sig", newline="") as stream:
+            row, = csv.DictReader(stream)
+        self.assertEqual((row["状态"], row["形式验收状态"]), ("待静态验收", "是"))
         archived, = self.read_dispatch()["released_items"]
+        self.assertEqual(archived["2b_writeback"]["formal_status"], "是")
         self.assertEqual(archived["2b_writeback"]["report_sha256"],
                          hashlib.sha256(native_path(self.root / formal["report"]).read_bytes()).hexdigest())
         self.assertEqual(result["folder"], (ARCHIVE / "sample.dll").as_posix())
@@ -239,9 +268,32 @@ class Dispatch2BTests(unittest.TestCase):
 
         self.cli("pick", 1, "--dispatch", self.dispatch_b)
         self.assertFalse(self.cli(*receive_args)["changed"])
-        self.assertEqual(self.cli(*closeout)["dispatch_state"], "already_released")
+        self.assertEqual(self.cli(*form_passed)["dispatch_state"], "already_released")
+        self.rejected("本报告已有结案记录", *closeout, "--formal-status", "否")
         self.assertEqual(self.cli("show", self.sha, "--dispatch", self.dispatch_b)["state"], "reserved")
         self.assertEqual((self.ledger_a.read_bytes(), (self.root / self.dispatch_a).read_bytes()), original_a)
+
+    def test_formal_status_updates_all_matching_rows_and_supports_legacy_ledgers(self):
+        report = self.write(WORK / "round/report.md", b"fixture report")
+        closeout = ("--sha256", self.sha, "--status", "待静态验收", "--report", report)
+        old_ledger = self.ledger_b.read_bytes()
+        self.rejected("2B 缺少列 形式验收状态", *closeout, "--formal-status", "是")
+        self.assertEqual(self.ledger_b.read_bytes(), old_ledger)
+        self.assertNotIn("formal_status", self.cli(*closeout))
+
+        self.write_ledgers([
+            self.row() | {"形式验收状态": "是"},
+            self.row(self.sha.upper()) | {"原路径": "another/sample.dll", "形式验收状态": ""},
+            self.row("e" * 64) | {"形式验收状态": "是"},
+        ])
+        self.assertNotIn("formal_status", self.cli(*closeout))
+        with self.ledger_b.open(encoding="utf-8-sig", newline="") as stream:
+            self.assertEqual([row["形式验收状态"] for row in csv.DictReader(stream)], ["是", "", "是"])
+
+        result = self.cli(*closeout, "--formal-status", "否")
+        self.assertEqual((result["verification"], result["matched_rows"], result["changed_rows"]), ("passed", 2, 2))
+        with self.ledger_b.open(encoding="utf-8-sig", newline="") as stream:
+            self.assertEqual([row["形式验收状态"] for row in csv.DictReader(stream)], ["否", "否", "是"])
 
     def test_2b_path_scope_count_and_lock(self):
         before = (self.root / self.dispatch_b).read_bytes()

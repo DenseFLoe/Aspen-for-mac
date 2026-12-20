@@ -1,7 +1,6 @@
-"""Prepare a main-branch verifier and Python environment for one dispatch."""
+"""Pin the enabled local verifier for new rounds and preserve prior round identities."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -10,15 +9,14 @@ import re
 import stat
 import subprocess
 import sys
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+
+from aspen_byte_result import BYTE_VERSIONS
+from aspen_verifier_release import active_release, check_identity, release_key
 
 from dsh_update_2a import ROOT, dispatch_path, load_dispatch, require_open_dispatch
-from dsh_update_2a import lock_writer, replace_ledger
+from dsh_update_2a import lock_2a_writer, replace_2a_file
 
 
-REPO = "DenseFLoe/Aspen-for-mac"
-API = f"https://api.github.com/repos/{REPO}"
 FAMILY = "tools/reverse_acceptance"
 ENTRY = f"{FAMILY}/verify.py"
 REQUIREMENTS = f"{FAMILY}/requirements.txt"
@@ -49,38 +47,6 @@ if entry:
     result["verifier"] = runpy.run_path(entry)["verifier_identity"]()
 print(json.dumps(result))
 """
-
-
-def download(url):
-    with urlopen(Request(url, headers={"User-Agent": "Aspen-round-preparation"}), timeout=30) as response:
-        return response.read()
-
-
-def api(path):
-    return json.loads(download(API + path))
-
-
-def tree(sha, recursive=False):
-    data = api(f"/git/trees/{sha}" + ("?recursive=1" if recursive else ""))
-    if data.get("truncated"):
-        raise ValueError("GitHub 返回了截断的验收器文件清单")
-    return {item["path"]: item for item in data["tree"]}
-
-
-def main_files(commit):
-    root = tree(api(f"/git/commits/{commit}")["tree"]["sha"])
-    tools = tree(root["tools"]["sha"])
-    entries = tree(tools["reverse_acceptance"]["sha"], recursive=True)
-    files = {f"{FAMILY}/{name}": item for name, item in entries.items() if item["type"] != "tree"}
-    if f"{FAMILY}/compare.py" not in files:
-        raise ValueError("历史验收器已停用，请从主干用新表复验")
-    for name, item in files.items():
-        if (item["type"] != "blob" or item["mode"] not in {"100644", "100755"}
-                or not GIT_SHA.fullmatch(item["sha"]) or not safe_name(name)):
-            raise ValueError(f"主干验收器清单含不支持的文件：{name}")
-    if len({name.casefold() for name in files}) != len(files) or not {ENTRY, REQUIREMENTS, README} <= files.keys():
-        raise ValueError("主干验收器清单存在路径冲突或缺少入口、依赖清单、版本说明")
-    return files
 
 
 def safe_name(name):
@@ -125,53 +91,6 @@ def file_hashes(snapshot, expected):
     return actual
 
 
-def fetch_snapshot(root, commit):
-    files = main_files(commit)
-    snapshot = root / CACHE / commit
-    for folder in (root / ".local", root / CACHE):
-        folder.mkdir(exist_ok=True)
-        check_type(folder, True)
-    with (snapshot.parent / f".{commit}.lock").open("a+b") as lock:
-        lock_writer(lock, label="固定验收器快照")
-        snapshot.mkdir(exist_ok=True)
-        check_type(snapshot, True)
-        return populate_snapshot(snapshot, commit, files)
-
-
-def populate_snapshot(snapshot, commit, files):
-    def fetch(name):
-        path = snapshot
-        for part in name.split("/")[:-1]:
-            path = path / part
-            path.mkdir(exist_ok=True)
-            check_type(path, True)
-        path = snapshot / name
-        try:
-            check_type(path, False)
-            data = path.read_bytes()
-        except FileNotFoundError:
-            data = download(f"https://raw.githubusercontent.com/{REPO}/{commit}/{quote(name)}")
-            if git_blob(data) != files[name]["sha"]:
-                raise ValueError(f"下载文件的 Git blob 不匹配：{name}")
-            try:
-                replace_ledger(path, None, data, label="固定验收器文件")
-            except FileExistsError:
-                check_type(path, False)
-                data = path.read_bytes()
-        if git_blob(data) != files[name]["sha"]:
-            raise ValueError(f"已有文件的 Git blob 不匹配：{name}")
-        return name, hashlib.sha256(data).hexdigest()
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        expected = dict(pool.map(fetch, sorted(files)))
-    verify_files(snapshot, expected)
-    return expected
-
-
-def git_blob(data):
-    return hashlib.sha1(f"blob {len(data)}\0".encode() + data, usedforsecurity=False).hexdigest()
-
-
 def verify_files(snapshot, expected):
     for name, actual in file_hashes(snapshot, expected).items():
         if actual != expected[name]:
@@ -203,13 +122,21 @@ def probe(python, snapshot, *, identity=False):
     return json.loads(result.stdout)
 
 
+def snapshot_key(dispatch):
+    if "verifier_release" in dispatch:
+        if dispatch.get("main_commit") is not None or dispatch.get("mainCommit") is not None:
+            raise ValueError("本机验收器快照不能同时声明为主干提交")
+        return release_key(dispatch["verifier_release"], dispatch[RECEIPT]["files"])
+    return dispatch.get("main_commit")
+
+
 def prepared(dispatch):
     receipt = dispatch.get(RECEIPT)
     commit = dispatch.get("main_commit")
     identity = dispatch.get("verifier_identity")
     if (not isinstance(receipt, dict) or receipt.get("status") != "passed"
-            or not isinstance(commit, str) or not GIT_SHA.fullmatch(commit)
-            or dispatch.get("verifier") != (CACHE / commit / ENTRY).as_posix()
+            or ("verifier_release" not in dispatch and
+                (not isinstance(commit, str) or not GIT_SHA.fullmatch(commit)))
             or not isinstance(receipt.get("files"), dict)
             or not {ENTRY, REQUIREMENTS, README} <= receipt["files"].keys()
             or (f'{FAMILY}/compare.py' not in receipt['files'] and HELPER not in receipt['files'])
@@ -218,67 +145,78 @@ def prepared(dispatch):
             or not FILE_SHA.fullmatch(str(identity.get("source_tree_sha256")))
             or identity.get("python") != receipt.get("python_version")
             or not isinstance(receipt.get("python_version"), str)
+            or dispatch.get("verifier") != (CACHE / snapshot_key(dispatch) / ENTRY).as_posix()
             or not all(safe_name(name) and isinstance(digest, str) and FILE_SHA.fullmatch(digest)
                        for name, digest in receipt["files"].items())):
         raise ValueError("本轮派工表缺少有效开工准备结果。请主控另建空表运行 "
                          "tools/aspen_prepare_round.py --dispatch <派工表> 后重试；"
                          "已结案轮次需通过已准备的开放轮次重新派工。")
+    if "verifier_release" in dispatch:
+        check_identity(dispatch["verifier_release"], identity)
     return receipt
 
 
 def self_check(dispatch, root):
     receipt = prepared(dispatch)
-    if dispatch["verifier_identity"].get("version") != "2.0.0-byte":
-        raise ValueError("历史验收器已停用，请从主干用新表复验")
-    snapshot = root / CACHE / dispatch["main_commit"]
+    if dispatch["verifier_identity"].get("version") not in BYTE_VERSIONS:
+        raise ValueError("历史验收器已停用，请用新派工表复验")
+    snapshot = root / CACHE / snapshot_key(dispatch)
     verify_files(snapshot, receipt["files"])
-    if probe(dispatch.get("python"), snapshot)["python"] != receipt.get("python_version"):
+    local = "verifier_release" in dispatch
+    result = probe(dispatch.get("python"), snapshot, identity=local)
+    if local:
+        check_identity(dispatch["verifier_release"], result["verifier"])
+    if result["python"] != receipt.get("python_version"):
         raise ValueError("Python 版本已变化，请主控重新运行开工准备")
     return {"status": "passed"}
 
 
-def prepare(path, python):
+def prepare(path, python, *, owner=None, limit=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_name(f".{path.name}.pick.lock").open("a+b") as lock:
-        lock_writer(lock, label="派工表")
+        lock_2a_writer(lock, label="派工表")
         original = path.read_bytes() if path.exists() else None
         dispatch = load_dispatch(path, original) if original is not None else {"items": [], "round": path.parent.name}
         require_open_dispatch(path, dispatch)
+        if "dsh_owner" in dispatch or (owner is not None and original is not None):
+            raise ValueError("多主控须通过 dsh_controllers.py start 开工或恢复，不能覆盖现有派工表")
+        if owner is not None:
+            dispatch["dsh_owner"] = owner
+            if limit is not None:
+                dispatch["dsh_limit"] = limit
         verifier = dispatch.get("verifier")
         embedded = verifier if isinstance(verifier, dict) else {}
         previous = dispatch.get("verifier_identity") or dispatch.get("verifierIdentity") or embedded
         if RECEIPT in dispatch:
-            if previous.get("version") != "2.0.0-byte":
-                raise ValueError("历史验收器已停用，请从主干用新表复验")
+            if previous.get("version") not in BYTE_VERSIONS:
+                raise ValueError("历史验收器已停用，请用新派工表复验")
             receipt = prepared(dispatch)
             commit = dispatch["main_commit"]
             files = receipt["files"]
-            verify_files(ROOT / CACHE / commit, files)
+            key = snapshot_key(dispatch)
+            verify_files(ROOT / CACHE / key, files)
+        elif not dispatch["items"] and not dispatch.get("released_items") and not previous and not (
+                dispatch.get("mainCommit") or dispatch.get("main_commit") or "verifier_release" in dispatch):
+            pin, files, key = active_release(ROOT)
+            commit = None
+            dispatch["verifier_release"] = pin
+            verify_files(ROOT / CACHE / key, files)
         else:
-            head = api("/git/ref/heads/main")["object"]["sha"]
-            commit = dispatch.get("mainCommit") or dispatch.get("main_commit") or head
-            if not isinstance(commit, str) or not GIT_SHA.fullmatch(commit) or not GIT_SHA.fullmatch(head):
-                raise ValueError("无效的主干提交 SHA")
-            if commit != head and api(f"/compare/{commit}...{head}?per_page=1")["status"] not in {"ahead", "identical"}:
-                raise ValueError("派工表固定的提交不在当前主干历史上")
-            if dispatch["items"] and not ((dispatch.get("mainCommit") or dispatch.get("main_commit"))
-                                          and previous.get("source_tree_sha256")):
-                raise ValueError("已有派工缺少可核对的主干提交或源码树指纹，请主控核实原固定版本")
-            files = fetch_snapshot(ROOT, commit)
+            raise ValueError("历史派工表仅供查阅，请另建空表按启用清单准备，不下载旧版")
 
         python = python or dispatch.get("python") or embedded.get("python") or sys.executable
-        result = probe(python, ROOT / CACHE / commit, identity=True)
+        result = probe(python, ROOT / CACHE / key, identity=True)
         identity = result["verifier"]
-        if identity.get("version") != "2.0.0-byte":
-            raise ValueError("验收器不符合整文件逐字节验收要求")
+        if "verifier_release" in dispatch:
+            check_identity(dispatch["verifier_release"], identity)
         if identity["unavailable_files"]:
             raise ValueError("固定验收器缺少文件：" + ", ".join(identity["unavailable_files"]))
         old_sha = dispatch.get("verifier_sha256") or dispatch.get("verifierSha256") or embedded.get("verify_py_sha256")
         if ((previous and previous.get("source_tree_sha256") != identity["source_tree_sha256"])
                 or (old_sha and old_sha != files[ENTRY])):
-            raise ValueError("主干快照与本轮原有固定指纹不一致，请主控核实")
+            raise ValueError("固定快照与本轮原有固定指纹不一致，请主控核实")
 
-        entry = (CACHE / commit / ENTRY).as_posix()
+        entry = (CACHE / key / ENTRY).as_posix()
         dispatch.update(
             python=python, verifier=entry, main_commit=commit, verifier_sha256=files[ENTRY],
             verifier_identity=identity,
@@ -291,11 +229,13 @@ def prepare(path, python):
                          ("commandTemplate", "command_template")):
             if old in dispatch:
                 dispatch[old] = dispatch[new]
+        prepared(dispatch)
         updated = (json.dumps(dispatch, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         if updated != original:
-            replace_ledger(path, original, updated, label="派工表")
+            replace_2a_file(path, original, updated, label="派工表")
         return {"status": "passed", "dispatch": str(path), "main_commit": commit,
-                "verifier": entry, "version": identity["version"], "files": len(files)}
+                "verifier": entry, "version": identity["version"], "files": len(files),
+                "source_tree_sha256": identity["source_tree_sha256"]}
 
 
 def main():

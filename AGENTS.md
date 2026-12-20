@@ -7,9 +7,10 @@
 | 角色或动作 | 入口 |
 | --- | --- |
 | macOS 本地逐件主控 | [Mac 持续调度](逐文件逆向重建工具/README.md#本地主控默认操作) |
-| Codex 主控 | [Codex 调度](router/Codex总控任务指示.md) |
-| DSH 或 Claude Code 主控 | [子智能体调度](<DSH 操作流程.md>) |
-| 用户明确指定 2B 工作 | [DSH 2B 独立入口](<DSH 操作流程2b.md>) |
+| 2A 主控（Codex、DSH、Claude Code） | [2A 逐件操作流程](<2A 逐件操作流程.md>)，一个主控对话按空位并行派件 |
+| 第 2 阶段汇编制作、第 3 阶段形式化整理 | 按本轮目标读[汇编制作选件](2A%20逐件操作流程.md#第-2-阶段汇编制作选件)或[形式化整理选件](2A%20逐件操作流程.md#第-3-阶段形式化整理选件) |
+| 第 4 阶段深度调查、第 5 阶段高级源码 | [深度调查操作手册](逐文件深度调查手册与工具/操作手册.md) · [高级源码工作流](高级源码制作材料/高级源码工作流.md) |
+| 用户明确指定 2B 工作（同上三端） | [2B 逐件操作流程](<2B 逐件操作流程.md>)，按本线启用条件执行 |
 | 逐件执行、独立复核、验收归档 | 按本线任务卡读取角色章节和适用判据。[2A 角色章节](docs/project-operating-rules.md#逐件派工与交接) |
 | DSH 工具 Issue | [工具 Issue 派工](docs/dsh-tool-issue-workflow.md) |
 
@@ -33,4 +34,4 @@
 
 影响判定或验证的变更在提交前按[独立评审要求](docs/project-operating-rules.md#验收器更新的独立评审)处理。
 
-[安装总清单](docs/installed-baseline.md) · [2A](工程台账/current/2A-需要逆向.csv) · [2B 分类表](工程台账/current/2B-许可证相关.csv) · [无需逆向](工程台账/current/3-无需逆向.csv) · [2A 逐件成果](<逐文件逆向成果（2A）/00-README.md>) · [成果索引](逆向成果/README.md) · [交接](验收与交接记录/README.md) · [工具](逐文件逆向重建工具/00-README.md) · [开发总纲](docs/development-requirements.md)
+[安装总清单](docs/installed-baseline.md) · [2A](工程台账/current/2A-需要逆向.csv) · [2B 工作台账](工程台账/current/2B-工作台账.csv) · [2B 分类表](工程台账/current/2B-许可证相关.csv) · [无需逆向](工程台账/current/3-无需逆向.csv) · [2A 逐件成果](<逐文件逆向成果（2A）/00-README.md>) · [成果索引](逆向成果/README.md) · [交接](验收与交接记录/README.md) · [工具](逐文件逆向重建工具/00-README.md) · [开发总纲](docs/development-requirements.md)

@@ -7,12 +7,13 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 import sys
+import json
+import subprocess
 
 from aspen_batch_acceptance import Batch
 import aspen_item_report as report_a
 import aspen_item_report_2b as report_b
-import subprocess
-import json
+from aspen_verifier_release import active_release
 import aspen_work_summary as line_a
 import aspen_work_summary_2b as line_b
 import aspen_zip_check as check
@@ -21,9 +22,8 @@ import aspen_zip_check as check
 class DirectZipTests(unittest.TestCase):
     def test_byte_log_report_and_zip_identity(self):
         root = check.ROOT
-        entry = root / "tools/reverse_acceptance/verify.py"
-        pin = json.loads(subprocess.check_output([sys.executable, "-B", "-X", "utf8", str(entry), "identity"]))
-        self.assertEqual(pin["version"], "2.0.0-byte")
+        pin, _, key = active_release(root)
+        entry = root / ".local/aspen-verifier" / key / "tools/reverse_acceptance/verify.py"
         verifier = dict(pin, entry=str(entry), python=sys.executable)
         for is_b, api, reports in [(False, line_a, report_a), (True, line_b, report_b)]:
             for data, count, first in [(b"abc", 0, None), (b"aXc", 1, 1), (b"a", 2, 1)]:
@@ -47,6 +47,11 @@ class DirectZipTests(unittest.TestCase):
             result = check.run_check(args, line_b=is_b)
         deliveries = {PureWindowsPath(archive): sha256((root / archive).read_bytes()).hexdigest()}
         rel = Path(result["receipt"])
+        raw_run = json.loads((root / rel).read_bytes())
+        self.assertEqual(raw_run["verify_exit"], 1 if count else 0)
+        self.assertEqual(result["comparison_status"], "different" if count else "identical")
+        self.assertEqual(result["difference_log"], result["summary"]["difference_log"])
+        self.assertEqual(result["rebuilt_sha256"], sha256(data).hexdigest())
         receipt = reports.read_receipt(check.long_path(root), rel, digest, verifier, deliveries)
         self.assertEqual(receipt["status"], "inconclusive" if count else "pass")
         self.assertEqual((receipt["different_bytes"], receipt["first_difference"]), (count, first))
@@ -58,3 +63,25 @@ class DirectZipTests(unittest.TestCase):
         (root / receipt["difference_log"]).write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "差异日志指纹不符"):
             reports.read_receipt(check.long_path(root), rel, digest, verifier, deliveries)
+
+    def test_failed_identity_is_never_an_equality_result(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "delivery").mkdir()
+            for name in ["original", "rebuilt", "delivery/src"]:
+                (root / name).write_bytes(b"same")
+            result = subprocess.run([sys.executable, "-B", "-X", "utf8",
+                str(check.ROOT / "tools/reverse_acceptance/verify.py"), "item", "--original", "original",
+                "--rebuilt", "rebuilt", "--sha256", "0" * 64, "--delivery", "delivery", "--log", "diff.jsonl"],
+                cwd=root, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            data = json.loads(result.stdout)
+            self.assertEqual(data["comparison_status"], "error")
+            self.assertNotIn("full_file_equal", data)
+            self.assertNotIn("comparison", data)
+
+    def test_legacy_different_exit_is_preserved(self):
+        from aspen_byte_result import receipt_exit
+        legacy = {"verifier": {"version": "2.0.0-byte"}, "status": "inconclusive",
+                  "comparison": {"status": "different", "full_file_equal": False}}
+        self.assertEqual(receipt_exit(legacy), 2)

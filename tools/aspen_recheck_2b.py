@@ -92,6 +92,8 @@ def register(root, source, target, requested, gap, *, dry_run=False):
         new = load_dispatch(target, original)
         require_open_dispatch(target, new)
         prepared(new)
+        from aspen_verifier_release import require_active
+        require_active(root, new)
         old_round = nonempty(old.get("round"))
         new_round = nonempty(new.get("round"))
         require(old_round != new_round, "复验轮次名称须与原轮次不同")

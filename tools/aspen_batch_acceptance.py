@@ -442,6 +442,8 @@ class Batch:
                 for ref in dict.fromkeys([result["receipt"], *evidence, *review])
                 for path in [self.path(ref)]
             }
+        from aspen_byte_result import batch_feedback
+        batch_feedback(self, receipt, result)
         container = self.container(row, report, original_sha)
         if container:
             result["container"] = container
@@ -496,6 +498,10 @@ class Batch:
         for digest, row in rows.items():
             try:
                 item = self.item(row, indexed.get(digest, {}), digest, pinned_verifier, batch)
+                if dispatch.get("verifier_release") and dispatch.get("stage") != "2B":
+                    from aspen_progress import verify_progress
+                    path = self.path(item["report"])
+                    verify_progress(dispatch, row, digest, report_record(path, self.text(path)), item, self)
                 if ready_only and "archive_materials" not in item:
                     raise ValueError("缺少可交归档脚本的材料清单")
                 items.append(item)

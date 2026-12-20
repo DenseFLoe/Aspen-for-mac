@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime, timedelta, timezone
 from html import escape
 from hashlib import file_digest
+from aspen_byte_result import BYTE_VERSIONS, receipt_exit, evidence_name
 import json
 from pathlib import Path, PureWindowsPath
 import shutil
@@ -102,7 +103,7 @@ def read_dsh_receipt(root, rel, run, sha, deliveries):
     exit_code = run.get("verify_exit")
     summary = run.get("summary")
     require(isinstance(summary, dict) and summary.get("status") == data.get("status") and
-            type(exit_code) is int and EXIT_CODES.get(data.get("status")) == exit_code,
+            type(exit_code) is int and receipt_exit(data) == exit_code,
             f"DSH 摘要或退出码与原始回执状态不符：{rel}")
     return data, report, actual, archive_sha, exit_code
 
@@ -134,12 +135,13 @@ def read_receipt(root, rel, sha, verifier, deliveries):
         require(fingerprint(expected, str(rel)) == delivery, f"回执预期与实读交付指纹不符：{rel}")
     if status == "pass":
         require(observed is not None and delivery is not None, f"通过回执缺少实读指纹：{rel}")
-    if actual["version"] == "2.0.0-byte" and data.get("comparison") is not None:
+    if actual["version"] in BYTE_VERSIONS and data.get("comparison") is not None:
         log = relative_path(root, data.get("difference_log"))
         expected_log = fingerprint(data.get("log_sha256"), str(log))
         with source_path(root, log).open("rb") as stream:
             require(file_digest(stream, "sha256").hexdigest() == expected_log, f"差异日志指纹不符：{log}")
         evidence.append((log, expected_log))
+        data["difference_log"] = log.as_posix()
     summary = summarize_report(data, rel.as_posix(), 5)
     return {**summary, "delivery_sha256": delivery, "basis": data.get("basis"), "archive_sha256": archive_sha,
             "delivery_files": data.get("delivery_files"), "sha256": receipt_sha, "verify_exit": exit_code,
@@ -165,7 +167,8 @@ def render(title, fields, materials, receipts, narratives):
         lines += ["\n", field("回执", receipt["report"]), field("回执 SHA-256", receipt["sha256"]),
                   field("回执状态", receipt["status"]), field("发现总数", receipt["findings_total"])]
         if receipt.get("different_bytes") is not None:
-            lines += [field("整文件逐字节一致", "是" if receipt["full_file_equal"] else "否"),
+            lines += [field("回编件 SHA-256", receipt["rebuilt_sha256"]),
+                      field("整文件逐字节一致", "是" if receipt["full_file_equal"] else "否"),
                       field("差异字节数", receipt["different_bytes"]),
                       field("首个差异偏移", receipt["first_difference"] if receipt["different_bytes"] else "无"),
                       field("差异日志", receipt["difference_log"]), field("日志 SHA-256", receipt["log_sha256"])]
@@ -235,6 +238,7 @@ def generate(root, args):
     manifest, manifest_sha = read_object(source_path(root, manifest_rel))
     materials = load_materials(root, manifest)
     narrative, _ = read_object(source_path(root, relative_path(root, args.narrative)))
+    progress = narrative.pop("progress", None)
     require(set(narrative) == SECTIONS.keys() and
             all(isinstance(value, str) and value.strip() for value in narrative.values()),
             f"撰写内容须填写且只填写 {', '.join(SECTIONS)}")
@@ -264,7 +268,9 @@ def generate(root, args):
             require(existing is None or (existing["role"] == "evidence" and existing["sha256"] == receipt_sha),
                     f"回执与清单材料冲突：{source}")
             materials.setdefault(source_key, {"role": "evidence", "path": source.as_posix(), "sha256": receipt_sha,
-                                              "name": f"验收回执-{receipt_sha}.json"})
+                                              "name": evidence_name(receipt_sha, result)})
+            if result.get("log_sha256") == receipt_sha:
+                materials[source_key]["name"] = evidence_name(receipt_sha, result)
         receipts.append(result)
     require(choice is None or primary is not None, "--primary-receipt 必须对应本次 --receipt 输入路径")
 
@@ -286,6 +292,22 @@ def generate(root, args):
         ("正式回执", primary["report"] if primary else None),
     ]
     entries = list(materials.values())
+    from aspen_batch_acceptance import Batch, ordinary_path
+    from aspen_progress import baseline, check_change, comparison_progress, progress_fields, previous_evidence
+    previous = baseline(dispatch, row, sha, ordinary_path(root))
+    if previous:
+        progress = progress_fields(comparison_progress(progress, primary, previous, narrative))
+        progress["previous_report_sha256"] = previous["report_sha256"]
+        if primary:
+            pins = {item["sha256"] for item in entries if item["role"] == "evidence"}
+            pins.difference_update(pin for receipt in receipts for _, pin in receipt["evidence"]
+                                   if pin != receipt.get("log_sha256"))
+            check_change(progress, previous, primary["delivery_sha256"], pins,
+                         previous_evidence(Batch(ordinary_path(root)), previous, primary))
+        fields.extend([("接续报告 SHA-256", previous["report_sha256"]), ("接续类别", progress["kind"]),
+                       ("本次尝试", progress["attempt"]), ("实测结果", progress["result"]),
+                       ("新增证据 SHA-256", progress.get("evidence_sha256")),
+                       ("恢复条件", progress.get("recovery"))])
     report_name = f"{attempt}_逐件报告.md"
     evidence = [entry for entry in entries if entry["role"] == "evidence"]
     output.mkdir(parents=True)
@@ -303,6 +325,8 @@ def generate(root, args):
     if primary:
         handoff.update(receipt=primary["report"], receipt_sha256=primary["sha256"],
                        receipt_status=primary["status"])
+    if previous:
+        handoff["progress"] = progress
     metadata = "\n\x60\x60\x60batch-acceptance\n" + json.dumps(handoff, ensure_ascii=False) + "\n\x60\x60\x60\n"
     files = {Path(report_name): render(f'{original["name"]} 逐件报告', fields, entries, receipts, narrative)
                                   + metadata.encode("utf-8")}
@@ -329,6 +353,9 @@ def generate(root, args):
     return {"sha256": sha, "round": batch, "batch": attempt, "report": report["path"],
             "materials": material_rel.as_posix(),
             "primary_receipt": handoff.get("receipt"), "receipt_status": handoff.get("receipt_status"),
+            **{k: primary[k] for k in ("comparison_status", "different_bytes", "first_difference",
+                                       "difference_log", "log_sha256", "rebuilt_sha256", "error")
+               if primary and k in primary},
             "receipts": [{"path": receipt["report"], "status": receipt["status"]} for receipt in receipts]}
 
 

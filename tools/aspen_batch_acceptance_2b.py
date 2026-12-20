@@ -148,6 +148,8 @@ class Batch2B(Batch):
                 for ref in dict.fromkeys([result["receipt"], *evidence, *review])
                 for path in [self.path(ref)]
             }
+        from aspen_byte_result import batch_feedback
+        batch_feedback(self, receipt, result)
         container = self.container(row, report, original_sha)
         if container:
             result["container"] = container
