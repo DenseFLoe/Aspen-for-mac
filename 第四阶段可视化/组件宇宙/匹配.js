@@ -163,7 +163,41 @@
     return output;
   }
 
-  const API = Object.freeze({parse, validate, match});
+  // 同一对组件共享一根主线。外部目标未到场时按已知身份、模块或符号分组。
+  function socketKey(p) {
+    if(p.targetId) return 'id:'+p.targetId;
+    if(p.module) return 'module:'+basename(p.module).replace(/\.dll$/,'');
+    return p.symbol?'symbol:'+p.symbol:'unknown';
+  }
+  function connections(balls, records) {
+    const map=new Map(balls.map(s=>[s.id,s])), pairs=new Map();
+    for(const r of records){
+      const p=map.get(r.source).ports[r.index];
+      const k=JSON.stringify(r.target?[r.source,r.target].sort():[r.source,socketKey(p),'open']);
+      if(!pairs.has(k))pairs.set(k,{source:r.source,target:r.target,records:[],type:r.status,forward:0,reverse:0});
+      const e=pairs.get(k);
+      e.records.push(r);
+      if(r.source===e.source)e.forward++;else e.reverse++;
+      if(r.status==='verified'||(e.type!=='verified'&&r.status==='ambiguous'))e.type=r.status;
+    }
+    return [...pairs.values()];
+  }
+  // 为看向任一端的视图转换方向。只在匹配器给出目标工作者时把入线接到内部节点。
+  function perspective(ball, records, byId) {
+    const ports=[];
+    for(const r of records){
+      const incoming=r.source!==ball.id;
+      const source=byId.get(r.source),p=source.ports[r.index];
+      const other=incoming?source:byId.get(r.target);
+      const caller=incoming?source.workers.find(w=>w.id===p.from):null;
+      ports.push({...p,from:incoming?(r.worker||''):p.from,incoming,
+        resolvedFile:other?.file||'',status:r.status,
+        remoteWorker:caller?.symbol||caller?.name||'',
+        socket:other?'peer:'+other.id:socketKey(p)});
+    }
+    return {...ball,ports};
+  }
+  const API = Object.freeze({parse,validate,match,connections,perspective});
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Spheres = API;
 })(globalThis);
