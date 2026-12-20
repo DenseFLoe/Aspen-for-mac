@@ -7,7 +7,7 @@ import io
 import json
 import pathlib
 import re
-from 交互 import classify,boundary,overview,check_story
+from 交互 import classify,boundary,overview,check_story,TOWER
 
 Path=pathlib.Path
 TOOLS=Path(__file__).resolve().parent
@@ -105,7 +105,7 @@ def report_view(base,folder,manifest,service,services):
         if f not in selected:selected.append(f)
     groups=[dict(name=services[w['id']][1],count=w['count'],summary=services[w['id']][2],
                  id=w['id'],samples=by_service[w['id']]) for w in base['windows']]
-    return dict(kind='investigation/v1',draft=True,title=base['name'],
+    return dict(kind='investigation/v1',draft=True,title='塔模型转换' if base['sha256']==TOWER else base['name'],
         summary=section(text,'问题与初始') or section(text,'自身行为') or '请核对原报告中的功能说明。',
         behavior=section(text,'自身行为',500),external=section(text,'调用方',400),
         gaps=section(text,'待查',400),advice=section(text,'处理建议',400),

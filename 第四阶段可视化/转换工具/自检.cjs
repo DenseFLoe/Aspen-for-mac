@@ -75,29 +75,31 @@ const html=fs.readFileSync(require('node:path').join(__dirname,'..',process.argv
 const {run,elements}=scene(html,'host');
 const entries=run('db.installed');
 assert.equal(run('real.size'),entries.length);
-if(process.argv.includes('--公开')){
- assert.equal(run('autoDiscs.size'),1);
- const variant=run('[...autoDiscs.values()][0]');
- const primary=entries.find(item=>item.sha256===variant.sha256);
- assert.equal(primary.view.kind,'tower-port-v1');
- assert.equal(variant.view.overview.ordered,false);
- assert.equal(variant.view.externalCount,1115);
- assert.equal(variant.links[0].sha256,undefined);
- assert.equal([...variant.view.services,...variant.view.peers].flatMap(g=>g.samples).length,99);
- run("window.location={hash:'#component='+[...autoDiscs.keys()][0]+'&view=auto'};openLinkedDisc()");
- const shows=item=>assert(elements.microPage.srcdoc.endsWith(item.html.replace(/^<!doctype html>/i,'')));
- shows(variant);
- assert(!elements.discVersions.hidden);
- assert.equal(elements.viewAuto['aria-pressed'],'true');
- const child=scene(elements.microPage.srcdoc,variant.name);
- assert.equal(child.elements.atlas.children.length,7);
- testConnections(child);
- elements.viewHand.click();shows(primary);
- assert.equal(elements.viewHand['aria-pressed'],'true');
- elements.viewAuto.click();shows(variant);
- run("window.location.hash=window.location.hash.split('&')[0];openLinkedDisc()");
- shows(primary);
- run('lens.finish()');
+const tower=entries.find(item=>item.sha256==='57681dcb6957d0e541f62e0faf038ba9258145dac3841a97f32187772343a980');
+if(tower){
+ assert.equal(tower.view.kind,'investigation/v1');
+ assert.equal(tower.view.title,'塔模型转换');
+ assert.equal(tower.view.overview.ordered,false);
+ assert.equal(tower.view.overview.steps.length,7);
+ assert.equal(tower.view.externalCount,1115);
+ assert.equal(tower.links[0].sha256,undefined);
+ assert.equal([...tower.view.services,...tower.view.peers].flatMap(g=>g.samples).length,99);
+ const edge=run("relations.find(e=>e.src.name==='ColumnConverter.dll')");
+ assert.equal(edge.count,18);
+ const rows=run("callGroups(relations.find(e=>e.src.name==='ColumnConverter.dll'))");
+ assert.deepEqual(Array.from(rows,x=>x.sites.length),[2,2,2,2,2,2,2,2,1,1]);
+ assert.equal(new Set(rows.flatMap(x=>x.sites)).size,18);
+ assert.equal(rows[0].label,'窗口标题');
+ run("inspectLink(relations.find(e=>e.src.name==='ColumnConverter.dll'))");
+ const details=elements.detail.children.filter(x=>x.className==='callGroup');
+ assert.equal(details.length,10);
+ assert.match(details[0].children[1].textContent,/A001-000101、A001-003014/);
+ run("showTab('services')");
+ for(const suffix of ['','&view=auto']){
+  run("window.location={hash:'#component="+tower.sha256+suffix+"'};openLinkedDisc()");
+  assert(elements.microPage.srcdoc.endsWith(tower.html.replace(/^<!doctype html>/i,'')));
+  run('lens.finish()')
+ }
 }
 if(entries.length){
  run("window.location={hash:'#component='+db.installed[0].name};openLinkedDisc()");
@@ -112,7 +114,6 @@ for(const entry of entries){
  assert(run('hasDisc(real.get('+id+'))'));
  run('lens.show('+id+')');
  assert.equal(elements.viewer.hidden,false);
- if(process.argv.includes('--公开'))assert.equal(elements.discVersions.hidden,!run('autoDiscs.has('+id+')'));
  assert(elements.microPage.srcdoc.endsWith(entry.html.replace(/^<!doctype html>/i,'')));
  const child=scene(elements.microPage.srcdoc,entry.name);
  if(entry.view.kind==='tower-port-v1'){

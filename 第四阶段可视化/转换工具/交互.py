@@ -4,6 +4,15 @@ from collections import Counter,defaultdict
 CONVERTER='f8d88837c68994a1d06f4ceb5e95c029d1127b8eb1d04cde4116f153c5452866'
 REPORT='b9f76c641714bb22dc81fac9d9424f74ef53b7ec9f5a83a2ea8c5d81f931103e'
 
+TOWER='57681dcb6957d0e541f62e0faf038ba9258145dac3841a97f32187772343a980'
+TOWER_REPORT='ecbec78d3c9e0a73ade2fda473433bf5144f60aa36b178220b3cbdc73c36ade4'
+# 中文名概括资源用途，不代表运行时具体显示的文案。
+TOWER_TEXT={
+    'Title':'窗口标题','This':'“这个”用语','ConverTo':'转换为','Model':'模型','Node':'节点',
+    'Input_Incomplete':'输入不完整','ErrorsArePresent':'存在错误','CannotBeConverted':'无法转换',
+    'Material_Balance_Mode':'物料衡算模式','Infeasible_Design':'设计不可行'
+}
+
 def check(ok,msg):
     if not ok:raise ValueError(msg)
 
@@ -90,6 +99,10 @@ def classify(base,service,rows,calls,answers):
             x=dict(at=at,caller=r['方法'],owner=owner,target=api,service=sid,
                    inputs=a.get('输入与来源',''),task=a.get('调用目的',''),result=result,
                    confidence=a.get('置信',''),flow=flow)
+        if (base['sha256'],base['reportSha256'])==(TOWER,TOWER_REPORT) and owner=='AspenTech.AspenPlus.Localization':
+            prefix=owner+'.WpfMMDialogResources::get_ConvertTo_'
+            check(api.startswith(prefix) and api[len(prefix):] in TOWER_TEXT,'请核对新增界面资源 '+at)
+            x['topic']=TOWER_TEXT[api[len(prefix):]]
         bucket.append(x)
     check(not curated,'有摘要未对应到底表记录')
     check({k:len(v) for k,v in win.items()}=={w['id']:w['count'] for w in base['windows']},'服务汇总不一致')
@@ -186,8 +199,14 @@ def from_report(base,services,peers,remaining,report,functions):
         side='right' if sid else 'left'
         edge=dict(at=a['at'],group=sid or name,name=name,action='调用',reply=reply,
                   replyAt=a['at'] if reply else '',icon=({'forms':'window','wpf':'window','cursor':'mouse'}.get(sid,'system') if sid else 'lib'))
+        extra=f"代码中有 {group['count']} 个调用位置。可展开查看具体接口。"
+        if not sid and all(r.get('topic') for r in group['samples']):
+            title='读取界面文字'
+            amounts=Counter(r['target'] for r in group['samples'])
+            extra=(f"从同一个组件读取 {len(amounts)} 种界面文字。"
+                   f"代码里有 {sum(amounts.values())} 个调用位置，包括窗口标题和错误提示。总图按目标合并为一条线。")
         steps.append(dict(title=title,note='系统服务' if sid else '组件调用',refs=[a['at']],
-                          chain=base['name']+' → '+name,extra='共 '+str(group['count'])+' 处调用。可展开查看位置和参数。',
+                          chain=base['name']+' → '+name,extra=extra,
                           **{side:edge}))
     for other in remaining:
         title,a=describe(other.pop('records'))
