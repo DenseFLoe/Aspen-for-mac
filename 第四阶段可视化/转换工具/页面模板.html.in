@@ -115,7 +115,7 @@ dialog::backdrop{background:#000a}dialog h3{margin:18px 0 4px}dialog .actions{ma
 <button id="plus" title="放大" aria-label="放大"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7"><path d="M3 10h14M10 3v14"/></svg></button>
 <button id="home" title="恢复初始视角" aria-label="恢复初始视角"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M2 8V3h5M13 3h5v5M18 12v5h-5M7 17H2v-5"/><circle cx="10" cy="10" r="3"/></svg></button>
 </div>
-<div id="legend" class="legend"><span><i class="dot"></i>Windows 服务</span><span><i class="dot c"></i>已导入组件</span><span><i class="dash"></i>悬空连接</span></div>
+<div id="legend" class="legend"><span><i class="dot"></i>系统与框架服务</span><span><i class="dot c"></i>已导入组件</span><span><i class="dash"></i>悬空连接</span></div>
 
 <div id="toast" role="status" hidden></div>
 </section>
@@ -198,6 +198,19 @@ function validate(raw){
  unique(v.windows,r=>r.id);unique(v.links,r=>r.sha256||'n:'+r.name);
  if(raw.view){
   assert(typeof raw.view.title==='string'&&raw.view.title.length>0&&raw.view.title.length<=200,'页面标题缺失或过长');
+  if(raw.view.peers){
+   const q=raw.view,all=[...q.services,...q.peers,...q.remaining];
+   assert(q.services.length===v.windows.length&&q.peers.length===v.links.length,'圆盘与总图的分组不一致');
+   for(const [i,w] of v.windows.entries()){
+    const g=q.services[i];
+    assert(g.id===w.id&&g.count===w.count&&g.samples.every(a=>a.service===w.id),'服务调用不匹配');
+   }
+   for(const [i,l] of v.links.entries()){
+    const g=q.peers[i];
+    assert(g.name===l.name&&g.count===l.count&&g.samples.every(a=>!a.service&&a.owner===l.name),'组件调用不匹配');
+   }
+   assert(all.reduce((n,g)=>n+g.count,0)===q.externalCount,'外部调用数不一致');
+  }
   v.view=raw.view
  }
  if(raw.html!=null){
@@ -333,7 +346,7 @@ function choose(id,push=true){
    if(n.description)add('p','',n.description);
    if(hasDisc(n))box.append(button('展开组件圆盘',()=>lens.show(id),'primary'));
    const sv=n.outs.filter(e=>e.dst.win),other=n.outs.filter(e=>!e.dst.win);
-   add('h3','','Windows 服务 · '+sv.length);
+   add('h3','','系统与框架服务 · '+sv.length);
    if(!sv.length)add('p','','暂无明确匹配，仍可能存在间接依赖。');
    for(const e of sv)box.append(record(e.dst.name,e.dst.id,e.count+' 处',null,''));
    add('h3','','已连接组件 · '+(other.length+n.ins.length));
@@ -370,7 +383,7 @@ function refresh(t='services'){
   let a=el('span','',label+' ');a.append(el('b','',num(v)));by('summary').append(a)
  }
  const linked=[...active.keys()].filter(k=>nodes.get(k).windows.length).length;
- by('status').textContent='已登记 '+num(catalog.size)+' 件　·　'+(active.size?'已匹配 Windows 服务 '+linked+' 件':'等待导入组件');
+ by('status').textContent='已登记 '+num(catalog.size)+' 件　·　'+(active.size?'已匹配系统服务 '+linked+' 件':'等待导入组件');
  shortcuts();
  by('save').disabled=!active.size;resetCamera()
 }
@@ -561,6 +574,15 @@ canvas.onkeydown=e=>{
 window.onkeydown=e=>{if(e.key==='Escape'&&!by('help').open){if(lens.open)lens.hide();else if(selection)back()}};
 by('minus').onclick=()=>scale(.84);by('plus').onclick=()=>scale(1.19);by('home').onclick=resetCamera;
 by('rotate').onclick=()=>{spin=!spin;by('rotate').setAttribute('aria-pressed',String(spin))};
+function neighbours(id){
+ const n=nodes.get(id);
+ const incoming=(n?.ins||[]).map(e=>({name:e.src.name,sha256:e.src.id,count:e.count}));
+ const outgoing=(n?.outs||[]).filter(e=>!e.dst.win).map(e=>e.dst.id);
+ const norm=s=>s.toLowerCase().replace(/\.(dll|exe)$/,'');
+ const pending=loose.filter(l=>!l.sha256&&l.src.id!==id&&norm(l.name)===norm(n.name))
+   .map(l=>({name:l.src.name,count:l.count}));
+ return {incoming,outgoing,pending}
+}
 const lens=(()=>{
  const panel=by('viewer'),frame=by('microPage');
  let current=null;
@@ -577,7 +599,8 @@ const lens=(()=>{
   frame.title=item.name+' 组件圆盘';
   const policy="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
   const meta='<meta http-equiv="Content-Security-Policy" content="'+policy+'">';
-  frame.srcdoc='<!doctype html>'+meta+item.html.replace(/^\s*<!doctype html>/i,'');
+  const context=item.view.peers?'<script type="application/json" id="aspen-neighbours">'+JSON.stringify(neighbours(id)).replace(/</g,'\\u003c')+'<'+"/script>":'';
+  frame.srcdoc='<!doctype html>'+meta+context+item.html.replace(/^\s*<!doctype html>/i,'');
   panel.hidden=false;by('viewerExit').focus({preventScroll:true});
  }
  by('viewerExit').onclick=finish;

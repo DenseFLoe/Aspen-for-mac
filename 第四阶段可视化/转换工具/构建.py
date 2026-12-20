@@ -36,7 +36,7 @@ services=[
  ('com','对象交互','对象创建、自动化接口、字符串和数组的传递。','ole32 / oleaut32'),
  ('library','动态加载','加载库、查找入口及处理找不到模块的情况。','kernel32 · 模块与入口'),
  ('text','文字编码','字符编码转换、字符遍历及比较规则。','kernel32 / user32 · 字符 API'),
- ('file','文件读写','保留路径、读写顺序和文件内容。','文件接口'),
+ ('file','文件与数据流','区分文件操作和一般读写流，核对路径、编码、写入与失败时机。','System.IO · 文件和流'),
  ('registry','注册表','配置项的查询、更新和缺省行为。','advapi32 · Reg*'),
  ('resource','资源读取','加载程序内的资源和本地化内容。','kernel32 · 资源 API'),
  ('drawing','图形绘制','画笔、字体、位图和绘图坐标。','GDI / GDI+'),
@@ -44,19 +44,29 @@ services=[
  ('print','打印','纸张、分页、打印机和打印设置。','系统打印接口'),
  ('network','网络通信','连接、数据传输和超时处理。','网络接口'),
  ('memory','内存管理','分配、释放及内存所有权。','系统内存接口'),
- ('process','进程线程','进程和线程身份、启动信息。','kernel32 · 进程与线程'),
+ ('process','进程线程','进程和线程身份、启动请求及文件关联。','kernel32 / Process.Start'),
  ('sync','线程同步','临界区及多线程访问顺序。','kernel32 · CriticalSection'),
  ('clock','计时服务','区分系统时间和高精度计时。','kernel32 · 时间 API'),
  ('error','系统错误','获取并传递系统错误信息。','kernel32 · GetLastError')]
 def service(d,t):
-    if d=='system.windows.forms': return 'forms'
+    d=d.strip().lower()
+    owner=t.partition('::')[0]
+    if d=='mscorlib':
+        if owner=='Microsoft.Win32.RegistryKey':return 'registry'
+        if owner in ('System.IO.File','System.IO.FileStream','System.IO.Directory',
+                     'System.IO.Stream','System.IO.StreamReader','System.IO.StreamWriter',
+                     'System.IO.TextReader','System.IO.TextWriter'):return 'file'
+    if d=='system' and t=='System.Diagnostics.Process::Start':return 'process'
+    if d=='system.windows.forms':
+        if owner in ('System.Windows.Forms.Cursor','System.Windows.Forms.Cursors'):return 'cursor'
+        return 'forms'
     if d in ('presentationframework','presentationcore','windowsbase'): return 'wpf'
     if d in ('user32','user32.dll'):
         if t in ('LoadCursor','SetCursor'): return 'cursor'
         if t in ('CharNextA','CharNextW'): return 'text'
         if t=='UnregisterClassA': return 'window'
-    if d=='advapi32.dll' and t.startswith('Reg'): return 'registry'
-    if d in ('ole32.dll','oleaut32.dll'): return 'com'
+    if d=='advapi32.dll' and re.match(r'Reg(Open|Close|Create|Delete|Enum|Get|Set|Query|Flush|Load|Save|Notify)',t): return 'registry'
+    if d in ('ole32.dll','oleaut32.dll') and t.startswith(('Co','Ole','Sys','SafeArray','Var','Disp','CreateDisp','LoadTypeLib','LoadRegTypeLib','StringFromGUID','CLSID','IID')): return 'com'
     if d=='kernel32.dll':
         if 'CriticalSection' in t:return 'sync'
         if t.startswith(('GetModule','GetProcAddress','LoadLibrary','FreeLibrary','DisableThreadLibraryCalls')):return 'library'
@@ -72,7 +82,7 @@ revisions={
 '02d2245cc40aa4a028d16cc1d3aac6954e7738f9636d32ab49b3af477cca4f81':'ed67a98fa42a2833e512780f66983ccc76fbae13cea69698914397f7d21dabf6'}
 def norm(name):
     return name.lower().removesuffix('.dll').removesuffix('.exe')
-names={norm(c['name']) for c in catalog.values()}
+names=collections.Counter(norm(c['name']) for c in catalog.values())
 samples=[]
 frozen={}
 for key in sorted(done):
@@ -97,7 +107,7 @@ for key in sorted(done):
         index=service(d.lower(),r['目标'])
         if index:win[index]+=1
         elif norm(d) in names and norm(d)!=norm(item['name']):candidates[d]+=1
-    samples.append(dict(**item,reportSha256=folder.name,windows=[dict(id=k,count=v) for k,v in sorted(win.items())],links=[dict(name=k,count=v) for k,v in sorted(candidates.items())]))
+    samples.append(dict(**item,reportSha256=folder.name,windows=[dict(id=k,count=v) for k,v in sorted(win.items())],links=[dict(name=k,count=v,candidates=names[norm(k)]) for k,v in sorted(candidates.items())]))
 
 data=dict(version=2,ledgerSha256=sha(ledger),registry=sorted(catalog.values(),key=lambda v:(v['name'].lower(),v['sha256'])),services=services,samples=samples)
 if __name__=='__main__':
