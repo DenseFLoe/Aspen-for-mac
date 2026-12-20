@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第四阶段 · 组件圆盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8f2fc;background:#09131f;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+main{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(315px,31vw)}
+article{display:flex;flex-direction:column;padding:22px 24px;background:radial-gradient(ellipse at 42% 48%,#163044,#091421 72%)}
+aside{background:#0d1927;border-left:1px solid #273949;padding:20px;overflow:auto;scrollbar-color:#345069 transparent;scrollbar-width:thin}
+h1,h2,h3,p{margin:0;font-weight:400}h1{font-size:clamp(16px,2vw,22px);line-height:1.4;margin:5px 0}h2{font-size:16px}small,.hint{font-size:12px;color:#9fb6ca}
+em{color:#76ebd9;font-size:12px;font-style:normal}button,select{font:inherit;color:inherit;border:1px solid #35485c;background:#112336;border-radius:8px;padding:7px 10px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:#83efdd;border-color:#51bba9;background:#153a3b}
+select{width:100%;font-size:13px;text-overflow:ellipsis;margin:5px 0 10px}
+summary{cursor:pointer;color:#c6d8e9}details{border-top:1px solid #253846;padding:13px 0 0;margin:14px 0 0}
+p{margin:5px 0 10px;color:#c6d7e5;font-size:13px}b{font-weight:500;color:#edf6fe}
+#chart{width:100%;max-width:1050px;align-self:center;flex:1;display:grid;grid-template-columns:67% 16% 17%;align-items:center;padding:12px 0;min-height:425px}
+.ring{aspect-ratio:1;border-radius:50%;background:#1330477d;border:1.7px solid #43968f;box-shadow:inset 0 0 50px #287b8520;display:flex;gap:clamp(10px,2vh,28px);align-items:center;justify-content:center;flex-direction:column;min-width:0;width:min(100%,66vh);justify-self:end}
+.step{padding:8px 10px;width:79%;border:1px solid #335878;text-align:center;border-radius:10px;background:#102237;line-height:1.45;font-size:13px}
+.step strong{font-size:13px;font-weight:500;display:block;color:#98caff;margin-bottom:3px}
+.step span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.step.call{width:91%;border-color:#428e87}
+.step.call strong{color:#79e6d4}
+.step.bottom strong{color:#92e0bf}
+.path{margin:0 3px 0 -1px;position:relative;z-index:1;min-width:0}
+.wire{font-size:12px;color:#ffc072;text-align:center;position:relative;line-height:2.05;white-space:nowrap;border-bottom:2px solid currentColor}
+.wire:after{content:"";border:5px solid transparent;border-left:8px solid currentColor;position:absolute;right:-7px;bottom:-6px}
+.wire.ret{margin-top:32px;border-bottom:0;border-top:2px solid currentColor;color:#65dfc6}
+.wire.ret:after{border:5px solid transparent;border-right:8px solid currentColor;left:-7px;right:auto;top:-6px}
+.wire i{width:6px;height:6px;background:currentColor;border-radius:50%;position:absolute;bottom:-4px;left:0;animation:travel 2.7s linear infinite}
+.wire.ret i{top:-4px;animation-direction:reverse}
+@keyframes travel{to{left:94%}}@media(prefers-reduced-motion:reduce){.wire i{display:none}}
+#target{position:relative;align-self:center;min-width:0}
+#orb{display:block;margin:auto;border-radius:50%;width:clamp(35px,6vw,70px);aspect-ratio:1;background:radial-gradient(circle at 32% 24%,#fff8df,#a8cdff 18%,#608bd0 44%,#153754 80%,#6197be);box-shadow:0 0 30px #4f8fc830}
+#orb.win{background:radial-gradient(circle at 32% 24%,#fff8df,#ffd096 18%,#fa992b 46%,#823211 80%,#ffac41);box-shadow:0 0 30px #ff943829}
+#orb.unknown{background:none;border:2px dashed #9cacc2}
+#targetName{position:absolute;top:calc(100% + 10px);width:124%;left:-12%;display:block;text-align:center;font-size:13px;color:#ffc27e;line-height:1.45}
+#targetText{line-height:1.5;font-size:13px;padding:12px;border-left:2px solid #58ceb9;background:#0a1422}
+#targetText p{margin:3px 0}#tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#tools button{font-size:12px}
+code{font:12px/1.55 Consolas;color:#acccde}#proof{padding-top:10px}
+#foot{font-size:12px;color:#95b1ca;margin-top:6px}
+@media(min-width:901px){main{height:100dvh;min-height:610px}article{overflow:auto}}
+@media(max-width:900px){main{display:block}aside{border:0;border-top:1px solid #273949}#chart{max-width:720px;min-height:0}article{padding:18px} .ring{width:100%}}
+@media(max-width:640px){#chart{grid-template-columns:74% 12% 14%}.step{font-size:11px;padding:4px 6px}.step strong{font-size:11px}.ring{gap:6px}.step span{-webkit-line-clamp:1}.wire,#targetName{font-size:11px}.ring em{display:none}#targetName{width:150%;left:-40%}article,aside{padding:13px}.wire.ret{margin-top:18px}}
+</style>
+<main>
+<article>
+<header><em>第 4 阶段　/　自动初稿</em><h1 id="title"></h1><div id="stats" class="hint"></div></header>
+<div id="chart">
+ <div class="ring">
+ <em>本件内部</em>
+ <div class="step"><strong id="from">输入与来源</strong><span id="input"></span></div>
+ <div class="step call"><strong id="method"></strong><span id="purpose"></span></div>
+ <div class="step bottom"><strong>返回与影响</strong><span id="result"></span></div>
+ <em id="location"></em>
+ </div>
+ <div class="path"><div class="wire">调用<i></i></div><div class="wire ret" id="back">返回<i></i></div></div>
+ <div id="target"><span id="orb"></span><span id="targetName"></span></div>
+</div>
+<div id="targetText"></div>
+<div id="foot">圆盘每次显示一处静态调用。右侧可切换样例，摘要以原报告为准。</div>
+</article>
+<aside>
+<h2>选择调查片段</h2>
+<div id="tools"></div>
+<label>代表函数<select id="fn"></select></label>
+<label>调用位置<select id="call"></select></label>
+<section id="info" aria-live="polite"></section>
+<details open><summary>原报告关注的问题</summary><p id="summary"></p></details>
+<details><summary>关键行为与外部依赖</summary><p id="behavior"></p><p id="external"></p><div id="pending"></div></details>
+<details><summary>移植线索与待核对事项</summary><p id="advice"></p><p id="gaps"></p></details>
+<details><summary>身份与证据</summary><div id="proof"></div></details>
+</aside>
+</main>
+<script type="application/json" id="aspen-component">@@COMPONENT@@</script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id),data=JSON.parse(get('aspen-component').textContent),v=data.view;
+const set=(id,value)=>get(id).textContent=value||'此处未提取到内容，需核对原报告。';
+function node(tag,content){const el=document.createElement(tag);el.textContent=content;return el}
+function field(parent,key,val){parent.append(node('em',key),node('p',val||'待查'))}
+document.title=data.name+' · 第四阶段';
+set('title',v.title);set('stats',v.totalFunctions+' 个函数　·　'+v.calls+' 个调用点　·　'+v.services.length+' 组已匹配的 Windows 服务');
+for(const k of ['summary','behavior','external','gaps','advice'])set(k,v[k]);
+for(const l of data.links)field(get('pending'),l.name,l.count+' 处 · '+(l.sha256?'已登记目标指纹':'仅有名称，暂不连线'));
+for(const [k,t] of [['原件 SHA-256',data.sha256],['冻结成果指纹',data.reportSha256],['调查报告指纹',v.documentSha256]])field(get('proof'),k,t);
+const menu=get('fn'),calls=get('call');
+for(const [i,f] of v.functions.entries())menu.add(new Option(f.name+' · '+f.count+' 处',String(i)));
+let selected=null,points=[];
+const short=(s,n)=>s&&s.length>n?s.slice(0,n)+'…':s;
+function render(){
+ const a=points[+calls.value],f=selected?null:v.functions[+menu.value];
+ const system=v.services.find(w=>w.id===a?.service),info=get('info');
+ const desc=a?.task||f?.meaning||v.summary;
+ set('input',a?.inputs||f?.io||'待查');set('purpose',desc);
+ set('method',short(f?.name||a?.caller?.split(' ').pop()||'功能摘要',36));
+ set('result',a?.result||'未提取到单独的返回说明');set('location',a?.at||f?.at||'调查报告');
+ set('targetName',system?.name||short(a?.owner,22)||'目标待查');
+ get('orb').className=system?'win':(!a||a.owner==='未定'?'unknown':'');
+ get('back').hidden=!a||!a.result||/无返回|无栈返回|无返回值|不返回|无值返回|void/i.test(a.result);
+ get('chart').querySelector('.path').hidden=!a;
+ const text=get('targetText');text.replaceChildren();
+ if(system)field(text,'Mac 适配线索 · '+system.name,system.summary+' 此处是按服务类别给出的核对提示。');
+ else field(text,'功能摘要',short(f?.meaning||v.behavior||v.summary,185));
+ info.replaceChildren();
+ if(a){
+  field(info,'调用目标 · '+(a.confidence||'待核对'),a.owner+' → '+a.target);
+  field(info,'调用目的',a.task);field(info,'输入与来源',a.inputs);field(info,'返回与影响',a.result);
+  field(info,'原件证据',a.at+'　'+a.caller)
+ }else if(f){field(info,'函数作用',f.meaning);field(info,'输入输出及单位',f.io)}
+ else field(info,'待查','本件没有可展示的逐处调用。');
+}
+function switchGroup(service){
+ selected=service;
+ for(const b of get('tools').children)b.setAttribute('aria-pressed',String(b.dataset.id===(service?.id||'')));
+ menu.disabled=!!service||!v.functions.length;
+ points=(service||v.functions[+menu.value])?.samples||[];
+ calls.replaceChildren();calls.disabled=!points.length;
+ for(const [i,a] of points.entries())calls.add(new Option(a.at+' · '+a.target,String(i)));
+ if(!points.length)calls.add(new Option('无调用样例',''));
+ render()
+}
+for(const s of [null,...v.services]){
+ const b=node('button',s?s.name+' · '+s.count:'代表函数');b.dataset.id=s?.id||'';b.onclick=()=>switchGroup(s);get('tools').append(b)
+}
+menu.onchange=()=>switchGroup(null);calls.onchange=render;
+switchGroup(v.services[0]||null);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&parent!==window)parent.postMessage('aspen-close','*')})
+</script>
+</html>
