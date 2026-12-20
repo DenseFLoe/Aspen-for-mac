@@ -60,10 +60,26 @@ code{font:12px/1.55 Consolas;color:#acccde}#proof{padding-top:10px}
 @media(min-width:901px){main{height:100dvh;min-height:610px}article{overflow:auto}}
 @media(max-width:900px){main{display:block}aside{border:0;border-top:1px solid #273949}#chart{max-width:720px}article{padding:18px}}
 @media(max-width:640px){article,aside{padding:13px}}
+#boundary,#peers,#tools,#quick{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}
+#boundary:empty,#quick:empty{display:none}
+#boundary button,#peers button,#quick button{font-size:13px;padding:5px 10px}
+#peers button{border-style:dashed;color:#a9d9ff}
+#peers button[aria-pressed=true]{border-color:#8ec5ff;background:#19324d;color:#e2f0ff}
+#quick button{font-size:12px}
+#direction{font-size:13px;color:#9cd4ff;margin:0 0 6px}
+#chart.pending #callPath,#chart.pending #returnPath{stroke-dasharray:6 4}
+#chart.pending #orb{background:#13293d;border:2px dashed #98c8ef;box-shadow:none}
+#chart.pending #orb:after{content:"?";display:grid;place-items:center;height:100%;font-size:clamp(14px,3cqw,26px);color:#a7d3ff}
+#chart.pending #targetName{color:#abd6ff}
+#incoming{font-size:12px;color:#a7bed2;margin-bottom:10px}
+#others summary{font-size:13px}
+aside h2{margin-top:10px;font-size:14px}
+#peers:empty{margin:0}
+#targetText{margin-top:auto}
 </style>
 <main>
 <article>
-<header><em>第 4 阶段　/　自动初稿</em><h1 id="title"></h1><div id="stats" class="hint"></div></header>
+<header><em>第 4 阶段　/　自动初稿</em><h1 id="title"></h1><div id="stats" class="hint"></div><div id="boundary"></div></header>
 <div id="chart" role="group" aria-label="当前调用的输入、调用方向和处理结果">
  <div class="ring">
  <em>组件内部</em>
@@ -92,12 +108,16 @@ code{font:12px/1.55 Consolas;color:#acccde}#proof{padding-top:10px}
 <div id="foot"></div>
 </article>
 <aside>
-<h2>选择调用场景</h2>
-<div id="tools"></div>
+<div id="incoming"></div>
+<h2 id="peerTitle"></h2><div id="peers"></div>
+<h2>Windows 和系统框架</h2><div id="tools"></div>
+<h2 id="sceneTitle">选择交互</h2><div id="quick"></div>
 <label id="functionPicker">代表函数<select id="fn"></select></label>
 <label>调用位置<select id="call"></select></label>
-<section id="info" aria-live="polite"></section>
-<details open><summary>原报告关注的问题</summary><p id="summary"></p></details>
+<div id="direction"></div><section id="info" aria-live="polite"></section>
+<details id="others"><summary id="otherTitle"></summary><p>这些接口已记录，尚未分到服务球或组件球。</p></details>
+<div id="inside"></div>
+<details><summary>原报告关注的问题</summary><p id="summary"></p></details>
 <details><summary>关键行为与外部依赖</summary><p id="behavior"></p><p id="external"></p><div id="pending"></div></details>
 <details><summary>移植线索与待核对事项</summary><p id="advice"></p><p id="gaps"></p></details>
 <details><summary>身份与证据</summary><div id="proof"></div></details>
@@ -111,10 +131,39 @@ const set=(id,value)=>get(id).textContent=value||'此处未提取到内容，需
 function node(tag,content){const el=document.createElement(tag);el.textContent=content;return el}
 function field(parent,key,val){parent.append(node('em',key),node('p',val||'待查'))}
 document.title=data.name+' · 第四阶段';
-set('title',v.title);set('stats',v.totalFunctions+' 个函数　·　'+v.calls+' 个调用点　·　'+v.services.length+' 组已匹配的 Windows 服务');
+set('title',v.title);set('stats',v.externalCount+' 处外部调用　·　'+v.peers.length+' 组组件　·　'+v.services.length+' 组系统服务　·　静态位置数，不代表运行次数');
 for(const k of ['summary','behavior','external','gaps','advice'])set(k,v[k]);
 for(const l of data.links)field(get('pending'),l.name,l.count+' 处 · '+(l.sha256?'已登记目标指纹':'仅有名称，暂不连线'));
 for(const [k,t] of [['原件 SHA-256',data.sha256],['冻结成果指纹',data.reportSha256],['调查报告指纹',v.documentSha256]])field(get('proof'),k,t);
+const peers=v.peers||[],remaining=v.remaining||[];
+const ctx=JSON.parse(get('aspen-neighbours')?.textContent||'null');
+const countOther=remaining.reduce((n,r)=>n+r.count,0);
+const incoming=ctx?.incoming||[];
+set('incoming',!ctx?'独立页面未接入总图，无法核对调用方。':
+ incoming.length?'谁调用我　'+incoming.map(r=>r.name+' · '+r.count+' 处（'+r.sha256.slice(0,10)+'…）').join('，'):'当前总图未确认有其他组件调用我。');
+if(ctx?.pending.length)get('incoming').append(node('div','仅名称相符，待核对　'+ctx.pending.map(r=>r.name).join('、')));
+set('peerTitle','调用其他组件 · '+peers.length+' 组');
+if(!peers.length)get('peers').append(node('small','未识别到名册中的调用目标。'));
+set('otherTitle','其他外部接口 · '+countOther+' 处');
+for(const r of remaining){
+ const d=node('details','');d.append(node('summary',r.name+' · '+r.count+' 处'));
+ if(r.targets)for(const [name,n] of r.targets)d.append(node('p',name+' × '+n));
+ else d.append(node('p','公开版仅列声明方和数量。'));
+ get('others').append(d)
+}
+get('others').hidden=!remaining.length;
+const groups=[...peers,...v.services];
+function identity(group){
+ const i=peers.indexOf(group);
+ if(i<0)return '';
+ const link=data.links[i];
+ if(!link.sha256)return (link.candidates>1?link.candidates+' 个同名版本，':'')+'目标指纹待确认';
+ return ctx?.outgoing.includes(link.sha256)?'已连接 '+link.sha256.slice(0,10)+'…':'已知指纹，等待目标接入'
+}
+function isPending(group){
+ const i=peers.indexOf(group);
+ return i>=0&&!ctx?.outgoing.includes(data.links[i].sha256)
+}
 const menu=get('fn'),calls=get('call');
 for(const [i,f] of v.functions.entries())menu.add(new Option(f.name+' · '+f.count+' 处',String(i)));
 let selected=null,points=[];
@@ -160,13 +209,21 @@ for(const id of ['chart','sourceStep','callStep','resultStep','orb'])observer.ob
 function flowMode(a){
  if(!a)return 'none';
  if(a.internal)return 'internal';
- if(!a.result||/未知|不明|待查|未确定|不返回|不再返回/.test(a.result))return 'unknown';
+ if(a.flow)return a.flow;
+ if(!a.result)return 'unknown';
  if(a.noValue||/无返回|无栈返回|无值返回|\bvoid\b/i.test(a.result))return 'effect';
- return 'return'
+ return 'unknown'
 }
 function render(){
  const a=points[+calls.value],f=selected?null:v.functions[+menu.value];
  const system=v.services.find(w=>w.id===a?.service),info=get('info');
+ const peer=peers.find(g=>g.samples.some(p=>p.at===a?.at));
+ const pending=peer&&isPending(peer);
+ chart.classList.toggle('pending',!!pending);
+ const name=peer?.name||system?.name||a?.owner;
+ set('direction',a?.internal?'本件内部':a?data.name+' → '+name+(peer?'　·　'+identity(peer):''):'调用方待核对');
+ set('sceneTitle',selected?selected.name+' · '+points.length+' / '+selected.count+' 处可查看':'内部函数');
+ for(const id of ['quick','boundary'])for(const b of get(id).children)b.setAttribute('aria-pressed',String(b.dataset.at===a?.at));
  const desc=a?.task||f?.meaning||v.summary;
  set('input',a?.inputs||f?.io||'待查');set('purpose',desc);
  set('method',short(f?.name||a?.caller?.split(' ').pop()||'功能摘要',36));
@@ -178,10 +235,11 @@ function render(){
  get('target').hidden=mode==='none'||mode==='internal';
  chart.classList.toggle('local',get('target').hidden);
  set('outcome',a?.outcome||({effect:'状态变化 · 无返回值',internal:'内部处理结果',unknown:'影响待核对',none:'待核对'})[mode]||'收到结果后');
- set('foot',({effect:'此处只更新状态，没有返回值。绿色箭头表示组件内的变化。',internal:'这是组件内部调用，不经过外部服务。',unknown:'返回情况尚未确认，只显示调用方向。',none:'此处缺少调用记录。'})[mode]||'橙色箭头指向被调用方，绿色箭头指向接收结果的步骤。');
+ set('foot',pending?'虚线表示已查到接口调用，目标组件版本尚未接入或未确认。':({effect:'此处只更新状态，没有返回值。绿色箭头表示组件内的变化。',internal:'这是组件内部调用，不经过外部服务。',unknown:'返回情况尚未确认，只显示调用方向。',none:'此处缺少调用记录。'})[mode]||'橙色箭头指向被调用方，绿色箭头指向接收结果的步骤。');
  connect();
  const text=get('targetText');text.replaceChildren();
- if(system)field(text,'Mac 适配线索 · '+system.name,a.adapt||system.summary);
+ if(peer)field(text,'Mac 适配线索 · '+peer.name,a.adapt||'核对目标版本、接口参数、返回值与写回行为。');
+ else if(system)field(text,'Mac 适配线索 · '+system.name,a.adapt||system.summary);
  else field(text,'功能摘要',short(f?.meaning||v.behavior||v.summary,185));
  info.replaceChildren();
  if(a){
@@ -191,22 +249,42 @@ function render(){
  }else if(f){field(info,'函数作用',f.meaning);field(info,'输入输出及单位',f.io)}
  else field(info,'待查','本件没有可展示的逐处调用。');
 }
-function switchGroup(service){
+const controls=[];
+function switchGroup(service,at){
  selected=service;
- for(const b of get('tools').children)b.setAttribute('aria-pressed',String(b.dataset.id===(service?.id||'')));
+ for(const [b,group] of controls)b.setAttribute('aria-pressed',String(group===service));
  menu.disabled=!!service||!v.functions.length;
- get('functionPicker').hidden=!!service;
+ get('functionPicker').hidden=!!service||!v.functions.length;
  points=(service||v.functions[+menu.value])?.samples||[];
  calls.replaceChildren();calls.disabled=!points.length;
- for(const [i,a] of points.entries())calls.add(new Option(a.at+' · '+a.target,String(i)));
+ get('quick').replaceChildren();
+ for(const [i,a] of points.entries()){
+  calls.add(new Option(a.at+' · '+a.target,String(i)));
+  if(a.adapt&&points.length>1){
+   const b=node('button',a.caller);b.dataset.at=a.at;
+   b.onclick=()=>{calls.value=String(i);render()};get('quick').append(b)
+  }
+ }
  if(!points.length)calls.add(new Option('无调用样例',''));
+ if(at)calls.value=String(points.findIndex(p=>p.at===at));
  render()
 }
-for(const s of [null,...v.services]){
- const b=node('button',s?s.name+' · '+s.count:'代表函数');b.dataset.id=s?.id||'';b.onclick=()=>switchGroup(s);get('tools').append(b)
+for(const g of groups){
+ const i=peers.indexOf(g),b=node('button',g.name+' · '+g.count+(i<0?'':' 处 · '+identity(g)));
+ if(i>=0&&!isPending(g))b.style.borderStyle='solid';
+ b.onclick=()=>switchGroup(g);controls.push([b,g]);get(i<0?'tools':'peers').append(b)
+}
+if(v.functions.length){
+ const b=node('button','查看内部函数');b.onclick=()=>switchGroup(null);
+ controls.push([b,null]);get('inside').append(b)
+}
+for(const x of v.boundary||[]){
+ const g=groups.find(group=>group.samples.some(a=>a.at===x.at));
+ if(!g)continue;
+ const b=node('button',x.label);b.dataset.at=x.at;b.onclick=()=>switchGroup(g,x.at);get('boundary').append(b)
 }
 menu.onchange=()=>switchGroup(null);calls.onchange=render;
-switchGroup(v.services[0]||null);
+switchGroup(groups[0]||null);
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&parent!==window)parent.postMessage('aspen-close','*')})
 </script>
 </html>

@@ -7,6 +7,7 @@ import io
 import json
 import pathlib
 import re
+from 交互 import classify,boundary
 
 Path=pathlib.Path
 TOOLS=Path(__file__).resolve().parent
@@ -58,7 +59,12 @@ def report_view(base,folder,manifest,service,services):
     text=raw.decode('utf-8-sig')
     functions=read_table(folder,manifest,'作答/函数调查.csv')
     calls=read_table(folder,manifest,'底表/调用点.csv')
-    answers={a['行键']:a for a in read_table(folder,manifest,'作答/调用调查.csv')}
+    answer_rows=read_table(folder,manifest,'作答/调用调查.csv')
+    answers={a['行键']:a for a in answer_rows}
+    must(len(answers)==len(answer_rows),'调用调查出现重复行键')
+    rows=read_table(folder,manifest,'底表/外部调用.csv')
+    by_service,peers,remaining=classify(base,service,rows,calls,answers)
+    indexed={a['at']:a for group in [*by_service.values(),*(p['samples'] for p in peers)] for a in group}
     counts=collections.Counter()
     examples=collections.defaultdict(list)
     internal=collections.Counter()
@@ -73,13 +79,15 @@ def report_view(base,folder,manifest,service,services):
         sid=service(c['声明方'].lower(),c['目标']) if c['归属']=='外部' else None
         if sid:
             windows[k]+=1
-        for group in ([sid,k] if sid else [k]):
-            if len(examples[group])>=3:
-                continue
-            a=answers.get(c['行键'],{})
-            examples[group].append(dict(at=c['行键'],caller=clip(k,120),service=sid,internal=c['归属']=='内部',target=clip(c['目标'],95),owner=clip(c['声明方'],90),
-                task=clip(a.get('调用目的',''),145),inputs=clip(a.get('输入与来源',''),145),
-                result=clip(a.get('返回及影响',''),145),confidence=a.get('置信','')))
+        if len(examples[k])>=3:continue
+        at=c['行键']
+        if at in indexed:
+            examples[k].append(indexed[at])
+            continue
+        a=answers.get(at,{})
+        examples[k].append(dict(at=at,caller=clip(k,120),service=sid,internal=c['归属']=='内部',target=c['目标'],owner=c['声明方'],
+            task=clip(a.get('调用目的',''),145),inputs=clip(a.get('输入与来源',''),145),
+            result=clip(a.get('返回及影响',''),145),confidence=a.get('置信','')))
     def function_info(f):
         k=f['函数键']
         return dict(name=clip(f['函数名'],110),at=f['入口行'],meaning=clip(f['作用'],300),
@@ -96,12 +104,13 @@ def report_view(base,folder,manifest,service,services):
         if len(selected)>=6:break
         if f not in selected:selected.append(f)
     groups=[dict(name=services[w['id']][1],count=w['count'],summary=services[w['id']][2],
-                 id=w['id'],samples=examples[w['id']]) for w in base['windows']]
+                 id=w['id'],samples=by_service[w['id']]) for w in base['windows']]
     return dict(kind='investigation/v1',draft=True,title=base['name'],
         summary=section(text,'问题与初始') or section(text,'自身行为') or '请核对原报告中的功能说明。',
         behavior=section(text,'自身行为',500),external=section(text,'调用方',400),
         gaps=section(text,'待查',400),advice=section(text,'处理建议',400),
-        totalFunctions=len(functions),calls=len(calls),roles=dict(roles),
+        totalFunctions=len(functions),calls=len(calls),roles=dict(roles),boundary=boundary(base),
+        externalCount=len(rows),peers=peers,remaining=remaining,
         functions=[function_info(f) for f in selected],services=groups,
         documentSha256=digest(raw))
 
@@ -132,6 +141,21 @@ def check_component(c,catalog,samples,services):
         must(token not in seen,'目标重复')
         seen.add(token)
         count(a)
+    v=c['view']
+    if 'peers' in v:
+        original=samples[h]
+        must(c['windows']==original['windows'],'服务统计与冻结外部调用不符')
+        def signature(items):return [(x['name'],x['count']) for x in items]
+        must(signature(c['links'])==signature(original['links'])==signature(v['peers']),'组件调用与调查不符')
+        must([(x['id'],x['count']) for x in v['services']]==[(x['id'],x['count']) for x in c['windows']],'服务组不一致')
+        seen=set()
+        for g in v['peers']+v['services']:
+            must(g['count']==len(g['samples']),'本地交互明细缺失')
+            for a in g['samples']:
+                must(a['at'] not in seen,'交互行键重复')
+                seen.add(a['at'])
+                must(a['service']==g.get('id') and (a['service'] or a['owner']==g['name']),'明细归属错误')
+        must(len(seen)+sum(x['count'] for x in v['remaining'])==v['externalCount'],'外部调用总数不一致')
 
 def load_page(path,catalog,samples,services):
     raw=path.read_bytes()
@@ -179,10 +203,20 @@ def main(home,data,frozen,service):
     pack.add_argument('--更新',action='store_true')
     sub.add_parser('重建')
     sub.add_parser('列表')
+    sub.add_parser('核对交互',help='只读核对当前全部第四阶段冻结调查，不生成文件')
     args=parser.parse_args()
     catalog={v['sha256']:v for v in data['registry']}
     samples={v['sha256']:v for v in data['samples']}
     services={v[0]:v for v in data['services']}
+    if args.cmd=='核对交互':
+        totals=collections.Counter()
+        for key,sample in samples.items():
+            v=report_view(sample,*frozen[key],service,services)
+            check_component(dict(sample,view=v),catalog,samples,services)
+            totals.update(组件数=1,外部调用=v['externalCount'],服务=sum(x['count'] for x in v['services']),
+                          组件目标=sum(x['count'] for x in v['peers']),其他=sum(x['count'] for x in v['remaining']))
+        print(dict(totals))
+        return
     lock=home/'接入清单.json'
     entries=json.loads(lock.read_text('utf-8-sig')) if lock.exists() else {}
     def load(p):
