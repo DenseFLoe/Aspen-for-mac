@@ -94,6 +94,27 @@ def classify(base,service,rows,calls,answers):
         group.sort(key=lambda x:'adapt' not in x)
     return win,[dict(**l,samples=peers[l['name']]) for l in base['links']],rest
 
+def overview(base):
+    """确有依据的业务步骤按冻结版本编排。其他组件由模板按交互分组，不推断执行顺序。"""
+    if (base['sha256'],base['reportSha256'])!=(CONVERTER,REPORT):return []
+    examples=converter_examples()
+    def link(n,label,reply='',file='',direction=''):
+        at=f'A001-{n:06d}'
+        check(not reply or examples[at]['flow']=='return','返回线缺少依据 '+at)
+        return dict(at=at,label=label,reply=reply,file=file,direction=direction)
+    return [
+        dict(title='准备辅助库',note='查询位置并请求加载',left=link(6664,'查安装配置','安装目录'),
+             right=link(6714,'加载 attpsr.dll','句柄未检查')),
+        dict(title='选择源文件',note='确定后才读取路径',left=link(6782,'显示选择窗口','确定或取消'),
+             right=link(271,'设置启动界面')),
+        dict(title='读取模型',note='检查版本和模型数据',left=link(8592,'源模型',file='.bspf',direction='input'),
+             right=link(8602,'读取首行','文本或空值'),after='next'),
+        dict(title='转换模型数据',note='按条件查询填料信息',left=link(58516,'按代码查询','状态与写回参数'),
+             right=link(12212,'切换等待指针'),after='next'),
+        dict(title='写出备份',note='按段写入目标文件',left=link(19816,'备份文件',file='.bkp',direction='output'),
+             right=link(19816,'写入文件内容'),after='next'),
+        dict(title='打开结果（可选）',note='实际接收程序待确认',right=link(7642,'按文件关联打开','返回值未使用'),after='optional')]
+
 def boundary(base):
     if (base['sha256'],base['reportSha256'])!=(CONVERTER,REPORT):return []
     return [dict(label='读入 .bspf 模型',at='A001-008592'),dict(label='写出 .bkp 备份',at='A001-019816'),
