@@ -19,12 +19,12 @@ function closeDrawer(){$('drawer').hidden=true}
 function note(text){clearTimeout(noticeTimer);$('notice').textContent=text;$('notice').hidden=false;noticeTimer=setTimeout(()=>$('notice').hidden=true,4500)}
 const stage=Universe($('sky'),{
  colors,names,blur:closeDrawer,
- click(h){if(h.s)openSphere(h.s);else listEdges(h.records)},
+ click(h){if(h.s)openSphere(h.s);else listEdges(h.records,h.b?h.a.s.file+' 与 '+h.b.s.file:'悬空接点')},
  state(z,s,p){$('zoom').textContent=z+'%';$('rotate').setAttribute('aria-pressed',s);$('pan').setAttribute('aria-pressed',p)},
  tip(h,x,y){
   const t=$('tip');t.hidden=!h;if(!h)return;
-  t.textContent=h.s?[h.s.file,h.s.name,h.s.placeholder?'仅有清单，等待球包':h.s.workers.length+' 位工作者 · '+h.s.ports.length+' 根外线'].filter(Boolean).join('\n'):
-    edgeTitle(h.records[0])+'\n'+names[h.type]+' · '+h.records.length+' 根外线 · 点击查看';
+  t.textContent=h.s?[h.s.file,h.s.name,h.s.placeholder?'仅有清单，等待球包':h.s.workers.length+' 位工作者 · '+h.edges.length+' 个接点 · '+lookup.get(h.s.id).length+' 条记录'].filter(Boolean).join('\n'):
+    (h.reverse?h.a.s.file+' ↔ '+h.b.s.file:edgeTitle(h.records[0]))+'\n'+names[h.type]+' · '+h.records.length+' 条记录'+(h.reverse?' · 正向 '+h.forward+' / 反向 '+h.reverse:'')+' · 点击查看';
   t.style.left=Math.max(5,Math.min(innerWidth-t.offsetWidth-8,x+14))+'px';
   t.style.top=Math.max(5,Math.min(innerHeight-t.offsetHeight-8,y+17))+'px'
  }
@@ -38,13 +38,26 @@ function enter(){
  closeDrawer();$('empty').hidden=!!balls.length;
  $('count').textContent=list.length.toLocaleString('en-US')+' 个组件';
  $('stats').replaceChildren();
+ const groups=Spheres.connections(list,result);
+ btn($('stats'),groups.length+' 组连线',()=>groupList(groups)).style.setProperty('--tone','#83f2e1');
  for(let key in names){
    let rows=stats[key]||[];
    if(!rows.length)continue;
    const b=btn($('stats'),names[key]+' '+rows.length,()=>listEdges(rows,names[key]));
    b.style.setProperty('--tone',colors[key])
  }
- stage.load(list,result)
+ stage.load(list,groups)
+}
+function groupList(groups){
+ show('组件连线 · '+groups.length+' 组');
+ el(panel,'p','两个组件之间只画一根线。悬空接点按目标组件分组，组件未知时保留工作者名称。');
+ pageRows(panel,groups,(row,g)=>{
+   const a=byId.get(g.source),b=byId.get(g.target);
+   let label=b?a.file+(g.reverse?' ↔ ':' → ')+b.file:edgeTitle(g.records[0]);
+   let entry=btn(row,'',()=>listEdges(g.records,label));
+   el(entry,'strong',label);el(entry,'small',g.records.length+' 条记录 · '+(g.reverse?'正向 '+g.forward+' · 反向 '+g.reverse:names[g.type]));
+   btn(row,'查看球体',()=>openSphere(a))
+ })
 }
 function pageRows(parent,rows,render){
  let i=0;
@@ -116,7 +129,7 @@ function edge(r){
 }
 function info(s){
  show(s.file);
- el(panel,'p',[s.name,s.placeholder?'清单占位，尚无调查内容':s.workers.length+' 位工作者 · '+s.links.length+' 条内线 · '+s.ports.length+' 条外线'].filter(Boolean).join('\n'));
+ el(panel,'p',[s.name,s.placeholder?'清单占位，尚无调查内容':s.workers.length+' 位工作者 · '+s.links.length+' 条内线 · '+lookup.get(s.id).length+' 条外部记录'].filter(Boolean).join('\n'));
  if(!s.placeholder)btn(panel,'打开组件透视',()=>openSphere(s),'solid');
  btn(panel,'在空间中定位',()=>{stage.locate(s.id);closeDrawer()});
  btn(panel,'导出这个球',()=>download(s,s.file+'.json'));
@@ -134,11 +147,8 @@ function openSphere(s){
 }
 window.addEventListener('message',e=>{
  if(e.source!==$('sphere').contentWindow||!viewing||e.data?.type!=='sphere-ready')return;
- let ports=viewing.ports.map(p=>({...p}));
- for(let r of lookup.get(viewing.id))if(r.source===viewing.id){
-   ports[r.index].status=r.status;ports[r.index].resolvedFile=byId.get(r.target)?.file||''
- }
- e.source.postMessage({type:'show-sphere',sphere:{...viewing,ports}},'*')
+ const sphere=Spheres.perspective(viewing,lookup.get(viewing.id),byId);
+ e.source.postMessage({type:'show-sphere',sphere},'*')
 });
 function back(){viewing=null;$('viewer').hidden=true;$('sphere').src='about:blank';stage.pause(false)}
 $('inspect').onclick=()=>{let s=viewing;back();info(s)};
@@ -183,7 +193,7 @@ $('more').onclick=()=>{
  btn(panel,'导出接线报告 · JSON',()=>download({schema:'connections/1',space:'components',connections:records.map(r=>({...r,fromFile:byId.get(r.source).file,toFile:byId.get(r.target)?.file||'',port:byId.get(r.source).ports[r.index]}))},'接线报告.json'));
  el(panel,'h3','如何读图');
  el(panel,'p','实线代表身份吻合，紫色虚线代表名称候选。箭头从调用方指向目标。悬空端点保留待区分、待接入和缺口。');
- el(panel,'p','同一目标模块和状态的悬空外线分组展示，每个球最多显示 9 组。橙色是缺口，蓝色是待接入。缩远后只显示部分连线，使用搜索定位可突出相关连线。接线表保留完整记录。');
+ el(panel,'p','两个组件共享一根主线，双向调用显示两个箭头。每个对端共用一个球壳接点，点开可查全部记录。橙色是缺口，蓝色是待接入。使用搜索定位可突出相关连线。接线表保留完整记录。');
  el(panel,'p','拖动旋转，Shift 加拖动平移，滚轮缩放。按 / 搜索，按 Esc 返回。');
 };
 $('close').onclick=closeDrawer;$('audit').onclick=()=>listEdges();

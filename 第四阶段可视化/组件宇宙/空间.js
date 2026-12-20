@@ -75,7 +75,7 @@ function texture(){
    if(n>200){t=(i%4)*PI/2+r*4.8+.24*sin(i*87.4)+.26*cos(i*21.3);z*=.23;}
    return [r*cos(t),r*sin(t),z]
  }
- function load(spheres,matches){
+ function load(spheres,connections){
    ix.clear();hover=null;
    let n=spheres.length;
    nodes=spheres.map((s,i)=>{
@@ -83,25 +83,17 @@ function texture(){
     ix.set(s.id,node);return node
    });
    // 同一对组件的多条触手聚合显示，详情保留每个方向和每一项依据。
-   let groups=new Map();
-   for(let r of matches){
-    let a=ix.get(r.source),b=ix.get(r.target),p=a.s.ports[r.index];
-    let key=a.i+'/'+(b?b.i:'?')+'/'+r.status+'/'+(b?'':p.module||p.symbol||'未知');
-    if(!groups.has(key)){
-     let line={a,b,type:r.status,records:[],i:groups.size};
-     groups.set(key,line);a.edges.push(line);if(b)b.edges.push(line)
-    }
-    groups.get(key).records.push(r)
-   }
-   edges=[];
+   edges=connections.map((group,i)=>{
+     const a=ix.get(group.source),b=ix.get(group.target);
+     const line={...group,a,b,i};
+     a.edges.push(line);if(b)b.edges.push(line);
+     return line
+   });
    for(let a of nodes){
-     const pending=a.edges.filter(e=>!e.b).sort((a,b)=>b.records.length-a.records.length);
-     const first=new Map();
-     for(let e of pending)if(!first.has(e.type))first.set(e.type,e);
-     let visible=[...new Set([...first.values(),...pending])].slice(0,9);
-     visible.forEach((e,i)=>{e.slot=i;e.total=visible.length});
+     const pending=a.edges.filter(e=>!e.b);
+     pending.forEach((e,i)=>{e.slot=i;e.total=pending.length});
    }
-   edges=[...groups.values()].filter(e=>e.b||e.total);home()
+   home()
  }
  function home(){
    yaw=pitch=px=py=0;scale=1;focus=null;spin=pan=false;dirty=true;state()
@@ -154,15 +146,15 @@ function texture(){
    const compact=n>200,marks=[];
    for(let e of edges){
      let {a,b,type}=e,hot=hover===e||lit&&(lit===a||lit===b);
-     if(!a.in&&!b?.in||compact&&!hot&&e.i%max(1,Math.ceil(edges.length/850))!==0)continue;
+     if(!a.in&&!b?.in)continue;
      const col=colors[type];
      let x=b?.x,y=b?.y;
      if(!b){
        // 各端点采用不同的纵深。下方预留组件名区域。
-       const t=-.1+3.65*(e.slot+.32)/(e.total-.36)+PI+.16*sin(yaw);
+       const t=1.5*PI+4.25*((e.slot+.5)/e.total-.5)+.16*sin(yaw);
        let vx=cos(t),vy=sin(t),vz=.5*sin(t*3+e.i);
        const tx=vx*cs+vz*ss,ty=vy*cp-(vz*cs-vx*ss)*sp;
-       const f=a.r*(1.72+.47*((e.i*7)%13)/13)/max(.72,hypot(tx,ty));
+       const f=max(a.r+5,a.r*(1.74+.43*((e.i*7)%13)/13))/max(.001,hypot(tx,ty));
        x=a.x+tx*f;y=a.y+ty*f
      }
      let dx=x-a.x,dy=y-a.y,L=hypot(dx,dy);
@@ -178,13 +170,14 @@ function texture(){
      g.globalAlpha=alpha;
      if(!b){glow(g,x,y,7,col,.46);circle(g,x,y,hot?4:3,'#081225',col,1.35);}
      if(!b&&hot&&hover===e)marks.push({x,y,col,type});
-     if(b){
-      let f=.64,xx=mix(u,x,f),yy=mix(v,y,f);
+     if(b)for(let dir of e.reverse?[1,-1]:[1]){
+      let f=dir>0?.68:.32,xx=mix(u,x,f),yy=mix(v,y,f);
+      dx*=dir;dy*=dir;
       g.fillStyle=col;g.beginPath();g.moveTo(xx+4*dx,yy+4*dy);
       g.lineTo(xx-4*dx+3*dy,yy-4*dy-3*dx);g.lineTo(xx-4*dx-3*dy,yy-4*dy+3*dx);g.fill()
      }
-     if(b&&n<55&&!hidden){
-       let f=(time*.00021+e.i*.23)%1,xx=mix(u,x,f),yy=mix(v,y,f);
+     if(b&&n<55&&!hidden)for(let dir of e.reverse?[1,-1]:[1]){
+       let f=(time*.00021+e.i*.23)%1;if(dir<0)f=1-f;let xx=mix(u,x,f),yy=mix(v,y,f);
        glow(g,xx,yy,9,col);circle(g,xx,yy,1.6,'#e5ffff')
      }
    }
