@@ -11,6 +11,8 @@
 | DSH 或 Claude Code 主控 | [子智能体调度](<DSH 操作流程.md>) |
 | 用户明确指定 2B 工作 | [DSH 2B 独立入口](<DSH 操作流程2b.md>) |
 | 逐件执行、独立复核、验收归档 | 按本线任务卡读取角色章节和适用判据。[2A 角色章节](docs/project-operating-rules.md#逐件派工与交接) |
+| 第 4 阶段 Win 高级源码包 | [工作流](高级源码制作材料/高级源码工作流.md) · [阶段验收标准](高级源码制作材料/第四阶段验收标准.md)。静态和形式验收通过后直接选件 |
+| 第 5 至 7 阶段 | [Windows 重建、Mac 适配及实机验收](docs/development-requirements.md#实施顺序) |
 | DSH 工具 Issue | [工具 Issue 派工](docs/dsh-tool-issue-workflow.md) |
 
 2B 任务从独立入口及本线任务卡获取领卡命令、角色章节、工具 Issue、验收归档及发布指引。本页原有流程直链用于 2A。
