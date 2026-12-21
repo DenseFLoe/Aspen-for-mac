@@ -405,7 +405,6 @@ def card(root, dispatch, args):
                       "line": line, "round": table.get("round"), "attempt": base.name, "name": name,
                       "original_identity": identity, "original": str(args.original) if args.original else None,
                       "baseline": baseline, "routing": routing, "static_status": row["status"],
-                      "investigation_status": row.get("investigation_status"),
                       "settings": settings, "reports": reports.as_posix(), "packages": packages.as_posix()}
             with dispatch_locks(root, dispatch):
                 before = dispatch.read_bytes()
@@ -421,9 +420,13 @@ def card(root, dispatch, args):
                 picker.replace_2a_file(dispatch, before, json_bytes(latest), label="派工表")
             load_card(root, dispatch, read_round(dispatch), now)
         history = history_for(root, sha, line)
+        # 旧卡按原文核验指纹，展示时仅使用现行任务卡字段。
+        fields = ("schema", "sha256", "dispatch", "line", "round", "attempt", "name", "original_identity",
+                  "original", "baseline", "routing", "static_status", "settings", "reports", "packages")
+        details = {key: frozen[key] for key in fields if key in frozen}
         return {"state": "ready", "card": ref.as_posix(), "gap": row.get("gap"), "workdir": row["workdir"],
                 "assignment": "接续" if row.get("high_level_rework") or history else "首次派工",
-                "history": history, "rework": row.get("high_level_rework"), **frozen}
+                "history": history, "rework": row.get("high_level_rework"), **details}
     except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile) as error:
         if isinstance(error, ArchiveChoice):
             return {"state": "blocked", "sha256": sha, "dispatch": dispatch_reference(root, dispatch),
@@ -747,8 +750,7 @@ def main(argv=None):
             result = handler(root, dispatch) if action == "audit" else handler(root, dispatch, args)
         if action == "card" and args.brief and result["state"] == "ready":
             result = {key: result[key] for key in ("state", "dispatch", "line", "sha256", "name", "card", "workdir", "baseline",
-                                                    "assignment", "gap", "rework", "history", "routing", "static_status",
-                                                    "investigation_status") if key in result}
+                                                    "assignment", "gap", "rework", "history", "routing", "static_status") if key in result}
             result["history"] = result["history"][-3:]
     except (OSError, ValueError, KeyError, TypeError, csv.Error, zipfile.BadZipFile) as error:
         parser.error(str(error))

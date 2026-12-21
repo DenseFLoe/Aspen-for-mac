@@ -99,7 +99,7 @@ def register(args):
             raise ValueError("派工表写入后回读不一致，请核对后再继续")
     return {"dispatch": str(path), "line": line, "items": [{"sha256": item["sha256"], "name": item["name"],
             "locations": item["locations"],
-            "static_status": item["status"], "investigation_status": item["investigation_status"],
+            "static_status": item["status"],
             "routing": "领卡核原件格式和基准"} for item in items]}
 
 
