@@ -1,5 +1,7 @@
 # Aspen V15 源码研究
 
+[七阶段开发总纲](docs/development-requirements.md) · [第四阶段 Win 高级源码包制作与验收](高级源码制作材料/高级源码工作流.md)
+
 [安装与迁移清单](docs/installed-baseline.md) · [2A 开发主账](工程台账/current/2A-需要逆向.csv) · [2B 许可证归档](工程台账/current/2B-许可证相关.csv) · [逆向成果](逆向成果/README.md) · [逐件源码包](<逐文件逆向成果（2A）/00-README.md>)
 
 macOS 本地逐件开发默认使用[持续调度](逐文件逆向重建工具/README.md#本地主控默认操作)。逐件工作从[项目导航](AGENTS.md)打开对应手册。Codex 见[Codex 操作流程](router/Codex总控任务指示.md)，DSH 和 Claude Code 见[子智能体逐件操作流程](<DSH 操作流程.md>)。

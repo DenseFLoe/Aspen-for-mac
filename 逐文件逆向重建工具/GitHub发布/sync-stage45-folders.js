@@ -1,16 +1,16 @@
-/* 由 Codex functions.exec 加载。只同步第 4、5 阶段预留目录和本脚本的配套说明。 */
-(async function syncStage45({ tools, workspace, branch, phases = [4, 5], setup = false, reviewed, dryRun = true }) {
+/* 由 Codex functions.exec 加载。只同步第 4 阶段预留目录和本脚本的配套说明。 */
+(async function syncStage45({ tools, workspace, branch, phases = [4], setup = false, reviewed, dryRun = true }) {
   const repo = "DenseFLoe/Aspen-for-mac";
   const api = "https://api.github.com/repos/" + repo;
   const roots = ["逐文件逆向成果（2A）", "逐文件逆向成果（2B）"];
-  const folders = { 4: "深度调查报告", 5: "高级源码报告" };
+  const folders = { 4: "高级源码报告" };
   const guideRoot = "逐文件逆向重建工具/GitHub发布";
   const guides = ["README-stage45.md", "sync-stage45-folders.js"].map(name => guideRoot + "/" + name);
   const sha = /^[0-9a-f]{40}$/;
   if (!/^codex\/[a-z0-9][a-z0-9-]*$/.test(branch) || !Array.isArray(phases) || !phases.length ||
-      new Set(phases).size !== phases.length || !phases.every(phase => [4, 5].includes(phase)) ||
+      new Set(phases).size !== phases.length || !phases.every(phase => [4].includes(phase)) ||
       typeof setup !== "boolean" || typeof dryRun !== "boolean") {
-    throw new Error("请指定独立的 codex/ 分支及第 4、5 阶段范围");
+    throw new Error("请指定独立的 codex/ 分支及第 4 阶段范围");
   }
   const stageNames = phases.map(phase => folders[phase]);
 
@@ -222,7 +222,7 @@
   }));
   if (created.branch !== branch) throw new Error("GitHub 创建了意外分支");
   const commit = github(await tools.mcp__codex_apps__github_create_commit({
-    repository_full_name: repo, parent_sha: main.sha, tree_sha: candidate, message: "同步第 4、5 阶段逐件目录和云端更新入口"
+    repository_full_name: repo, parent_sha: main.sha, tree_sha: candidate, message: "同步第 4 阶段逐件目录和云端更新入口"
   })).sha;
   if (!sha.test(commit)) throw new Error("GitHub 未返回有效的提交指纹");
   const updated = github(await tools.mcp__codex_apps__github_update_ref({
