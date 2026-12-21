@@ -108,7 +108,7 @@ def main(box):
     (box/"passed.dll").write_bytes(b"finished")
     (box/"pending.dll").write_bytes(b"pending static")
     (box/"informal.dll").write_bytes(b"pending formal")
-    (box/"survey-pending.dll").write_bytes(b"pending investigation")
+    (box/"direct-entry.dll").write_bytes(b"direct entry")
     (box/"absent.dll").write_bytes((box/"test.obj").read_bytes()+b"absent")
     with zipfile.ZipFile(box/"outer.zip","w") as z:
         z.write(box/"test.obj","nested/test.obj")
@@ -118,19 +118,18 @@ def main(box):
     ledger = box/"工程台账/current/2A-需要逆向.csv"
     rows = []
     for path in ("orig/lib.dll","other/lib.dll","unknown.lib","old.obj","deny.dll","passed.dll","prior/prior.dll",
-                 "pending.dll","informal.dll","absent.dll","survey-pending.dll"):
+                 "pending.dll","informal.dll","absent.dll","direct-entry.dll"):
         name=Path(path).name
         rows.append({"原件SHA256":sha(box/path),"产品":"Test","原文件名":name,
                      "状态":"待静态验收" if path=="pending.dll" else "静态验收通过",
                      "形式验收状态":"否" if path=="informal.dll" else "是",
-                     "深度调查状态":"未完成" if path=="survey-pending.dll" else "已完成",
                      "高级源码状态":"已通过" if path=="passed.dll" else "未通过",
                      "本机完整路径":path,"状态来源":"保持不变","文件夹":"逐文件逆向成果（2A）/"+name,
                      "外层 SHA-256":"","容器内位置":""})
     rows[1].update({"本机完整路径":"outer.zip","外层 SHA-256":sha(box/"outer.zip"),"容器内位置":"nested/test.obj"})
     rows[3].update({"本机完整路径":"outer.lib","外层 SHA-256":sha(box/"outer.lib"),
                     "容器内位置":"old.obj [归档偏移 0x8]"})
-    managed,native,deep,old,deny,done,prior,pending,informal,absent,survey_pending=[r["原件SHA256"] for r in rows]
+    managed,native,deep,old,deny,done,prior,pending,informal,absent,direct_entry=[r["原件SHA256"] for r in rows]
     shutil.copyfile(box/"outer.lib",box/"other/outer.lib")
     rows.append(dict(rows[3],本机完整路径="other/outer.lib"))
     for base in (ledger.parent,box/"inventories/current"):
@@ -202,8 +201,8 @@ def main(box):
     flow("prepare")
     for excluded in (deny,done,pending,informal):
         pick(excluded,rc=2,error="不匹配")
-    picked=pick(managed,native,deep,old,prior,absent,survey_pending)
-    assert survey_pending in {item["sha256"] for item in picked["items"]}
+    picked=pick(managed,native,deep,old,prior,absent,direct_entry)
+    assert direct_entry in {item["sha256"] for item in picked["items"]}
     locations=next(i["locations"] for i in picked["items"] if i["sha256"]==old)
     assert len(locations)==2
     pick(managed,rc=2,error="不匹配")
