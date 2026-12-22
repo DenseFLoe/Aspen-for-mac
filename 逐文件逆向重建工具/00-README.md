@@ -9,7 +9,6 @@
 | 要做的事 | 子目录和入口 |
 | --- | --- |
 | 登记和清理本次临时文件 | 从项目根用 [`tools/aspen_task_cleanup.py`](../tools/aspen_task_cleanup.py) 在创建前登记，解包、回编和验收结束后按阶段清理，归档阶段由归档脚本回读后清理。[操作步骤](../docs/project-operating-rules.md#本次任务的临时文件) |
-| 开工与补位（macOS 本地逐件开发） | [Mac 持续调度](README.md#本地主控默认操作)。默认持续维持用户指定的并发目标，逐件验收后自动补位。 |
 | 准备本轮验收环境 | 主控运行 [`tools/aspen_prepare_round.py`](../tools/aspen_prepare_round.py)，核对 Python 和依赖，固定并校验主干验收器，成功后写入派工表。执行方领卡时自动离线自检。[命令和参数](../docs/project-operating-rules.md#主控派工) |
 | 选件登记或更新 2A | 从项目根给 [`tools/dsh_update_2a.py`](../tools/dsh_update_2a.py) 传入 `pick` 和件数，随机选件并登记。用 `audit` 只读核对候选和在途占位。收件用 `receive`。结案用 `--archive` 与 `--dispatch`，同次回写 2A 并解除原件占位。[回写和发布](../docs/project-operating-rules.md#回写和发布) |
 | 汇总批次与归档 2A 交付 | [批次验收清单](工作进度与报告汇总/README.md) 汇总报告、回执和证据。[`tools/dsh_archive_item.py`](../tools/dsh_archive_item.py) 从清单生成裁定，预检并归档，回执供 2A 回写和发布。[运行逐件归档](../docs/project-operating-rules.md#运行逐件归档) |
