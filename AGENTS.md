@@ -6,7 +6,6 @@
 
 | 角色或动作 | 入口 |
 | --- | --- |
-| macOS 本地逐件主控 | [Mac 持续调度](逐文件逆向重建工具/README.md#本地主控默认操作) |
 | Codex 主控 | [Codex 调度](router/Codex总控任务指示.md) |
 | DSH 或 Claude Code 主控 | [子智能体调度](<DSH 操作流程.md>) |
 | 用户明确指定 2B 工作 | [DSH 2B 独立入口](<DSH 操作流程2b.md>) |
