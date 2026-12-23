@@ -1,0 +1,37 @@
+int __cdecl sub_1008C95D(unsigned int a1, int a2, _BYTE *a3)
+{
+  int v3; // eax
+  int v4; // eax
+  int v5; // eax
+  int v6; // eax
+
+  if ( a2 == 0 || a3 == nullptr )
+    return 30;
+  if ( sub_10015312(a3) != 0 )
+  {
+    v3 = sub_10027874(a1);
+    sub_1003063B(v3, (int)&off_10405B08, 3, 2, "Capacity Units", a3);
+    return 3;
+  }
+  else
+  {
+    v4 = unknown_libname_126(a3);
+    if ( v4 <= 4 )
+    {
+      if ( v4 >= 0 )
+      {
+        *(_DWORD *)(a2 + 4780) = v4;
+        return 0;
+      }
+      v6 = sub_10027874(a1);
+      sub_1003063B(v6, (int)&off_10405B08, 5, 2, "Capacity Units", a3, 0);
+      return 5;
+    }
+    else
+    {
+      v5 = sub_10027874(a1);
+      sub_1003063B(v5, (int)&off_10405B08, 4, 2, "Capacity Units", a3, 4);
+      return 4;
+    }
+  }
+}

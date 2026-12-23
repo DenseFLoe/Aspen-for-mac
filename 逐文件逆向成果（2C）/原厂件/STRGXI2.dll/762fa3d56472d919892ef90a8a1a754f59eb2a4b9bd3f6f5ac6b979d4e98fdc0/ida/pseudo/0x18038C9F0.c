@@ -1,0 +1,4 @@
+void NLG_Notify()
+{
+  ;
+}

@@ -1,0 +1,73 @@
+__int64 __fastcall sub_18010BDF0(unsigned int a1, _DWORD *a2, char *a3, int a4)
+{
+  __int64 v4; // rsi
+  int v8; // ebp
+  __int64 v9; // rax
+  __int64 v11; // rax
+  __int64 v12; // rax
+  int v13; // ebp
+  __int64 v14; // rcx
+  char *v15; // rax
+  int v16; // eax
+  int v17; // eax
+  int v18; // [rsp+30h] [rbp-68h]
+  char Buffer[8]; // [rsp+40h] [rbp-58h] BYREF
+  __int64 v20; // [rsp+48h] [rbp-50h]
+  int v21; // [rsp+50h] [rbp-48h]
+
+  v4 = a4;
+  if ( a2 == nullptr || a3 == nullptr )
+    return 30;
+  if ( *a3 == 0 || strcmp(a3, aNolimit_8) == 0 )
+  {
+    a2[a4 + 490] = 2097150;
+    return 0;
+  }
+  else
+  {
+    *(_QWORD *)Buffer = 0;
+    v20 = 0;
+    v21 = 0;
+    snprintf(Buffer, 0x13u, "%u", a4);
+    v8 = a2[395] - 1;
+    if ( (int)v4 > v8 )
+    {
+      v9 = sub_1800AA550(a1);
+      sub_180081F10(v9, (__int64)&off_18049F1E0, 4, 2, aClientNumber_3, Buffer, v8);
+      return 4;
+    }
+    if ( (int)v4 < 0 )
+    {
+      v11 = sub_1800AA550(a1);
+      sub_180081F10(v11, (__int64)&off_18049F1E0, 5, 2, aClientNumber_4, Buffer, 0);
+      return 5;
+    }
+    if ( (unsigned int)sub_1800284E0(a3) != 0 )
+    {
+      v12 = sub_1800AA550(a1);
+      sub_180081F10(v12, (__int64)&off_18049F1E0, 3, 2, aClientNumber_5, Buffer);
+      return 3;
+    }
+    v13 = atoi(a3);
+    if ( (unsigned int)v13 > a2[426] )
+    {
+      v18 = a2[426];
+      v14 = sub_1800AA550(a1);
+      v15 = aMaxKeysPerHost;
+LABEL_15:
+      sub_180081F10(v14, (__int64)&off_18049F1E0, 4, 2, v15, a3, v18);
+      return 4;
+    }
+    v16 = sub_1800AE810(a2[1191]);
+    if ( v13 > (int)(sub_1800B8840(v16) - 1) )
+    {
+      v17 = sub_1800AE810(a2[1191]);
+      v18 = sub_1800B8840(v17) - 1;
+      v14 = sub_1800AA550(a1);
+      v15 = aMaxKeysPerHost_0;
+      goto LABEL_15;
+    }
+    a2[v4 + 490] = v13;
+    return 0;
+  }
+}

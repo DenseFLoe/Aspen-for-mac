@@ -1,0 +1,543 @@
+{
+  "schema": "aspen-2c-stage-manifest/1.0",
+  "phase": "2C 通用静态逆向阶段包",
+  "subject": "原厂 appinit.dll x64 — 通用静态逆向归档",
+  "original_sha256": "d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+  "status": "阶段成果已落盘；未冻结源码、未回编、未达静态验收通过",
+  "generated_utc": "2026-12-22T08:28:01Z",
+  "owner_note": "仅由 rev-appinit-x64 子线写入许可目录；不回写台账、README、其他指纹目录、Program Files 或 .local 备份。",
+  "roots": {
+    "reverse_results": "C:\\Users\\Administrator\\Desktop\\Aspen 逆向\\逐文件逆向成果（2C）\\原厂件\\appinit.dll\\逆向成果\\d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+    "reports": "C:\\Users\\Administrator\\Desktop\\Aspen 逆向\\逐文件逆向成果（2C）\\原厂件\\appinit.dll\\报告\\d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+    "work_logs": "C:\\Users\\Administrator\\Desktop\\Aspen 逆向\\work\\2c-reverse-20261222\\rev-appinit-x64"
+  },
+  "identity_and_integrity": {
+    "original_path": "C:\\Program Files\\Common Files\\AspenTech Shared\\appinit.dll",
+    "original_size_bytes": 5414440,
+    "original_sha256": "d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+    "expected_sha256": "d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+    "size_ok": true,
+    "sha256_ok": true,
+    "analysis_copy_path": "C:\\Users\\Administrator\\Desktop\\Aspen 逆向\\work\\2c-reverse-20261222\\rev-appinit-x64\\appinit.x64.analysis-copy.dll",
+    "analysis_copy_sha256": "d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+    "analysis_copy_matches_original": true,
+    "version": "2025.15.0.804",
+    "authenticode_status": "Valid",
+    "arch": "AMD64 / PE32+",
+    "original_checked_again_at_finalize": true
+  },
+  "tools": [
+    {
+      "name": "Python",
+      "version": "3.12.10",
+      "role": "PE/资源/字符串/报告脚本"
+    },
+    {
+      "name": "pefile",
+      "version": "2024.8.26",
+      "role": "只读 PE 解析"
+    },
+    {
+      "name": "Windows PowerShell",
+      "version": "7.2.2",
+      "role": "原件 Get-FileHash / Get-AuthenticodeSignature / VersionInfo"
+    },
+    {
+      "name": "IDA Professional",
+      "version": "9.5",
+      "role": "headless 只读副本反汇编/字符串/导出映射"
+    },
+    {
+      "name": "Hex-Rays Decompiler",
+      "version": "9.5.0.261026",
+      "role": "IDA 内伪代码导出"
+    }
+  ],
+  "commands": [
+    "Get-Item -LiteralPath 'C:\\Program Files\\Common Files\\AspenTech Shared\\appinit.dll'; Get-FileHash -Algorithm SHA256; Get-AuthenticodeSignature; (Get-Item).VersionInfo",
+    "Copy-Item 原件 -> work/2c-reverse-20261222/rev-appinit-x64/appinit.x64.analysis-copy.dll；复核 SHA-256 相同后才供 pefile/IDA 读取",
+    "py -3 -X utf8 work/2c-reverse-20261222/rev-appinit-x64/scripts/pe_analyze.py --input <分析副本> --out <逆向成果指纹目录> --signature-raw <work>/logs/signature_raw.json",
+    "py -3 -X utf8 work/2c-reverse-20261222/rev-appinit-x64/scripts/extract_strings.py --input <分析副本> --out <逆向成果指纹目录>",
+    "IDAUSR=<short>/ida_user TEMP=<short>/tmp APPINIT_EXPORT_DIR=<逆向成果指纹目录> APPINIT_PROGRESS_LOG=<work>/logs/ida_export_progress.log idat.exe -A -R -o<short>/ida/appinit_x64_ida.i64 -L<short>/logs/idat_export.log -S<short>/scripts/ida_export.py <short>/appinit.x64.analysis-copy.dll",
+    "py -3 -X utf8 work/2c-reverse-20261222/rev-appinit-x64/scripts/build_reports.py --out <逆向成果指纹目录>",
+    "py -3 -X utf8 work/2c-reverse-20261222/rev-appinit-x64/scripts/finalize_manifest.py --workspace <根> --out <逆向成果指纹目录> --report-dir <报告指纹目录> --work <work>"
+  ],
+  "ida_command_note": "<short> 是 C:\\Users\\ADMINI~1\\Desktop\\ASPEN~1\\work\\2C-REV~1\\REV-AP~2（工作目录的 ASCII 8.3 别名）；分析对象始终是 SHA-256 匹配的字节副本。IDAUSR/TEMP/TMP 被重定向到 work 内；未执行被分析 DLL。",
+  "completed": [
+    "原件存在、5,414,440 字节、完整 SHA-256、AMD64/PE32+、版本 2025.15.0.804、Authenticode Valid 均已核验并落盘 identity.json / 01 报告。",
+    "PE：8 节区、16 数据目录、90 导出、49 个 DLL/372 导入函数项、延迟导入 0、资源 5 类型/6 叶子（全部原始提取）、版本、TLS、LoadConfig、3 调试目录项、证书范围、12064 条原始 RUNTIME_FUNCTION 与重定位统计。",
+    "字符串：94,749 条完整索引（ASCII 92,490、UTF-16LE 2,169、资源补充非 ASCII 宽串 90）；2,527 次规则命中和可读分组子集；COM、注册表、文件系统、网络、IPC、OpenSSL/Sentinel 词面与 contract_clues.json。",
+    "IDA 9.5 + Hex-Rays 9.5.0.261026 在本轮核验副本上独立产出：10,263 个 IDA 函数、全函数注解反汇编、15,375 条 IDA 字符串、91 条 loader entry/导出映射；伪代码导出 ok=10260, failed=3, skipped=0。",
+    "边界补强：保存库重开后 IDA API 枚举 10,294 个函数入口、10,308 个 fchunk；相对首轮范围补充分解额外 45 个 fchunk（818 行）。原始 .pdata 12,064 条逐条对账，首轮函数外 118 条零 unwind 叶记录补充 IDA 注解 1,775 行，结果见 pdata_ida_boundary_reconciliation.csv。",
+    "历史 C:\\asp-pw\\out\\appinit.dll\\pseudo 经日志、输入指纹和 PE 架构核对为同名 x86 件的旧树，仅记录为不采用，未混入任何本件成果。"
+  ],
+  "not_completed_or_not_claimed": [
+    "未生成可编译/可链接的 C/C++ 重建工程或冻结源码包；Hex-Rays/反汇编是分析注解，不是厂商原始源码。",
+    "未独立回编，未做逐字节或签名例外差分，未做形式验收/独立复核；因此状态绝不是“静态验收通过”。",
+    "未运行动态行为、网络连接、COM 注册或主机修改；未对安装目录或 .local 原件备份写入。",
+    "未取得私有 PDB；没有用户命名变量/结构体/调用图的完整语义还原，也未完成逐函数人工审阅。",
+    "未追踪具体许可证校验算法或绕过路径；仅归档导出名、日志词面、资源、导入及伪代码证据。",
+    "字符串词法子集是定位用候选；静态库编译路径/错误文本不等于 appinit 自身运行期行为。"
+  ],
+  "gaps": [
+    "TypeLib 资源仅原样提取并抽可打印串，未做完整类型库反序列化/IDL 重建。",
+    "PE 无私有 PDB 符号；IDA 首轮函数对象 10,263、重开库后函数入口 10,294、fchunk 10,308、原始 .pdata 12,064 是不同口径，见 04 报告和 boundary_reconciliation.json；后补 chunk/叶段的伪代码未纳入首轮成功数。",
+    "生产化恢复仍需对每个函数做语义分类、结构/调用约定/交叉引用验证，并补齐独立重建回编证据。"
+  ],
+  "summary": {
+    "exports": 90,
+    "import_dlls": 49,
+    "import_functions": 372,
+    "resource_leaves": 6,
+    "runtime_function_records": 12064,
+    "strings_total": 94749,
+    "strings_ascii": 92490,
+    "strings_utf16le": 2169,
+    "strings_utf16le_resource_nonascii": 90,
+    "signal_occurrences": 2527,
+    "ida_version": "9.5",
+    "hexrays_version": "9.5.0.261026",
+    "ida_functions": 10263,
+    "ida_strings": 15375,
+    "ida_entries": 91,
+    "ida_disassembly_instructions": 888284,
+    "ida_decompile_ok": 10260,
+    "ida_decompile_failed": 3,
+    "ida_decompile_skipped": 0,
+    "ida_api_function_qty_on_reopen": 10294,
+    "ida_fchunk_qty_including_tails": 10308,
+    "pdata_boundary_counts": {
+      "exact_ida_function_start": 8316,
+      "inside_ida_function_object_range": 3630,
+      "uncovered_by_ida_function_or_chunk": 118
+    },
+    "extra_chunks_outside_first_pass": 45,
+    "supplemental_ida_lines_pdata": 1775,
+    "supplemental_ida_lines_extra_chunks": 818
+  },
+  "deliverables": {
+    "reverse_results": {
+      "root": "C:\\Users\\Administrator\\Desktop\\Aspen 逆向\\逐文件逆向成果（2C）\\原厂件\\appinit.dll\\逆向成果\\d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+      "file_count": 61,
+      "total_bytes": 73263552,
+      "files": [
+        {
+          "path": "01-身份与签名核验.md",
+          "size_bytes": 6009,
+          "sha256": "6834d4e3683812c8848c1ac10101158f788a0c98da9988fa8c10d14c2f46c356"
+        },
+        {
+          "path": "02-PE结构摘要.md",
+          "size_bytes": 29907,
+          "sha256": "e44650fdeb22a7453eb8e185ae6389647f15db5fd29466e388331ddb2ccb349b"
+        },
+        {
+          "path": "03-字符串与外部契约.md",
+          "size_bytes": 17085,
+          "sha256": "ccf3bc86a45f4c4046ea8fd21fc60b6da591944343b7a0942f3d1a4465651f3f"
+        },
+        {
+          "path": "04-IDA分析与函数边界.md",
+          "size_bytes": 7468,
+          "sha256": "c73815a826e8d5099b1d1f55b3ea9c9ce42aaa00494a5c21987ce711aeb632f3"
+        },
+        {
+          "path": "05-关键导出伪代码摘录.txt",
+          "size_bytes": 5837,
+          "sha256": "54da65bd87f6fceba4820431586abf9086efad7f86ca8e278596dd3341bba81e"
+        },
+        {
+          "path": "boundary_reconciliation.json",
+          "size_bytes": 11918,
+          "sha256": "ca955f8f32f2b0e1e322198079627f886e8a5a2c6a85e621f56c3a6ba2958b12"
+        },
+        {
+          "path": "contract_clues.json",
+          "size_bytes": 17109,
+          "sha256": "880a461ee92dd9ed6effefb93b68dd7d42b72fc32fec2aa1f1c38f91e35c7a70"
+        },
+        {
+          "path": "debug/debug_0_type2_CODEVIEW.bin",
+          "size_bytes": 94,
+          "sha256": "14a8c401f45285ee3a2f6c313fc31f6ed4ef428126c7ecc652b908cd99decde0"
+        },
+        {
+          "path": "debug/debug_1_type12_VC_FEATURE.bin",
+          "size_bytes": 20,
+          "sha256": "b5062c2589d52b00d033b0642c150517d96965ba4074e8f2a68f82c4b6e25953"
+        },
+        {
+          "path": "debug/debug_2_type13_POGO.bin",
+          "size_bytes": 1044,
+          "sha256": "3a748bd27d074022b372766f898b279154cc09e62c77ddbcad9466e12226c5a8"
+        },
+        {
+          "path": "debug_directory.json",
+          "size_bytes": 2659,
+          "sha256": "2f0f52500a1ba3edd5cb553c73793ffd0995d5a345d7f8d628d9236aacb0c993"
+        },
+        {
+          "path": "delay_imports.json",
+          "size_bytes": 141,
+          "sha256": "0111b730f1ae25d3a2bb8240330563f57ffdf07252ce2b7f027a6dbccb2be5ff"
+        },
+        {
+          "path": "exception_functions.csv",
+          "size_bytes": 1006258,
+          "sha256": "91902bd9a2fd497fa78ba91d60207879d16f9f7f9449854df225edbe6fcd85db"
+        },
+        {
+          "path": "exports.csv",
+          "size_bytes": 7717,
+          "sha256": "3221f30310dc747bf053282e71e3eff51da4de690a97daa0a209510179907afb"
+        },
+        {
+          "path": "exports.json",
+          "size_bytes": 30795,
+          "sha256": "bada9b03169d1014a4217facb08f72810255f39b6337a7e85f901f537295c5df"
+        },
+        {
+          "path": "extra_chunks_summary.json",
+          "size_bytes": 574,
+          "sha256": "eef7e69e7b28103e6370109a69145b44d2ccc15c684fcff9642b299f031f1b55"
+        },
+        {
+          "path": "ida_chunks.csv",
+          "size_bytes": 1061390,
+          "sha256": "670493bff1a1ec83cedf590d6861a1571277d7aa07bd2356a39a59c3007c551b"
+        },
+        {
+          "path": "ida_decompile_status.csv",
+          "size_bytes": 657755,
+          "sha256": "f24b2406ef24c428d4adc21222d4ce1524daecff183c5fcbe0295f96635fc182"
+        },
+        {
+          "path": "ida_disassembly.asm",
+          "size_bytes": 37427753,
+          "sha256": "fa0f1cbb07a3ab1df6e7a0db0b69bda2620b0d8213ebd927a403c8e671f5b939"
+        },
+        {
+          "path": "ida_disassembly_extra_chunks.asm",
+          "size_bytes": 36659,
+          "sha256": "561d5e65121076426bab2cb846e916bbd796f118220e8278c8af72ae28bd4be0"
+        },
+        {
+          "path": "ida_disassembly_uncovered_pdata.asm",
+          "size_bytes": 84174,
+          "sha256": "a309d898e60a47f20fc8aea980f5c76aa992b34636ace7ffd2d601f95015a6c3"
+        },
+        {
+          "path": "ida_exports.csv",
+          "size_bytes": 7387,
+          "sha256": "0bdd2a0590b83a684b678e7bd0577e469d40d331c781c1e5c9be7bc76745347b"
+        },
+        {
+          "path": "ida_extra_chunks.csv",
+          "size_bytes": 1070952,
+          "sha256": "c0bb294fab8b4b4a3d10ce67af1ab862dbee657d9359c8971b5a6cb35930e528"
+        },
+        {
+          "path": "ida_functions.csv",
+          "size_bytes": 1082326,
+          "sha256": "98b586ebf730d90f841adefa4c7d33f282d9a8b1774040115e28b63c4d2b5519"
+        },
+        {
+          "path": "ida_pseudocode.c",
+          "size_bytes": 14142386,
+          "sha256": "b8519130bf4869a941384d12b2e53f7de55fb929b616b22ab40194afbdacc257"
+        },
+        {
+          "path": "ida_runtime.json",
+          "size_bytes": 1246,
+          "sha256": "4beb0aea730867cb9f2aaf4bd2d35950cb2f912fb8273bfa825c9eb57f040ea0"
+        },
+        {
+          "path": "ida_segments.csv",
+          "size_bytes": 486,
+          "sha256": "07ee691062418c564aa7f5c55e130ba1d5ec237fd9c926baa7b17c50f4ca0b18"
+        },
+        {
+          "path": "ida_strings.tsv",
+          "size_bytes": 887062,
+          "sha256": "3d515583b8fe948fef7973223de0601861001fb649c937e0dd4ec126a5875a13"
+        },
+        {
+          "path": "identity.json",
+          "size_bytes": 6056,
+          "sha256": "a05faf835dd6bb0b589318b366d694d160ff3628422477026c33847d8e559a7f"
+        },
+        {
+          "path": "imports.csv",
+          "size_bytes": 47528,
+          "sha256": "cb58f91c5b7a11a8047e1168bc035b29b2c8650f1c4527e87b6ed12b96b3aa96"
+        },
+        {
+          "path": "imports.json",
+          "size_bytes": 532438,
+          "sha256": "b8900ccccf7e01d9b4815cc3b67a47839c4b9b8e2ef0ac2dd167cd4ba6e547a1"
+        },
+        {
+          "path": "imports_by_dll.json",
+          "size_bytes": 10651,
+          "sha256": "9ebc260ba034ee78034beefa35fc7da63a0389047c9330deed8f6b974fb28155"
+        },
+        {
+          "path": "load_config.json",
+          "size_bytes": 7104,
+          "sha256": "6b1c2db3c62e3e7d75037b1ed6094b504e18d46290f20633341af443f6f18deb"
+        },
+        {
+          "path": "pdata_ida_boundary_reconciliation.csv",
+          "size_bytes": 1406666,
+          "sha256": "d5ed310bb21291d13642f4b664144851c1df2b03b8b8113bb8a112657d891d14"
+        },
+        {
+          "path": "pe_summary.json",
+          "size_bytes": 24652,
+          "sha256": "a385b39cf22603c40fa8d124abc5e5ede07eaacee01de2328285c3e1ccb4fffc"
+        },
+        {
+          "path": "relocations_summary.json",
+          "size_bytes": 11550,
+          "sha256": "8049ebcb544760ae1e9122f6bf8b6c280ea99f19742a4c3f540239c6102c1e2f"
+        },
+        {
+          "path": "resources/MANIFEST_2_1033.bin",
+          "size_bytes": 548,
+          "sha256": "59ba97d56a01766792386c3b379946bb613c8921e3daf8a878855a268ad5e4aa"
+        },
+        {
+          "path": "resources/REGISTRY_101_1033.bin",
+          "size_bytes": 197,
+          "sha256": "f8c5f6c6f7b1de21e4e1fb1a1148842fa487d4f505a5519da41eb47cf4c583ff"
+        },
+        {
+          "path": "resources/REGISTRY_102_1033.bin",
+          "size_bytes": 694,
+          "sha256": "6ef005f3c4fcfe289f38ab36759240e28a417f5bcb6ca7560a71b6700bbbc4cb"
+        },
+        {
+          "path": "resources/STRINGTABLE_7_1033.bin",
+          "size_bytes": 46,
+          "sha256": "e64d70f0816da5209daa1d40440d1ef8fa76efb22ba0801764b0ce0d902f474b"
+        },
+        {
+          "path": "resources/TYPELIB_1_1033.bin",
+          "size_bytes": 1924,
+          "sha256": "2fe4cf988c09cc92dcad5d2e7d2ca7a6f6ab0523ca4a27447f68ddcf1f13049e"
+        },
+        {
+          "path": "resources/VERSION_1_1033.bin",
+          "size_bytes": 724,
+          "sha256": "e54f93116a682a845dc4259e2116938c4a458b39e80d5b478cd0a0c12f26ace2"
+        },
+        {
+          "path": "resources.json",
+          "size_bytes": 4011,
+          "sha256": "713c57d59ef81a4eee97070139353e56c5865ed7c670b804927f95eee0eb9395"
+        },
+        {
+          "path": "scripts/build_reports.py",
+          "size_bytes": 54638,
+          "sha256": "b7042a6acfb854d89e1c7d4a4bede4497613b90ec6cb3b7042a858a877828f80"
+        },
+        {
+          "path": "scripts/build_stage_report.py",
+          "size_bytes": 20043,
+          "sha256": "32b225a13c88729bce667062ae60861fd63842c90c63f203e151c58547d8cb6c"
+        },
+        {
+          "path": "scripts/extract_strings.py",
+          "size_bytes": 18276,
+          "sha256": "a1ca453047cf8fad670774dcce33b566bc6f1cc8cf26e2d8e7ed1532c967567f"
+        },
+        {
+          "path": "scripts/finalize_manifest.py",
+          "size_bytes": 13962,
+          "sha256": "5108026577f4967b6639f6d8534b0ed3969fcaa1a353490c8b57576cd4772a14"
+        },
+        {
+          "path": "scripts/ida_export.py",
+          "size_bytes": 16989,
+          "sha256": "cddd8d8e0b35defb8cb64081eaf716601c3dbba74524769bd414fd8eac15ef7b"
+        },
+        {
+          "path": "scripts/ida_export_chunks.py",
+          "size_bytes": 1494,
+          "sha256": "5cb58543b718908fc30b64df7ecd412c984129e2458a60fcbb2e5b88680c95a8"
+        },
+        {
+          "path": "scripts/ida_export_extra_chunks.py",
+          "size_bytes": 4767,
+          "sha256": "1cdd510a05137890d828255580979eac2010742a10b1868e718bce96968e4b3e"
+        },
+        {
+          "path": "scripts/ida_reconcile_boundaries.py",
+          "size_bytes": 5351,
+          "sha256": "39557e999cd622d0c0722ad50a21ea52ef8d60f43dd4dd514a04f6f922d0dead"
+        },
+        {
+          "path": "scripts/pe_analyze.py",
+          "size_bytes": 41972,
+          "sha256": "5e452f4573581532c5881e6ebf62e347855fe29963b3649ee6090a428afeda14"
+        },
+        {
+          "path": "signature.json",
+          "size_bytes": 3560,
+          "sha256": "8ca649156f898a1f2401d12d930756bc94e48b2c611d10dc8c0029bf17e0b028"
+        },
+        {
+          "path": "string_summary.json",
+          "size_bytes": 4862,
+          "sha256": "f5a6ea4aeaf886340a302ca57ac14303f7a69a193e418b709dc445c298f78bae"
+        },
+        {
+          "path": "strings_ascii.tsv",
+          "size_bytes": 6200624,
+          "sha256": "4977b0123b62f6e43b3cc92cda0f78c85aa8083fae30055ff880aa00c4ae389c"
+        },
+        {
+          "path": "strings_full.tsv",
+          "size_bytes": 6432294,
+          "sha256": "fedfef2dbbec7cf2d4fcbd132d18776ee47c7f63c61615b19097e885f8382711"
+        },
+        {
+          "path": "strings_meaningful.txt",
+          "size_bytes": 226843,
+          "sha256": "747c6fb4eb60c83bcd5a7063d9d75dc7061e8737c5b8284c5d0970e9e40d7266"
+        },
+        {
+          "path": "strings_signals.tsv",
+          "size_bytes": 325164,
+          "sha256": "c271e8c4a727c07b5d3df0cf9f342542b442dd04db7fd470f19c2ea03c7507e2"
+        },
+        {
+          "path": "strings_utf16le.tsv",
+          "size_bytes": 231767,
+          "sha256": "55df2380e39b4b1f153df0ccc389b85ff530012418b9876f63c65c4256cda3e0"
+        },
+        {
+          "path": "tls.json",
+          "size_bytes": 556,
+          "sha256": "3509373ece8cf1f0454e72814d735ed76b2f221d347a1bb7b727969476e73504"
+        },
+        {
+          "path": "version_info.json",
+          "size_bytes": 1390,
+          "sha256": "e96bb6a0f222dc840e26c54faa1985ca827c68756ff3436483155a6090a40cb8"
+        }
+      ]
+    },
+    "reports": {
+      "root": "C:\\Users\\Administrator\\Desktop\\Aspen 逆向\\逐文件逆向成果（2C）\\原厂件\\appinit.dll\\报告\\d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4",
+      "file_count": 1,
+      "total_bytes": 15025,
+      "files": [
+        {
+          "path": "阶段报告-通用静态逆向.md",
+          "size_bytes": 15025,
+          "sha256": "cd2e9f32a89596e24da0c015e7b5b4dab87f6418b7e04aa975cd74c01bb203c6"
+        }
+      ]
+    },
+    "manifest_self": {
+      "path": "C:\\Users\\Administrator\\Desktop\\Aspen 逆向\\逐文件逆向成果（2C）\\原厂件\\appinit.dll\\报告\\d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4\\manifest.json",
+      "note": "manifest.json 不把自身列入摘要，避免自引用；其余报告文件和逆向成果逐文件 SHA-256。"
+    }
+  },
+  "work_evidence": [
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/signature_raw.json",
+      "size_bytes": 2242,
+      "sha256": "7dd35317940db96384a3199e38aa5e10c6fb6de185b2581b2bf1662106ed01a1"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/pe_analyze.stdout.txt",
+      "size_bytes": 182,
+      "sha256": "f70467ddfde77dca0c339dc0b29b96d6ed92d2d01cf43c448302eb0076fe8e62"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/pe_analyze.stderr.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/extract_strings.stdout.txt",
+      "size_bytes": 1375,
+      "sha256": "993d29530e847fc9a20467ee534b35b0a2730d103c59c8b5e47106009026be2d"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/extract_strings.stderr.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/build_reports.stdout.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/build_reports.stderr.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/ida_export_progress.log",
+      "size_bytes": 11795,
+      "sha256": "edf555a5fa41ae4831c77a8e0cb43a520de03f6bd5acfaf7badb0a6beed46141"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/idat_export.log",
+      "size_bytes": 6422,
+      "sha256": "bf5e7c50fceb949174d2c08ffc052529ddcd17528e4cb5a14e6fa677c0df75e1"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/idat_export.console.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/ida_chunks_export.log",
+      "size_bytes": 44,
+      "sha256": "a536684dc912322098192b080b5a4f1e0fe44db073d77330884e8c4dba3d0511"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/ida_extra_chunks_export.log",
+      "size_bytes": 549,
+      "sha256": "c39c6ba2b741882fd1e25c49c86693d2e9f48f41a78a85a5b0a72f9779655d93"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/idat_chunks.log",
+      "size_bytes": 1820,
+      "sha256": "8797f2ed2eb0d9bfa6a0ebb36b47e2ab5a6334dd023e074ee102650a0cad74a4"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/idat_reconcile.log",
+      "size_bytes": 3672,
+      "sha256": "33b0abca385ae61dcc94ce4c81d31eab72cf8263846640beaa7c48c4732e02f8"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/idat_extra_chunks.log",
+      "size_bytes": 1831,
+      "sha256": "471285dbdab730a9480f2e9554bf421b8d81c2cc93f66a538728d0738420d959"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/key_export_pseudocode_excerpts.txt",
+      "size_bytes": 5250,
+      "sha256": "fa1b63a388d4889f5c9cea53d24c75f5003982007775748a1fbdae5601779e5c"
+    },
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/logs/build_stage_report.stdout.txt",
+      "size_bytes": 315,
+      "sha256": "49e5c1236af90137ecda328d308d28b4b319eac1627a2105d56d991d185f4fa6"
+    }
+  ],
+  "work_artifacts": [
+    {
+      "path": "work/2c-reverse-20261222/rev-appinit-x64/ida/appinit_x64_ida.i64",
+      "size_bytes": 172355311,
+      "sha256": "ce1e8d9e4b2153a6546ca74c57cea03a2ddedaf6313559a4c66f398e34165218"
+    }
+  ],
+  "acceptance_statement": "本轮诚实标为通用静态逆向阶段成果。只有未来形成冻结源码包、在空目录独立回编并得到逐字节一致/仅原厂签名例外的完整比较回执并经独立复核后，才可按项目规则另行裁定静态验收。"
+}

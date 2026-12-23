@@ -1,0 +1,10 @@
+int __cdecl strtol(const char *String, char **EndPtr, int Radix)
+{
+  __m128i *v6; // rcx
+
+  if ( dword_18054FEE4 != 0 )
+    v6 = nullptr;
+  else
+    v6 = (__m128i *)&off_1804D7BE8;
+  return strtoxl(v6, String, (const char **)EndPtr, Radix, 0);
+}

@@ -1,0 +1,26 @@
+__int64 __fastcall sub_180212000(__int64 a1, __int64 a2, const char *a3)
+{
+  unsigned __int64 v5; // rax
+  __int64 v6; // rax
+  int v8; // [rsp+30h] [rbp-18h]
+
+  if ( a2 == 0 || a3 == nullptr )
+    return 30;
+  v5 = -1;
+  do
+    ++v5;
+  while ( a3[v5] != 0 );
+  if ( v5 <= 8 )
+  {
+    strncpy((char *)(a2 + 5316), a3, 8u);
+    *(_BYTE *)(a2 + 5324) = 0;
+    return 0;
+  }
+  else
+  {
+    v6 = sub_18021CA90(a1);
+    v8 = 8;
+    sub_1801EBB00(v6, (__int64)&off_1804E84B0, 6, 2, aAuthorizationI_0, a3, v8);
+    return 6;
+  }
+}

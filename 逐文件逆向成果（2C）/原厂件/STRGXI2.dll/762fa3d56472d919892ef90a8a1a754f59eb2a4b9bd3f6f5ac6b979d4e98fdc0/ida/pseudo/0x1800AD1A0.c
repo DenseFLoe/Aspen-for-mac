@@ -1,0 +1,14 @@
+bool __fastcall sub_1800AD1A0(__int64 a1, _DWORD *a2)
+{
+  bool result; // al
+
+  result = false;
+  if ( a2 != nullptr )
+  {
+    if ( a2[1191] > 5u )
+      return *a2 != 0;
+    else
+      return *a2 == 1;
+  }
+  return result;
+}

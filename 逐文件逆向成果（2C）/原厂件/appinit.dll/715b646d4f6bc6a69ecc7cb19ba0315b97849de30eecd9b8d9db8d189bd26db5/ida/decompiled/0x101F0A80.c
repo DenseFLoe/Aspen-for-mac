@@ -1,0 +1,42 @@
+void __cdecl __scrt_uninitialize_thread_safe_statics()
+{
+  sub_101F83B0(&unk_104103D8, "AspenRetail");
+  sub_101F83B0(&unk_104103F0, "AspenRetail");
+  sub_101F83B0(&unk_10410408, "DPO");
+  sub_101F83B0(&unk_10410420, "DPO");
+  sub_101F83B0(&unk_10410438, "IMOS");
+  sub_101F83B0(&unk_10410450, "IMOS");
+  sub_101F83B0(&unk_10410468, "mimispcap");
+  sub_101F83B0(&unk_10410480, "mimispcap");
+  sub_101F83B0(&unk_10410498, "PIMS");
+  sub_101F83B0(&unk_104104B0, "PIMS");
+  sub_101F83B0(&unk_104104C8, "RN_UNIF_PIMS_BASE");
+  sub_101F83B0(&unk_104104E0, "PIMS");
+  sub_101F83B0(&unk_104104F8, "RN_SND_AFO_CONNECT");
+  sub_101F83B0(&unk_10410510, "AspenRetail");
+  sub_101F83B0(&unk_10410528, "RN_UNIF_PIMS_EXP");
+  sub_101F83B0(&unk_10410540, "PIMS");
+  sub_101F83B0(&unk_10410558, "RN_OEE_EVNT_ENG");
+  sub_101F83B0(&unk_10410570, "RN_OEE_EVNT_ENG");
+  sub_101F83B0(&unk_10410588, "RN_PME_SDX_SVR");
+  sub_101F83B0(&unk_104105A0, "RN_PME_SDX_CON");
+  sub_101F83B0(&unk_104105B8, "RN_SCM_SCMI");
+  sub_101F83B0(&unk_104105D0, "RN_SCM_SCMI");
+  sub_101F83B0(&unk_104105E8, "RN_UNIF_RA_USER");
+  sub_101F83B0(&unk_10410600, "RN_UNIF_RA_BASE");
+  sub_101F83B0(&unk_10410618, "RN_SSE_GDE_BL128");
+  sub_101F83B0(&unk_10410630, "RN_SSE_GDE_BL128");
+  sub_101F83B0(&unk_10410648, "RN_UNIF_SPS_User");
+  sub_101F83B0(&unk_10410660, "RN_UNIF_SPS_BASE");
+  sub_101F83B0(&unk_10410678, "RN_UNIF_AUM_USER");
+  sub_101F83B0(&unk_10410690, "RN_UNIF_AUM_BASE");
+  sub_101F83B0(&unk_104106A8, "RN_Workflow_Svc");
+  sub_101F83B0(&unk_104106C0, "RN_Workflow_AUP");
+  sub_101F83B0(&unk_104106D8, "RN_Workflow_Svc");
+  sub_101F83B0(&unk_104106F0, "RN_Workflow_AUS");
+  sub_101F83B0(&unk_10410708, "RN_Workflow_Svc");
+  sub_101F83B0(&unk_10410720, "RN_Workflow_AURA");
+  sub_101F83B0(&unk_10410738, (void *)&byte_102D48B1);
+  sub_101F83B0(&unk_10410750, (void *)&byte_102D48B1);
+  atexit(sub_102D26E0);
+}

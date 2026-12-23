@@ -1,0 +1,61 @@
+{
+  "name": "STRGXI2.dll",
+  "arch": "x86-32 (旧版 2018.11.1.508)",
+  "original_sha256": "b7c719349d0753bd64146c44ec960917e6176e4da6bd63eadf793fff35712173",
+  "original_path": ".local\\slm-unlicense-20261201\\orig-backup\\STRGXI2.x86.orig.dll",
+  "original_bytes": 3664760,
+  "frozen_zip": {
+    "relpath": "逐文件逆向成果（2C）/原厂件/STRGXI2.dll/逆向成果/b7c719349d0753bd64146c44ec960917e6176e4da6bd63eadf793fff35712173/delivery/strgxi2.dll-x86-2c-frozen.zip",
+    "bytes": 7387304,
+    "sha256": "5f501b0a0aa0d27782636886cf300719ed3f5dde3842f636885471548d32e589",
+    "entries": 35,
+    "uncompressed_bytes": 47771021,
+    "crc_testzip": "passed",
+    "integrity_note": "解包后 35 个文件的逐文件哈希与解包树指纹 0e9ab0f5d9e2b70f44957faf5da469c07d430c47b63d0e98203c4a21418fbd74 由主控复算与执行侧一致（按相对 POSIX 路径排序后对每文件 `<sha256>  <size宽12右对齐>  <path>\\n` 取 SHA-256）",
+    "tree_sha256": "0e9ab0f5d9e2b70f44957faf5da469c07d430c47b63d0e98203c4a21418fbd74"
+  },
+  "formal_review_findings": [
+    "执行侧：src/strgxi2.text.asm（36,794,122 B）为 x86-32 真实助记符/操作数指令源码，逐行带 @RVA/@LEN 等注解；src/strgxi2.orpc.asm（6,430 B）的 .orpc 382 逻辑字节全部为真实指令文本、共 123 条真实指令，尾部 130 B 零填充为 db。",
+    "执行侧：.text 原始 2,884,608 B；IDA 代码项 925,257 个覆盖 2,824,257 B、数据项 6,726 个覆盖 60,333 B；有效源指令项 925,423。最终由真实汇编后端产出的两节指令行合计 925,421 条：普通直接精确编码 856,027、x87/retf 语法规范化 1,342、带显式等价编码规则 68,045、带原始前缀行的真实指令 7。",
+    "执行侧：@ENC 编码规则（swap_rr、jmp/jcc_near、imm_acc/imm_rm_long、zero_disp8/32、strip_66、push_imm32、swap_f3_66）均为等价编码形式恢复，规则明示在包内 encoding_rules.py 并逐条验证等于原指令。",
+    "执行侧：极少数 @RAW_CODE 兜底 4 条 / 16 字节并带原因：RVA 0x28E65A 单字节 D7 的 xlat [ebx]（Keystone 不返回编码）；RVA 0x5E6E 7 字节远跳转 EA 00 00 00 0F B7 85；RVA 0xB2D0E 与 0x2549A9 各 4 字节 0F 3F 07 0B（Iced 判无效/Keystone 不接受，按未知原始字节保留）。占代码原始字节约 0.00057%，非整块转储替代指令。",
+    "分类复核：text/orpc 及 rdata/data/rsrc/reloc 节数据归默认汇编源码；resources/extracted 六个叶子（REGISTRY/RT_ICON/RT_MESSAGETABLE/RT_GROUP_ICON/RT_VERSION/RT_MANIFEST，共 821+4,264+116+20+912+381 B）为独立资源参考副本，构建不依赖；windows/pe_headers.bin（1,024 B）与 windows/authenticode-win-certificate.bin（7,032 B 原厂签名）有充分依据列为 Windows 专用材料并原样保留；vendor/keystone 为钉版冻结构建依赖。",
+    "主控复算：ZIP CRC 自检通过；解包 35 文件逐文件 SHA-256 与解包树指纹复算一致。",
+    "构建脚本复核：build.py 仅用 CPython 3.12.10 标准库与包内 vendor/keystone（keystone.dll SHA-256 3ac03927…6c3e8）汇编各节并按 layout 输出，不读原件/安装目录/历史分析/网络；主控在独立目录实跑退出码 0（约 71 秒），stderr 仅两条无害 xlat 大小操作数警告。"
+  ],
+  "formal_acceptance": "通过",
+  "static_acceptance": "通过",
+  "executor_rebuild": {
+    "relpath": "work/2c-stage2/strgxi2-x86/independent-run-01/rebuilt/STRGXI2.dll",
+    "sha256": "b7c719349d0753bd64146c44ec960917e6176e4da6bd63eadf793fff35712173"
+  },
+  "executor_verify": {
+    "log_relpath": "work/2c-stage2/strgxi2-x86/evidence/verify-01.diff.jsonl",
+    "log_sha256": "5b0df4b2cb6fe4a1dade3a8196db7a2e27ae84722ed4416d52abcd5a02b1e396",
+    "exit_code": 0,
+    "status": "identical",
+    "different_bytes": 0,
+    "first_difference": null
+  },
+  "controller_rebuild": {
+    "relpath": "work/2c-stage2/controller-review/strgxi2-x86-rebuilt/STRGXI2.dll",
+    "sha256": "b7c719349d0753bd64146c44ec960917e6176e4da6bd63eadf793fff35712173",
+    "extracted_from_zip_to": "work/2c-stage2/controller-review/strgxi2-x86",
+    "build_command": "py -3 -B -X utf8 build.py --out <controller-rebuilt-out>\\STRGXI2.dll",
+    "build_exit_code": 0,
+    "build_elapsed_seconds": 71.0,
+    "verify_log_relpath": "work/2c-stage2/controller-review/strgxi2-x86-rebuilt/verify-controller.jsonl",
+    "verify_log_sha256": "abcca95fa4eb03756a2be5c37dd8158f6c686431977274bc11f5284e846bbc29",
+    "verify_exit_code": 0,
+    "verify_status": "identical",
+    "different_bytes": 0,
+    "first_difference": null
+  },
+  "report_relpath": "逐文件逆向成果（2C）/原厂件/STRGXI2.dll/报告/b7c719349d0753bd64146c44ec960917e6176e4da6bd63eadf793fff35712173/第二阶段冻结交付与验收报告.md",
+  "recorded_at": "2026-12-22 17:13:43",
+  "pre_writeback_state": {
+    "状态": "待静态验收",
+    "形式验收状态": "否",
+    "状态来源": "用户选定旧版原厂基线·封存原厂归档副本"
+  }
+}

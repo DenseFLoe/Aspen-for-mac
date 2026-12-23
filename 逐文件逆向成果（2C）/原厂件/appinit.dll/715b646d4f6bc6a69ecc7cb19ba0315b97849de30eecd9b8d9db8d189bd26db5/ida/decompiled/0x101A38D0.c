@@ -1,0 +1,72 @@
+int __cdecl sub_101A38D0(int a1, int a2, int a3, unsigned int a4)
+{
+  int v4; // ecx
+  unsigned int v6; // ebp
+  int v8; // esi
+  int v9; // eax
+  int v10; // esi
+  int v11; // eax
+  unsigned int v13; // [esp+10h] [ebp-4h]
+  int v14; // [esp+24h] [ebp+10h]
+  int v15; // [esp+24h] [ebp+10h]
+
+  v4 = a1;
+  v6 = a4;
+  if ( a4 >= 0x40000000 )
+  {
+    v13 = a4 >> 30;
+    do
+    {
+      v8 = sub_100F6140(v4);
+      v14 = sub_10141F90(a1);
+      v9 = sub_10141F70(a1);
+      if ( v8 != 0 )
+        ((void (__cdecl *)(int, int, int, int, int, int (__cdecl *)(int, int, int)))loc_101BCE30)(
+          a3,
+          a2,
+          0x40000000,
+          v9,
+          v14,
+          sub_101C60C0);
+      else
+        ((void (__cdecl *)(int, int, int, int, int, int (__cdecl *)(int, int, int)))loc_101BCB90)(
+          a3,
+          a2,
+          0x40000000,
+          v9,
+          v14,
+          sub_101C5490);
+      v4 = a1;
+      v6 -= 0x40000000;
+      a3 += 0x40000000;
+      a2 += 0x40000000;
+      --v13;
+    }
+    while ( v13 != 0 );
+  }
+  if ( v6 != 0 )
+  {
+    v10 = sub_100F6140(v4);
+    v15 = sub_10141F90(a1);
+    v11 = sub_10141F70(a1);
+    if ( v10 != 0 )
+    {
+      ((void (__cdecl *)(int, int, unsigned int, int, int, int (__cdecl *)(int, int, int)))loc_101BCE30)(
+        a3,
+        a2,
+        v6,
+        v11,
+        v15,
+        sub_101C60C0);
+      return 1;
+    }
+    ((void (__cdecl *)(int, int, unsigned int, int, int, int (__cdecl *)(int, int, int)))loc_101BCB90)(
+      a3,
+      a2,
+      v6,
+      v11,
+      v15,
+      sub_101C5490);
+  }
+  return 1;
+}

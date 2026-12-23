@@ -1,0 +1,23 @@
+__int64 __fastcall sub_1800E9DD0(char *a1, int a2)
+{
+  if ( a1 == nullptr || a2 < 17 )
+    return 805;
+  strcpy(a1, "WfoepsJefoujgjfs");
+  --*a1;
+  --a1[1];
+  --a1[2];
+  --a1[3];
+  --a1[4];
+  --a1[5];
+  --a1[6];
+  --a1[7];
+  --a1[8];
+  --a1[9];
+  --a1[10];
+  --a1[11];
+  --a1[12];
+  --a1[13];
+  --a1[14];
+  --a1[15];
+  return 0;
+}

@@ -1,0 +1,5 @@
+// Microsoft VisualC v7/14 64bit runtime
+void __fastcall unknown_libname_1257(__int64 a1, __int64 a2)
+{
+  Concurrency::details::UMSBackgroundPoller::~UMSBackgroundPoller((BSTR *)(a2 + 200));
+}

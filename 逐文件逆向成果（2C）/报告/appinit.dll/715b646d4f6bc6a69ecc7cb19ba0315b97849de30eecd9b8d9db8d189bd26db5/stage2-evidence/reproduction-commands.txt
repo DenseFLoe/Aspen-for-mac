@@ -1,0 +1,13 @@
+# Stage-2 commands actually executed (documentation copy)
+
+## Independent extraction (from project root; work dir paths shortened here as <work2>)
+python work\2c-stage2\appinit-x86\tools\extract_frozen.py --zip "<frozen delivery>\appinit.dll-2c-frozen.zip" --dest "<work2>\independent-run-01\extracted" --record "<work2>\logs\independent-run-01-extract.json"
+
+## Independent rebuild (cwd = <work2>\independent-run-01\extracted)
+py -3 -B -X utf8 build.py --out ..\rebuilt\appinit.dll
+
+## Formal whole-file verifier (cwd = project root)
+py -3 -B -X utf8 tools/reverse_acceptance/verify.py "C:\Program Files (x86)\Common Files\AspenTech Shared\appinit.dll" "<work2>\independent-run-01\rebuilt\appinit.dll" --log "<work2>\verify\official-verify-run-01.jsonl"
+
+## Verifier identity
+py -3 -B -X utf8 tools/reverse_acceptance/verify.py identity

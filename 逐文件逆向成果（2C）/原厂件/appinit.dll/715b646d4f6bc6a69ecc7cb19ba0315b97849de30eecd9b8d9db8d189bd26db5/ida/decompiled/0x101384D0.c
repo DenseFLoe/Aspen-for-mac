@@ -1,0 +1,18 @@
+BOOL __cdecl sub_101384D0(int a1, _BYTE *a2, _BYTE *a3, _BYTE *a4)
+{
+  _BYTE *v4; // edx
+  char v5; // al
+
+  v4 = a4;
+  v5 = *a4;
+  if ( *a4 == 0 )
+    return a2 == a3;
+  while ( a2 != a3 && *a2 == v5 )
+  {
+    v5 = *++v4;
+    ++a2;
+    if ( v5 == 0 )
+      return a2 == a3;
+  }
+  return false;
+}

@@ -1,0 +1,8 @@
+_BOOL8 __fastcall sub_180216A50(__int64 a1, _DWORD *a2)
+{
+  if ( a2 == nullptr )
+    return false;
+  if ( a2[1189] <= 3u )
+    return a2[1190] == 0;
+  return a2[1190] == 0 && a2[34] == 0;
+}

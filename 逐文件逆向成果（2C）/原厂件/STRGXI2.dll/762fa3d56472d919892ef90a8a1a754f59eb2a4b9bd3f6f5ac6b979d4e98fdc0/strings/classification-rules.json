@@ -1,0 +1,108 @@
+{
+  "schema": "aspen.2c.classification-rules.v1",
+  "scope_regions": [
+    ".data",
+    ".rdata",
+    ".rsrc"
+  ],
+  "match_mode": "case-insensitive regular-expression search on each extracted string; categories are multi-label",
+  "categories": {
+    "com": {
+      "label_zh": "COM / OLE 组件与激活",
+      "patterns": [
+        "\\bCLSID\\b",
+        "\\bAppID\\b",
+        "\\bTypeLib\\b",
+        "\\bProgID\\b",
+        "Component Categories",
+        "InprocServer32",
+        "LocalServer32",
+        "FCLSID\\\\",
+        "\\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\\}",
+        "\\b(?:DllGetClassObject|DllCanUnloadNow|DllRegisterServer|DllUnregisterServer|CoInitialize(?:Ex|Security)?|CoCreateInstance|OleRun|CoFreeUnusedLibraries|CoSetProxyBlanket|CoCreateFreeThreadedMarshaler|CoUninitialize|CoTaskMem\\w+|StringFromIID|StringFromGUID2|RegisterTypeLib|UnRegisterTypeLib|LoadTypeLib)\\b",
+        "\\b(?:IUnknown|IDispatch|IClassFactory)(?:_\\w+)?\\b",
+        "\\bNdr(?:Dll\\w+|CStdStubBuffer2_Release|OleAllocate|OleFree|StubCall2)\\b",
+        "\\bCStdStubBuffer_\\w+\\b",
+        "\\b(?:SafeArray\\w*|Variant(?:Clear|Copy|ChangeType|Init)?|SysAllocString\\w*|SysFreeString)\\b"
+      ]
+    },
+    "registry": {
+      "label_zh": "注册表",
+      "patterns": [
+        "\\bHKEY_[A-Z_]+\\b",
+        "\\bHK(?:CR|CU|LM|U|CC)\\b",
+        "\\b(?:Software|SOFTWARE|SYSTEM)\\\\",
+        "CurrentControlSet\\\\",
+        "\\\\CurrentVersion\\\\",
+        "\\bReg(?:OpenKey(?:Ex|Transacted)?[AW]?|CreateKey(?:Ex|Transacted)?[AW]?|DeleteKey(?:Ex|Transacted)?[AW]?|QueryValue(?:Ex)?[AW]?|SetValue(?:Ex)?[AW]?|EnumValue[AW]?|EnumKeyEx[AW]?|QueryInfoKey[AW]?|CloseKey|GetValue[AW]?|SetKeySecurity)\\b"
+      ]
+    },
+    "filesystem": {
+      "label_zh": "文件、路径与文件系统 API",
+      "patterns": [
+        "\\.(?:dll|exe|sys|lic|xml|txt|ini|log|dat|tmp|crt|crl|pdb|bat|cmd|cfg|json|csv|cer)\\b",
+        "(?:^|[\\s\\\"'])(?:[A-Za-z]:\\\\|%[A-Za-z0-9_]+%\\\\|\\\\\\\\[A-Za-z0-9_. -]+\\\\)",
+        "(?:^|[\\s\\\"'])\\\\[A-Za-z][A-Za-z0-9_. -]*\\\\",
+        "(?:^|[\\s\\\"'])\\\\AspenTech(?: Shared)?(?:\\\\|$)",
+        "\\b(?:CreateFile|ReadFile|WriteFile|DeleteFile|FindFirstFile|FindNextFile|FindClose|GetFileAttributes(?:Ex)?|SetFileAttributes|GetFullPathName|GetLongPathName|GetTempPath|CopyFile|MoveFile(?:Ex)?|MapViewOfFile|UnmapViewOfFile|CreateFileMapping|PathFileExists|GetPrivateProfileString|SetFilePointerEx|SetEndOfFile|FlushFileBuffers|GetVolumeInformation|GetDriveType|GetModuleFileName|GetSystemDirectory|GetCurrentDirectory|SHGetFolderPath|SHGetSpecialFolderPath|GetFileSize|GetFileTime|SetFileTime|GetFileType|GetFileInformationByHandle)\\w*\\b"
+      ]
+    },
+    "service": {
+      "label_zh": "Windows 服务控制",
+      "patterns": [
+        "\\b\\w*SLMService\\b",
+        "\\bSLM Service\\b",
+        "\\b(?:OpenSCManager|OpenService|CreateService|DeleteService|StartService|ControlService|QueryServiceStatus(?:Ex)?|ChangeServiceConfig|StartServiceCtrlDispatcher|SetServiceStatus|RegisterServiceCtrlHandler|CloseServiceHandle)\\w*\\b",
+        "CurrentControlSet\\\\Services\\\\",
+        "\\bSentinel(?:LM)? (?:License Manager )?service\\b"
+      ]
+    },
+    "network": {
+      "label_zh": "网络、套接字与定位",
+      "patterns": [
+        "\\b(?:WS2_32|WSock32|IpHlpApi|snmpapi|inetmib1|Netbios)\\b",
+        "\\b(?:socket|connect|send|recv|accept|bind|listen|setsockopt|getpeername|getservbyname|getservbyport|gethostbyname|gethostbyaddr|gethostname|inet_addr|inet_ntoa|htons|htonl|ntohs|WSAStartup|WSACleanup|WSAGetLastError|WSASetLastError|closesocket)\\b",
+        "\\b(?:TCP/IP|UDP|WinSock\\w*)\\b",
+        "\\bport\\s+(?:UDP|TCP)?\\s*\\d+\\b",
+        "\\b(?:https?|ftp)://[^\\s]+"
+      ]
+    },
+    "cryptography": {
+      "label_zh": "密码学、摘要与加解密",
+      "patterns": [
+        "\\bcrypt\\w*",
+        "crypto",
+        "(?:encrypt|decrypt)\\w*",
+        "cipher",
+        "\\b(?:MD5\\w*|SHA-?(?:1|224|256|384|512)\\w*|3DES\\w*|RC4\\w*|HMAC\\w*|Rijndael\\w*|PBKDF2\\w*|SSLeay\\w*|BCrypt\\w*|NCrypt\\w*)\\b",
+        "\\b(?:DigestInfo|MessageDigest|CspName|HCRYPTPROV|HCRYPTKEY|HCRYPTHASH)\\b"
+      ]
+    },
+    "sentinel_rms_slm": {
+      "label_zh": "Sentinel RMS / SLM 许可域词汇",
+      "patterns": [
+        "\\bSLM\\w*\\b",
+        "\\bVLS\\w*\\b",
+        "\\bVLM\\w*\\b",
+        "\\bSentinel\\w*\\b",
+        "\\bSuperPro\\w*\\b",
+        "\\bRainbow Technologies\\b",
+        "GreenKey",
+        "Green Serial Key",
+        "aspentechftc",
+        "\\b(?:License|Licensing|Licensed|Licenses|Licens\\w*)\\b",
+        "\\bcommut\\w+\\b"
+      ]
+    },
+    "xml_msxml": {
+      "label_zh": "XML / MSXML 数据契约",
+      "patterns": [
+        "\\bMSXML\\w*\\b",
+        "\\bDOMDocument\\w*\\b",
+        "<\\?xml",
+        "\\.xml\\b",
+        "</?(?:License|Licenses|LicenseName|LicenseDenials?|LicenseOverride|SlmOverrideUsage|SlmLocalUsage)\\b"
+      ]
+    }
+  }
+}

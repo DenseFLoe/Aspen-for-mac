@@ -1,0 +1,5 @@
+int sub_18022EB10()
+{
+  sub_180234B70(&unk_18054D1E0, "03");
+  return atexit(sub_1803C8640);
+}

@@ -1,0 +1,28 @@
+char **__cdecl sub_10142E50(unsigned int a1)
+{
+  int v2; // eax
+  _DWORD v3[2]; // [esp+0h] [ebp-20h] BYREF
+  char v4; // [esp+8h] [ebp-18h] BYREF
+  unsigned int v5; // [esp+10h] [ebp-10h]
+
+  if ( a1 > 0x4AA )
+  {
+    if ( dword_1053DFE0 != nullptr )
+    {
+      v5 = a1;
+      v3[0] = 3;
+      v3[1] = &v4;
+      v2 = sub_101548E0(dword_1053DFE0, v3);
+      if ( v2 != 0 )
+        return *(char ***)(v2 + 4);
+      sub_100F7360(8, 103, 101, (int)"crypto\\objects\\obj_dat.c", 241);
+    }
+  }
+  else
+  {
+    if ( a1 == 0 || dword_10372F38[6 * a1] != 0 )
+      return &off_10372F30[6 * a1];
+    sub_100F7360(8, 103, 101, (int)"crypto\\objects\\obj_dat.c", 227);
+  }
+  return nullptr;
+}

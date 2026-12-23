@@ -1,0 +1,8 @@
+char *__thiscall sub_101F1CB0(char *Block, char a2)
+{
+  *(_DWORD *)Block = &std::exception::`vftable';
+  __std_exception_destroy(Block + 4);
+  if ( (a2 & 1) != 0 )
+    operator delete(Block);
+  return Block;
+}

@@ -1,0 +1,43 @@
+// Hidden C++ exception states: #wind=4
+__int64 __fastcall sub_180366F74(std::time_get<char, class std::istreambuf_iterator<char>> **a1, __int64 *a2)
+{
+  char v4; // si
+  std::time_get<char, class std::istreambuf_iterator<char>> *v5; // rbx
+  __int64 v6; // rax
+  const char *v7; // rdx
+  const std::_Locinfo *v8; // rax
+  _BYTE v10[128]; // [rsp+28h] [rbp-80h] BYREF
+
+  v4 = 0;
+  if ( a1 != nullptr && *a1 == nullptr )
+  {
+    v5 = (std::time_get<char, class std::istreambuf_iterator<char>> *)operator new(0x58u);
+    if ( v5 != nullptr )
+    {
+      v6 = *a2;
+      if ( *a2 != 0 )
+      {
+        v7 = *(const char **)(v6 + 40);
+        if ( v7 == nullptr )
+          v7 = (const char *)(v6 + 48);
+      }
+      else
+      {
+        v7 = &Default;
+      }
+      v8 = std::_Locinfo::_Locinfo((std::_Locinfo *)v10, v7);
+      v4 = 1;
+      *((_DWORD *)v5 + 2) = 0;
+      *(_QWORD *)v5 = &std::time_get<char,std::istreambuf_iterator<char>>::`vftable';
+      std::time_get<char,std::istreambuf_iterator<char>>::_Init(v5, v8);
+    }
+    else
+    {
+      v5 = nullptr;
+    }
+    *a1 = v5;
+    if ( (v4 & 1) != 0 )
+      std::_Locinfo::~_Locinfo((std::_Locinfo *)v10);
+  }
+  return 5;
+}

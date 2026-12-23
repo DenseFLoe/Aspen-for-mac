@@ -1,0 +1,64 @@
+_OWORD *__fastcall std::num_put<wchar_t,std::ostreambuf_iterator<wchar_t>>::do_put(
+        __int64 a1,
+        _OWORD *a2,
+        __m128i *a3,
+        __int64 a4,
+        unsigned __int16 a5,
+        double a6)
+{
+  __int64 v6; // rbx
+  int v10; // r9d
+  double v11; // xmm6_8
+  int v12; // ebp
+  unsigned __int64 v13; // r14
+  unsigned __int64 v14; // rsi
+  signed __int64 v15; // rbx
+  const char *v16; // rax
+  int v17; // eax
+  int v19[4]; // [rsp+50h] [rbp-E8h] BYREF
+  _BYTE v20[16]; // [rsp+60h] [rbp-D8h] BYREF
+  char Buffer[112]; // [rsp+70h] [rbp-C8h] BYREF
+
+  v6 = *(_QWORD *)(a4 + 32);
+  if ( v6 <= 0 && (*(_DWORD *)(a4 + 24) & 0x2000) == 0 )
+    v6 = 6;
+  v10 = *(_DWORD *)(a4 + 24);
+  v11 = a6;
+  v12 = v6;
+  if ( v6 > 36 )
+    v12 = 36;
+  v13 = 0;
+  v14 = 0;
+  v15 = v6 - v12;
+  if ( (v10 & 0x3000) == 0x2000 && a6 * 0.5 != a6 )
+  {
+    if ( a6 < 0.0 )
+      v11 = -a6;
+    while ( v11 >= 1.0e35 && v13 < 0x1388 )
+    {
+      v11 = v11 / 10000000000.0;
+      v13 += 10LL;
+    }
+    if ( v11 > 0.0 && v15 >= 10 )
+    {
+      do
+      {
+        if ( v11 > 1.0e-35 )
+          break;
+        if ( v14 >= 0x1388 )
+          break;
+        v15 -= 10LL;
+        v14 += 10LL;
+        v11 = v11 * 10000000000.0;
+      }
+      while ( v15 >= 10 );
+    }
+    if ( a6 < 0.0 )
+      v11 = -v11;
+  }
+  *(__m128i *)v19 = *a3;
+  v16 = unknown_libname_939(a1, v20, 0, v10);
+  v17 = sprintf_s(Buffer, 0x6Cu, v16, (unsigned int)v12, v11);
+  sub_18034EFF4(a1, a2, (__int128 *)v19, a4, a5, Buffer, v13, v14, v15, v17);
+  return a2;
+}

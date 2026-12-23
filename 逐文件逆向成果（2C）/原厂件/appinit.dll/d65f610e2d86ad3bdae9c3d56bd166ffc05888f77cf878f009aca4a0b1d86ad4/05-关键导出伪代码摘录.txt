@@ -1,0 +1,195 @@
+appinit.dll x64 — 关键导出函数 Hex-Rays 伪代码摘录
+SHA-256: d65f610e2d86ad3bdae9c3d56bd166ffc05888f77cf878f009aca4a0b1d86ad4
+工具: IDA Professional 9.5 / Hex-Rays 9.5.0.261026；分析对象为本轮核验的字节副本。
+说明: 以下为 ida_pseudocode.c 的原文切片，仅用于展示 DllGetClassObject / DllRegisterServer / DllUnregisterServer / RunMyself / VLSinitMachineID 的证据；注释、类型与变量名为 IDA 推断，不是原厂冻结源码或可编译工程。
+==============================================================================
+
+
+==== DllGetClassObject found 8991603
+/* ==== [5936/10263] DllGetClassObject | VA 0x18025bdb0 | RVA 0x25bdb0 | 343 bytes ==== */
+HRESULT __stdcall DllGetClassObject(const IID *const rclsid, const IID *const riid, LPVOID *ppv)
+{
+  HRESULT result; // eax
+  _QWORD **v7; // rcx
+  HRESULT v8; // edi
+  _QWORD *v9; // rbx
+  _DWORD *v10; // rdx
+  PVOID *v11; // rsi
+  __int64 v12; // rcx
+  __int64 (__fastcall ***v13)(PVOID, const IID *const, LPVOID *); // rax
+  PVOID Ptr; // [rsp+58h] [rbp+20h] BYREF
+
+  result = sub_18025C080();
+  if ( result != 0 )
+  {
+    if ( ppv != nullptr )
+    {
+      *ppv = nullptr;
+      if ( dword_1804C1140 != 0 )
+      {
+        v7 = off_1804C1150;
+        v8 = 0;
+        if ( off_1804C1150 >= (_UNKNOWN ***)off_1804C1158 )
+          return -2147221231;
+        while ( 1 )
+        {
+          v9 = *v7;
+          if ( *v7 != nullptr && v9[2] != 0 )
+          {
+            v10 = (_DWORD *)*v9;
+            if ( rclsid->Data1 == *(_DWORD *)*v9
+              && *(_DWORD *)&rclsid->Data2 == v10[1]
+              && *(_DWORD *)rclsid->Data4 == v10[2]
+              && *(_DWORD *)&rclsid->Data4[4] == v10[3] )
+            {
+              break;
+            }
+          }
+          if ( ++v7 >= (_QWORD **)off_1804C1158 )
+            return -2147221231;
+        }
+        v11 = (PVOID *)v9[4];
+        if ( *v11 == nullptr )
+        {
+          EnterCriticalSection(lpCriticalSection: &stru_1804C1160);
+          if ( *v11 == nullptr )
+          {
+... total lines in snippet block 78
+
+==== DllRegisterServer found 8993798
+/* ==== [5937/10263] DllRegisterServer | VA 0x18025bf10 | RVA 0x25bf10 | 286 bytes ==== */
+HRESULT __stdcall DllRegisterServer()
+{
+  LCID ThreadLocale; // ebp
+  HRESULT v1; // ebx
+  __int64 *v2; // rax
+  __int64 *i; // rdi
+  __int64 v4; // rsi
+  int *v5; // rax
+  _QWORD v7[2]; // [rsp+20h] [rbp-28h] BYREF
+  __m128i v8; // [rsp+30h] [rbp-18h]
+
+  ThreadLocale = GetThreadLocale();
+  SetThreadLocale(Locale: 0x800u);
+  v7[0] = L"APPID";
+  v7[1] = L"{E9559030-E8B0-46E1-9447-6EA8CC1B0294}";
+  v8 = 0;
+  v1 = sub_18025A070(a1: qword_1804FD1B0, a2: 101, a3: 1, a4: (char *)v7);
+  if ( v1 >= 0 )
+  {
+    v2 = (__int64 *)off_1804C1158;
+    for ( i = (__int64 *)off_1804C1150; i < v2; ++i )
+    {
+      v4 = *i;
+      if ( *i != 0 )
+      {
+        v1 = (*(__int64 (__fastcall **)(__int64))(v4 + 8))(a1: 1);
+        if ( v1 < 0 )
+          goto LABEL_9;
+        v5 = (int *)(*(__int64 (**)(void))(v4 + 48))();
+        v1 = sub_18025B2D0(rguid: *(GUID **)v4, a2: v5, a3: 1);
+        if ( v1 < 0 )
+          goto LABEL_9;
+        v2 = (__int64 *)off_1804C1158;
+      }
+    }
+    v1 = sub_18025B910(a1: (HMODULE)off_1804C1148, a2: nullptr);
+LABEL_9:
+    if ( v1 >= 0 && qword_1804FD1F0 != nullptr )
+      v1 = qword_1804FD1F0(a1: qword_18063B458);
+  }
+  SetThreadLocale(Locale: ThreadLocale);
+  if ( v1 >= 0 )
+    return sub_18025C0D0();
+  else
+    return v1;
+}
+
+... total lines in snippet block 48
+
+==== DllUnregisterServer found 8995151
+/* ==== [5938/10263] DllUnregisterServer | VA 0x18025c030 | RVA 0x25c030 | 48 bytes ==== */
+HRESULT __stdcall DllUnregisterServer()
+{
+  HRESULT result; // eax
+
+  result = sub_18025BB20(a1: (ITypeLib *)&qword_1804FD240, a2: 1);
+  if ( result >= 0 )
+  {
+    result = sub_18025C0D0();
+    if ( result >= 0 )
+      return sub_18025C0F0();
+  }
+  return result;
+}
+
+... total lines in snippet block 15
+
+==== RunMyself found 9002063
+/* ==== [5954/10263] RunMyself | VA 0x18025c4f0 | RVA 0x25c4f0 | 3534 bytes ==== */
+void __fastcall RunMyself(__int64 a1, __int64 a2, _BYTE *a3)
+{
+  unsigned __int64 v4; // r13
+  unsigned __int64 v5; // r15
+  size_t v6; // r8
+  size_t v7; // rdi
+  void **v8; // rsi
+  size_t v9; // rbx
+  void *v10; // rax
+  void *v11; // rcx
+  _QWORD *v12; // rax
+  __int64 v13; // rbx
+  void *v14; // rcx
+  HWND hwnd; // rcx
+  void *v16; // rcx
+  size_t *v17; // rcx
+  void *v18; // rdx
+  void **v19; // r15
+  size_t v20; // rsi
+  unsigned __int64 v21; // r14
+  void **v22; // rbx
+  size_t v23; // rbx
+  unsigned __int64 v24; // rcx
+  size_t v25; // rcx
+  void *v26; // rax
+  _QWORD *v27; // rdi
+  void *v28; // rcx
+  char v29; // al
+  int v30; // ebx
+  char *v31; // rbx
+  char *v32; // rdi
+  unsigned __int64 v33; // rdx
+  _QWORD *v34; // rcx
+  char *v35; // rax
+  void *v36; // rcx
+  void *v37; // rcx
+  void *v38; // rcx
+  size_t v39; // rdi
+  void **v40; // rsi
+  __int64 v41; // rbx
+  void *v42; // rax
+  void *v43; // rcx
+  _QWORD *v44; // rax
+  char *v45; // r14
+  size_t v46; // rdi
+  void **v47; // rsi
+  __int64 v48; // rbx
+... total lines in snippet block 665
+
+==== VLSinitMachineID found 194354
+/* ==== [133/10263] VLSinitMachineID | VA 0x18000bc08 | RVA 0xbc08 | 108 bytes ==== */
+__int64 __fastcall VLSinitMachineID(const void *a1)
+{
+  unsigned int v3; // ebx
+
+  if ( (unsigned int)sub_180017620(a1: 1) != 0 )
+    return 133;
+  sub_180017A14(a1: 2, a2: off_1804D7A08[0], a3: 8621, a4: "( %p )", a1);
+  v3 = sub_180006B08((__int64)a1);
+  if ( dword_1805E9E2C != 0 )
+    v3 = 0xC8001007;
+  sub_1800176C4(a1: 1);
+  return v3;
+}
+
+... total lines in snippet block 15

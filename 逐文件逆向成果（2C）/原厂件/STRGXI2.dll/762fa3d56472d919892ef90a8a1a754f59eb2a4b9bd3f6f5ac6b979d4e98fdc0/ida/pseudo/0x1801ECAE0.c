@@ -1,0 +1,14 @@
+__int64 __fastcall sub_1801ECAE0(int *a1, _DWORD *a2)
+{
+  __int64 v2; // rax
+  __int64 v3; // rcx
+
+  v2 = *a1;
+  if ( (unsigned int)v2 > 0x64 )
+    return 821;
+  v3 = qword_18055D830[v2];
+  if ( v3 == 0 )
+    return 821;
+  *a2 = *(_DWORD *)(v3 + 128);
+  return 0;
+}

@@ -1,0 +1,7 @@
+// Microsoft VisualC v7/14 64bit runtime
+void __fastcall unknown_libname_973(void **a1)
+{
+  j_j_free(a1[2]);
+  j_j_free(a1[4]);
+  j_j_free(a1[5]);
+}

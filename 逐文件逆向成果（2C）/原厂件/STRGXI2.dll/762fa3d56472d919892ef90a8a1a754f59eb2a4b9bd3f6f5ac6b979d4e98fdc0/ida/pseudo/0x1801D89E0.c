@@ -1,0 +1,17 @@
+__int64 __fastcall sub_1801D89E0(char *a1, int a2)
+{
+  if ( a1 == nullptr || a2 < 11 )
+    return 805;
+  strcpy(a1, "rvbsu{/emm");
+  --*a1;
+  --a1[1];
+  --a1[2];
+  --a1[3];
+  --a1[4];
+  --a1[5];
+  --a1[6];
+  --a1[7];
+  --a1[8];
+  --a1[9];
+  return 0;
+}

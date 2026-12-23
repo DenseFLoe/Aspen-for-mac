@@ -1,0 +1,6 @@
+__int64 (__fastcall ***__fastcall `std::num_get<wchar_t,std::istreambuf_iterator<wchar_t>>::do_get'::`1'::dtor$4(
+        __int64 a1,
+        __int64 a2))(_QWORD, __int64)
+{
+  return sub_180249380((_QWORD *)(a2 + 80));
+}

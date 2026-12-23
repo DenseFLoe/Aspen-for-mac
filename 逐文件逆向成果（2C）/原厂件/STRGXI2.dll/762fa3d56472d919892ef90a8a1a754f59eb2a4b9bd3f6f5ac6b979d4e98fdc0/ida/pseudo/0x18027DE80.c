@@ -1,0 +1,12 @@
+// Microsoft VisualC v7/14 64bit runtime
+std::_Vector_const_iterator<class std::_Vector_val<struct std::_Simple_types<void *>>> *__fastcall unknown_libname_462(
+        __int64 *a1,
+        std::_Vector_const_iterator<class std::_Vector_val<struct std::_Simple_types<void *>>> *a2,
+        _DWORD *a3)
+{
+  void **v3; // rax
+
+  v3 = (void **)sub_18027AD40(a1, a3);
+  sub_180273D70(a2, v3, (const struct std::_Container_base0 *)a1);
+  return a2;
+}

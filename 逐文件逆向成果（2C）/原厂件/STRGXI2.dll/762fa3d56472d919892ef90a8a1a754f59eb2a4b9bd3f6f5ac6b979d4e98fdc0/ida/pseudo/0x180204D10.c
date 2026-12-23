@@ -1,0 +1,16 @@
+__int64 __fastcall sub_180204D10(_QWORD *a1, __int64 a2, __int64 a3, int a4, int a5)
+{
+  int v5; // r10d
+  _QWORD v7[5]; // [rsp+30h] [rbp-38h] BYREF
+
+  if ( a1 == nullptr || *a1 == 0 || a2 == 0 || a3 == 0 )
+    return 3501;
+  v5 = *(_DWORD *)(a2 + 40);
+  if ( v5 < 0 )
+    return 3514;
+  if ( *(_DWORD *)(a3 + 52) == -1 && *(int *)(a2 + 44) > 1 )
+    return 3513;
+  memset(v7, 0, sizeof(v7));
+  *(_OWORD *)((char *)&v7[1] + 4) = *(_OWORD *)(a3 + 36);
+  return sub_180206D50((_DWORD)a1, v5, (unsigned int)v7, a4, a5);
+}

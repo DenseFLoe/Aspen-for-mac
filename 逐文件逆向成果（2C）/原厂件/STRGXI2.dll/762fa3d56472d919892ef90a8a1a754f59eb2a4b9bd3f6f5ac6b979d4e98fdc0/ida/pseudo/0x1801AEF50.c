@@ -1,0 +1,9 @@
+__int64 __fastcall sub_1801AEF50(__int64 a1, __int64 a2, unsigned int a3)
+{
+  if ( dword_180559CD8 == 0 )
+    sub_1801AE730();
+  if ( qword_180559C68 != nullptr )
+    return qword_180559C68(a1, a2, a3);
+  else
+    return 0xFFFFFFFFLL;
+}

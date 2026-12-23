@@ -1,0 +1,6 @@
+__int64 __fastcall `std::money_put<wchar_t,std::ostreambuf_iterator<wchar_t>>::do_put'::`1'::dtor$0(
+        __int64 a1,
+        __int64 a2)
+{
+  return sub_180249010(a2 + 112);
+}

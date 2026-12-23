@@ -1,0 +1,4 @@
+int __cdecl sub_101D7040(int a1, int a2, int a3, int a4, int a5, int a6)
+{
+  return sub_101D75B0(a1, a2, 0, 1, a3, a4, a5, a6, 0);
+}
